@@ -1,0 +1,257 @@
+/* ——— Intent console ——————————————————————————————————— */
+
+.console {
+  position: relative;
+  z-index: 20;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 760px) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-4);
+  padding: 0 var(--space-5);
+  border-top: var(--border) solid var(--line);
+  background: var(--bg);
+}
+
+.console-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  overflow: hidden;
+}
+
+.console-led {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--ok);
+}
+
+.console-stats {
+  overflow: hidden;
+  color: var(--ink-3);
+  font-size: 8px;
+  letter-spacing: 0.04em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.console-keys {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
+
+.console-hint {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ink-3);
+  font-size: 9px;
+}
+
+.intent-shell {
+  position: relative;
+  width: 100%;
+}
+
+.intent-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: 46px;
+  padding: 0 var(--space-3) 0 var(--space-3);
+  border: var(--border) solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  transition:
+    border-color var(--dur-1) var(--ease),
+    background-color var(--dur-1) var(--ease),
+    box-shadow var(--dur-1) var(--ease);
+}
+
+.intent-bar:hover {
+  background: var(--surface-3);
+}
+
+.intent-bar:focus-within {
+  border-color: var(--accent-line);
+  background: var(--surface-3);
+  box-shadow: 0 0 0 1px var(--accent-line);
+}
+
+.intent-mark {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.intent-input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--text-sm);
+  letter-spacing: -0.005em;
+}
+
+.intent-input::placeholder {
+  color: var(--ink-3);
+}
+
+.intent-mode {
+  flex: none;
+  color: var(--ink-3);
+  font-size: 8px;
+}
+
+.intent-key {
+  flex: none;
+}
+
+.intent-results {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + var(--space-2));
+  left: 0;
+  z-index: var(--z-palette);
+  max-height: min(56vh, 470px);
+  overflow-y: auto;
+  padding: var(--space-1);
+  border: var(--border) solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-raised);
+  animation: aether-rise var(--dur-2) var(--ease-out);
+}
+
+.intent-results[hidden] {
+  display: none;
+}
+
+.intent-group {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3) var(--space-1);
+}
+
+.intent-group-action {
+  margin-left: auto;
+  padding: 1px var(--space-2);
+  border: var(--border) solid transparent;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--ink-3);
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition:
+    color var(--dur-1) var(--ease),
+    border-color var(--dur-1) var(--ease);
+}
+
+.intent-group-action:hover {
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+.intent-result {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background-color 80ms var(--ease);
+}
+
+.intent-result[data-selected="true"] {
+  background: var(--accent-soft);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.intent-result[data-selected="true"] .intent-result-detail {
+  color: var(--ink-2);
+}
+
+.intent-result-glyph {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-3);
+}
+
+.intent-result[data-selected="true"] .intent-result-glyph {
+  color: var(--accent);
+}
+
+.intent-result-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.intent-result-title {
+  overflow: hidden;
+  color: var(--ink);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.intent-result-detail {
+  color: var(--ink-3);
+  font-size: 10px;
+}
+
+.intent-arg {
+  margin-left: var(--space-2);
+  padding: 1px 5px;
+  border: var(--border) solid var(--line);
+  border-radius: var(--radius-xs);
+  color: var(--accent);
+  font-size: 9px;
+}
+
+.intent-shortcut {
+  color: var(--ink-3);
+  font-size: 9px;
+}
+
+.intent-footnote {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border-top: var(--border) solid var(--line);
+  color: var(--ink-3);
+  font-size: 9px;
+}
+
+.intent-empty {
+  padding: var(--space-4) var(--space-3);
+}
+
+.intent-empty p {
+  margin-top: var(--space-2);
+  color: var(--ink-3);
+  font-size: 11px;
+  line-height: 1.6;
+}
+

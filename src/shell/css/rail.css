@@ -1,0 +1,135 @@
+/* ——— Module rail ——————————————————————————————————————— */
+
+.rail {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: var(--space-3) var(--space-2);
+  border-right: var(--border) solid var(--line);
+}
+
+.rail-label {
+  padding: 0 var(--space-2) var(--space-2);
+  font-size: 8px;
+}
+
+.rail-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rail-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  height: 64px;
+  padding: 13px 2px 7px;
+  border: var(--border) solid transparent;
+  border-radius: var(--radius-md);
+  color: var(--ink-3);
+  transition:
+    background-color var(--dur-1) var(--ease),
+    color var(--dur-1) var(--ease),
+    border-color var(--dur-1) var(--ease);
+}
+
+.rail-item:hover {
+  border-color: var(--line);
+  background: var(--surface-2);
+  color: var(--ink-2);
+}
+
+.rail-item[data-active="true"] {
+  border-color: var(--line);
+  background: var(--surface-2);
+  color: var(--accent);
+}
+
+.rail-item[data-active="true"]::before {
+  content: "";
+  position: absolute;
+  top: 12px;
+  bottom: 12px;
+  left: -9px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.rail-index {
+  position: absolute;
+  top: 5px;
+  left: 7px;
+  color: var(--ink-3);
+  font-size: 7px;
+  letter-spacing: 0.04em;
+}
+
+.rail-item[data-active="true"] .rail-index {
+  color: var(--accent);
+}
+
+.rail-glyph {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 20px;
+}
+
+.rail-name {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 7.5px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.rail-dot {
+  position: absolute;
+  right: 6px;
+  bottom: 5px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--accent);
+  opacity: 0;
+  transition: opacity var(--dur-1) var(--ease);
+}
+
+.rail-item[data-open="true"] .rail-dot {
+  opacity: 0.55;
+}
+
+.rail-item[data-active="true"] .rail-dot {
+  opacity: 1;
+}
+
+.rail-base {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: var(--space-3);
+  border-top: var(--border) solid var(--line);
+  color: var(--ink-3);
+}
+
+.rail-led {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--ink-3);
+}
+
+.rail-foot {
+  font-size: 8px;
+  letter-spacing: 0.04em;
+}
+

@@ -1,0 +1,175 @@
+/* ——— Responsive ——————————————————————————————————————— */
+
+@media (max-width: 1240px) {
+  .workspace {
+    grid-template-columns: 78px minmax(0, 1fr);
+  }
+
+  .inspector {
+    display: none;
+  }
+}
+
+@media (max-width: 1100px) {
+  .tool-label {
+    display: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .mode-label {
+    display: none;
+  }
+
+  .mode-chip {
+    width: 28px;
+    justify-content: center;
+    padding: 0;
+  }
+}
+
+@media (max-width: 960px) {
+  .aether {
+    grid-template-rows: 54px minmax(0, 1fr) 72px;
+  }
+
+  .masthead {
+    gap: var(--space-4);
+    padding: 0 var(--space-4);
+  }
+
+  .trace-detail {
+    display: none;
+  }
+
+  .console {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 0 var(--space-3);
+  }
+
+  .console-meta {
+    display: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .workspace {
+    grid-template-columns: 60px minmax(0, 1fr);
+  }
+
+  .rail {
+    padding: var(--space-2) var(--space-1);
+  }
+
+  .rail-item {
+    height: 58px;
+    padding-top: 12px;
+  }
+
+  .rail-name {
+    display: none;
+  }
+
+  .rail-item[data-active="true"]::before {
+    left: -5px;
+  }
+
+  .stage {
+    margin: var(--space-2) var(--space-2) var(--space-2) 0;
+  }
+
+  .layer-head {
+    height: 62px;
+    padding-left: var(--space-4);
+  }
+
+  .layer-tagline {
+    display: none;
+  }
+
+  .layer-title {
+    font-size: var(--text-md);
+  }
+
+  .stage-headline {
+    font-size: clamp(2rem, 9vw, 2.8rem);
+  }
+
+  .stage-empty {
+    padding: var(--space-6);
+  }
+
+  .stage-keys {
+    display: none;
+  }
+
+  .console-keys {
+    display: none;
+  }
+
+  .console {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .intent-mode {
+    display: none;
+  }
+
+  .keymap-content {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 560px) {
+  .masthead {
+    gap: var(--space-3);
+    padding-inline: var(--space-3);
+  }
+
+  .masthead-tools {
+    gap: var(--space-2);
+  }
+
+  .tool-chip,
+  .clock,
+  .kernel-led,
+  .brand-ver,
+  .brand-slash {
+    display: none;
+  }
+
+  .trace-app {
+    overflow: hidden;
+    max-width: 92px;
+    text-overflow: ellipsis;
+  }
+
+  .console {
+    padding-inline: var(--space-2);
+  }
+
+  .intent-bar {
+    padding-inline: var(--space-3);
+  }
+
+  .intent-key {
+    display: none;
+  }
+}
+
+@media (max-height: 620px) {
+  .stage-headline {
+    font-size: clamp(1.8rem, 5vw, 2.6rem);
+  }
+
+  .stage-keys {
+    margin-top: var(--space-4);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boot-bar::after {
+    animation: none;
+    transform: scaleX(0.4);
+  }
+}

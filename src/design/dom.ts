@@ -42,6 +42,21 @@ export function setText(node: Element, value: string): void {
   if (node.textContent !== value) node.textContent = value;
 }
 
+/**
+ * Replaces a node's children with an inline icon. The markup is parsed as inert
+ * SVG/XML instead of going through the HTML parser, so no script, event handler
+ * or foreign element can ride along with it.
+ */
+export function setIcon(node: Element, markup: string): void {
+  const parsed = new DOMParser().parseFromString(markup, "image/svg+xml");
+  const svg = parsed.documentElement;
+  if (!svg || svg.nodeName.toLowerCase() !== "svg") {
+    clear(node);
+    return;
+  }
+  node.replaceChildren(document.importNode(svg, true));
+}
+
 /** Highlight fuzzy-match indices without injecting markup. */
 export function highlight(text: string, indices: number[]): DocumentFragment {
   const fragment = document.createDocumentFragment();

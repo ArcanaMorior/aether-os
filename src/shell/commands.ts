@@ -1,0 +1,225 @@
+import type { Kernel } from "@/kernel/kernel";
+import type { Settings } from "@/shared/types";
+import type { ShortcutManager } from "@/kernel/shortcuts";
+import { t } from "@/shared/i18n";
+import { MODE_ALIASES, MODE_HINTS, MODE_LABELS } from "./appearance";
+import type { CommandBar } from "./command-bar";
+import { openHelp } from "./help-dialog";
+import { openPipeboard } from "./pipeboard";
+import { openTimeline } from "./timeline";
+
+/** Shell capabilities the keymap and the intent registry are allowed to call. */
+export interface ShellActions {
+  toggleTheme: () => void;
+  cycleMode: (direction?: 1 | -1) => void;
+  setMode: (mode: Settings["mode"]) => void;
+  cycleModule: (direction: 1 | -1) => void;
+  openKeymap: () => void;
+}
+
+export interface CommandWiring {
+  kernel: Kernel;
+  commandBar: CommandBar;
+  shortcuts: ShortcutManager;
+  actions: ShellActions;
+}
+
+/** Registers the global keymap and returns the remover for the window listener. */
+export function bindShortcuts(wiring: CommandWiring): () => void {
+  const { kernel, commandBar, shortcuts, actions } = wiring;
+  const apps = kernel.listApps();
+  shortcuts.register("mod+k", {
+    label: t("Focus intent bar"),
+    group: "System",
+    allowInInput: true,
+    handler: () => commandBar.focus(),
+  });
+  shortcuts.register("mod+shift+t", {
+    label: t("Toggle light / dark"),
+    group: "Appearance",
+    allowInInput: true,
+    handler: () => actions.toggleTheme(),
+  });
+  shortcuts.register("mod+w", {
+    label: t("Close active module"),
+    group: "Processes",
+    allowInInput: true,
+    handler: () => {
+      if (!kernel.closeApp()) kernel.notify(t("No module is open."), "warn");
+    },
+  });
+  shortcuts.register("alt+arrowright", {
+    label: t("Next module"),
+    group: "Navigation",
+    handler: () => actions.cycleModule(1),
+  });
+  shortcuts.register("alt+arrowleft", {
+    label: t("Previous module"),
+    group: "Navigation",
+    handler: () => actions.cycleModule(-1),
+  });
+  shortcuts.register("alt+m", {
+    label: t("Cycle intent mode"),
+    group: "Workspace",
+    allowInInput: true,
+    handler: () => actions.cycleMode(),
+  });
+  shortcuts.register("alt+p", {
+    label: t("Open pipeboard"),
+    group: "Workspace",
+    allowInInput: true,
+    handler: () => openPipeboard(kernel),
+  });
+  shortcuts.register("alt+t", {
+    label: t("Open time travel"),
+    group: "Workspace",
+    allowInInput: true,
+    handler: () => openTimeline(kernel),
+  });
+  shortcuts.register("?", {
+    label: t("Show keymap"),
+    group: "System",
+    handler: () => actions.openKeymap(),
+  });
+  apps.forEach((app, index) => {
+    shortcuts.register(`alt+${index + 1}`, {
+      label: t("Open {name}", { name: app.name }),
+      group: "Modules",
+      hidden: true,
+      allowInInput: true,
+      handler: () => kernel.launch(app.id),
+    });
+  });
+
+  const onKeydown = (event: KeyboardEvent): void => {
+    shortcuts.handle(event);
+  };
+  window.addEventListener("keydown", onKeydown);
+  return () => window.removeEventListener("keydown", onKeydown);
+}
+
+export function openKeymap(wiring: CommandWiring): void {
+  openHelp({
+    shortcuts: wiring.shortcuts.list().filter((binding) => !binding.hidden),
+    apps: wiring.kernel.listApps(),
+  });
+}
+
+/** Registers every shell-owned intent in the command bar's registry. */
+export function registerIntents(wiring: CommandWiring): void {
+  const { kernel, actions } = wiring;
+  kernel.intents.register({
+    id: "system:pipes",
+    title: t("Open pipes"),
+    detail: t("Route live outputs between modules"),
+    group: "Workspace",
+    glyph: "link",
+    keywords: ["pipe", "link", "connect", "route", "live", "data"],
+    shortcut: "Alt+P",
+    priority: 44,
+    run: () => openPipeboard(kernel),
+  });
+  kernel.intents.register({
+    id: "system:timeline",
+    title: t("Time travel"),
+    detail: t("Browse and restore workspace snapshots"),
+    group: "Workspace",
+    glyph: "clock",
+    keywords: ["history", "snapshot", "undo", "redo", "restore", "time"],
+    shortcut: "Alt+T",
+    priority: 43,
+    run: () => openTimeline(kernel),
+  });
+  kernel.intents.register({
+    id: "system:keymap",
+    title: t("Show keyboard shortcuts"),
+    detail: t("Complete keymap for the shell"),
+    group: "System",
+    glyph: "keyboard",
+    keywords: ["keys", "keymap", "help", "reference"],
+    shortcut: "?",
+    priority: 46,
+    run: () => actions.openKeymap(),
+  });
+  kernel.intents.register({
+    id: "navigation:next",
+    title: t("Next module"),
+    group: "Processes",
+    glyph: "arrow-right",
+    keywords: ["cycle", "switch", "next"],
+    shortcut: "Alt+ArrowRight",
+    priority: 24,
+    run: () => actions.cycleModule(1),
+  });
+  kernel.intents.register({
+    id: "navigation:previous",
+    title: t("Previous module"),
+    group: "Processes",
+    glyph: "chevron-right",
+    keywords: ["cycle", "switch", "back"],
+    shortcut: "Alt+ArrowLeft",
+    priority: 22,
+    run: () => actions.cycleModule(-1),
+  });
+  kernel.intents.register({
+    id: "system:pipes",
+    title: t("Open pipeboard"),
+    detail: t("Link a module output to another module input"),
+    group: "Workspace",
+    glyph: "link",
+    keywords: ["pipe", "link", "connect", "route", "stream", "live"],
+    prefix: "pipe",
+    shortcut: "Alt+P",
+    priority: 44,
+    run: () => openPipeboard(kernel),
+  });
+  kernel.intents.register({
+    id: "system:timeline",
+    title: t("Open time travel"),
+    detail: t("Browse and restore workspace snapshots"),
+    group: "Workspace",
+    glyph: "clock",
+    keywords: ["history", "snapshot", "restore", "undo", "redo", "timeline"],
+    prefix: "time",
+    shortcut: "Alt+T",
+    priority: 42,
+    run: () => openTimeline(kernel),
+  });
+  kernel.intents.register({
+    id: "system:mode",
+    title: t("Switch intent mode"),
+    detail: t("deep · command · canvas"),
+    group: "Workspace",
+    glyph: "mode",
+    keywords: ["mode", "adaptive", "deep", "command", "lab", "canvas", "focus"],
+    prefix: "mode",
+    prefixAliases: ["modalità", "modo"],
+    shortcut: "Alt+M",
+    priority: 40,
+    run: (arg) => {
+      const value = arg.trim().toLowerCase();
+      if (!value) {
+        actions.cycleMode();
+        return;
+      }
+      const mode = MODE_ALIASES[value];
+      if (!mode) {
+        kernel.notify(t("Mode must be deep, command or canvas."), "warn");
+        return;
+      }
+      actions.setMode(mode);
+    },
+  });
+  for (const mode of ["deep", "command", "canvas"] as const) {
+    kernel.intents.register({
+      id: `mode:${mode}`,
+      title: t("Mode: {mode}", { mode: MODE_LABELS[mode] }),
+      detail: MODE_HINTS[mode],
+      group: "Workspace",
+      glyph: "mode",
+      keywords: [mode, "mode", ...(mode === "command" ? ["lab", "terminal"] : [])],
+      priority: 18,
+      run: () => actions.setMode(mode),
+    });
+  }
+}
