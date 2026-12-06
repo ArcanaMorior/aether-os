@@ -6,8 +6,21 @@ import { clear, el, setIconLabel, setText } from "@/design/dom";
 import { icon } from "@/design/icons";
 import { copyText } from "@/design/platform";
 import { hasNativeDisk, pickTextFiles, saveTextToDisk } from "@/design/disk";
+import {
+  canMountFolder,
+  clearMount,
+  ensurePermission,
+  loadMount,
+  pickFolder,
+  readFolderTree,
+  removeDiskFile,
+  saveMount,
+  writeDiskFile,
+  type MountRecord,
+} from "@/design/mount";
 import { renderMarkdown } from "@/shared/markdown";
 import { diskImportName, isTextName, uniqueName } from "@/shared/disk";
+import { mountFilePath, mountPathFor, planSync, relativeToMount } from "@/shared/mount";
 import {
   debounce,
   formatBytes,
@@ -59,6 +72,16 @@ function mount(ctx: AppContext): () => void {
     html: icon("folder", 15),
     attrs: { type: "button", title: t("New folder"), "aria-label": t("New folder") },
   });
+  const mountBtn = el("button", {
+    className: "icon-btn",
+    html: icon("external", 15),
+    attrs: {
+      type: "button",
+      title: t("Mount a folder from disk…"),
+      "aria-label": t("Mount a folder"),
+      "data-role": "mount",
+    },
+  });
   const diskBtn = el("button", {
     className: "icon-btn",
     html: icon("upload", 15),
@@ -70,6 +93,7 @@ function mount(ctx: AppContext): () => void {
     },
   });
 
+  const mountLabel = el("span", { className: "mono faint", text: "", dataset: { role: "mount-label" } });
   const breadcrumbEl = el("nav", { className: "files-crumbs", attrs: { "aria-label": t("Path") } });
   const metaEl = el("div", { className: "files-meta" });
   const previewEl = el("div", { className: "files-preview" });
@@ -84,6 +108,7 @@ function mount(ctx: AppContext): () => void {
         diskBtn,
         newFileBtn,
         newFolderBtn,
+        mountBtn,
       ]),
       el("div", { className: "files-filter-wrap" }, [filterInput]),
       createBar,
@@ -91,6 +116,7 @@ function mount(ctx: AppContext): () => void {
       el("div", { className: "files-side-foot" }, [
         el("span", { className: "micro", text: t("VFS") }),
         el("span", { className: "mono faint", text: t("memory · persisted") }),
+        mountLabel,
       ]),
     ]),
     el("section", { className: "files-main" }, [
@@ -153,6 +179,27 @@ function mount(ctx: AppContext): () => void {
       glyph: "upload",
       run: () => {
         void importFromDisk();
+      },
+    }),
+    ctx.commands.register({
+      id: "mount",
+      title: t("Files: mount a folder"),
+      prefix: "mount",
+      detail: t("mount links a folder on disk to the workspace, both ways"),
+      keywords: ["mount", "folder", "disk", "sync", "link", "directory"],
+      glyph: "external",
+      run: () => {
+        void (mount ? syncMount() : mountFolder());
+      },
+    }),
+    ctx.commands.register({
+      id: "unmount",
+      title: t("Files: unmount the folder"),
+      detail: t("Keep the mirror, stop writing to disk"),
+      keywords: ["unmount", "detach", "folder", "disk"],
+      glyph: "close",
+      run: () => {
+        void unmount();
       },
     }),
     ctx.commands.register({
@@ -228,6 +275,160 @@ function mount(ctx: AppContext): () => void {
   diskBtn.addEventListener("click", () => {
     void importFromDisk();
   });
+
+  /* ——— Mounted folder ——————————————————————————————— */
+
+  let mount: { record: MountRecord } | null = null;
+  let syncing = false;
+
+  const writeThrough = async (path: string): Promise<void> => {
+    if (!mount || syncing) return;
+    const relative = relativeToMount(mount.record.mountPath, path);
+    if (relative === null) return;
+    if (!fs.exists(path)) {
+      await removeDiskFile(mount.record.handle, relative);
+      return;
+    }
+    const node = fs.stat(path);
+    if (!node || node.kind !== "file") return;
+    await writeDiskFile(mount.record.handle, relative, fs.read(path));
+  };
+
+  const writeThroughSoon = debounce((path: string) => {
+    void writeThrough(path);
+  }, 350);
+
+  const applyTree = async (record: MountRecord, announce: boolean): Promise<void> => {
+    const { entries, skipped, truncated } = await readFolderTree(record.handle);
+    const mirror = new Map<string, string>();
+    const walk = (path: string): void => {
+      for (const node of fs.list(path)) {
+        const child = path === "/" ? `/${node.name}` : `${path}/${node.name}`;
+        if (node.kind === "dir") walk(child);
+        else mirror.set(child, fs.read(child));
+      }
+    };
+    if (fs.exists(record.mountPath)) walk(record.mountPath);
+
+    const plan = planSync(record.mountPath, mirror, entries);
+    syncing = true;
+    try {
+      if (!fs.exists(record.mountPath)) fs.mkdir(record.mountPath, { recursive: true });
+      for (const entry of plan.write) {
+        fs.write(mountFilePath(record.mountPath, entry.path), entry.text, { createParents: true });
+      }
+      for (const path of plan.remove) fs.remove(path, { recursive: true });
+    } finally {
+      syncing = false;
+    }
+
+    record.fileCount = entries.length;
+    await saveMount(record);
+    if (announce) {
+      ctx.notify(
+        t("Mounted {name}: {count} file(s), {skipped} skipped.", {
+          name: record.name,
+          count: entries.length,
+          skipped,
+        }),
+        "success",
+      );
+    }
+    if (truncated) {
+      ctx.notify(
+        t("The folder is larger than the mirror limit ({limit} files or depth {depth}).", {
+          limit: 400,
+          depth: 6,
+        }),
+        "warn",
+      );
+    }
+    mountLabel.textContent = `${record.name} · ${entries.length}`;
+    select(record.mountPath);
+    renderTree();
+    renderPreview();
+  };
+
+  const mountFolder = async (): Promise<void> => {
+    const handle = await pickFolder();
+    if (!handle) return;
+    const granted = await ensurePermission(handle, { ask: true });
+    if (!granted) {
+      ctx.notify(t("Write access to the folder was refused."), "warn");
+      return;
+    }
+    const mountPath = mountPathFor(handle.name, fs.list("/").map((node) => `/${node.name}`));
+    const record: MountRecord = {
+      mountPath,
+      name: handle.name,
+      handle,
+      mountedAt: Date.now(),
+      fileCount: 0,
+    };
+    mount = { record };
+    await applyTree(record, true);
+    mountBtn.dataset.state = "mounted";
+  };
+
+  const syncMount = async (announce = true): Promise<void> => {
+    if (!mount) {
+      if (announce) ctx.notify(t("No folder is mounted."), "info");
+      return;
+    }
+    const granted = await ensurePermission(mount.record.handle, { ask: false });
+    if (!granted) {
+      if (announce) ctx.notify(t("The browser no longer grants access to {name}.", { name: mount.record.name }), "warn");
+      return;
+    }
+    await applyTree(mount.record, false);
+    if (announce) ctx.notify(t("Synced {name} from disk.", { name: mount.record.name }), "success");
+  };
+
+  const unmount = async (): Promise<void> => {
+    if (!mount) return;
+    const name = mount.record.name;
+    await clearMount();
+    mount = null;
+    delete mountBtn.dataset.state;
+    mountLabel.textContent = "";
+    ctx.notify(t("{name} is no longer mounted; the mirror stays in the workspace.", { name }), "info");
+  };
+
+  mountBtn.addEventListener("click", () => {
+    if (!canMountFolder()) {
+      ctx.notify(t("This browser cannot mount folders. Use Open from disk instead."), "warn");
+      return;
+    }
+    if (mount) void syncMount();
+    else void mountFolder();
+  });
+
+  // Write-through: a change inside the mount reaches the real file.
+  const offMount = kernel.bus.on("fs:change", (change) => {
+    if (!mount || syncing) return;
+    if (relativeToMount(mount.record.mountPath, change.path) === null) return;
+    if (change.type === "update" || change.type === "create") writeThroughSoon(change.path);
+    if (change.type === "delete") void writeThrough(change.path);
+    if (change.type === "move" && change.from) void writeThrough(change.from);
+  });
+
+  // Restore a mount across reloads: same handle, no prompt unless asked.
+  void (async () => {
+    const record = await loadMount();
+    if (!record) return;
+    const granted = await ensurePermission(record.handle, { ask: false });
+    mount = { record };
+    mountBtn.dataset.state = granted ? "mounted" : "stale";
+    if (granted) {
+      await syncMount(false);
+    } else {
+      mountLabel.textContent = `${record.name} · locked`;
+      ctx.notify(
+        t("{name} is still mounted but the browser asks for access again.", { name: record.name }),
+        "info",
+      );
+    }
+  })();
 
   const expandAncestors = (path: string, includeSelf = true): void => {
     const node = fs.stat(path);
@@ -1016,6 +1217,7 @@ function mount(ctx: AppContext): () => void {
     offFs();
     offParams();
     stopRenameCommand();
+    offMount();
     for (const stop of stopDiskCommands) stop();
     if (deleteTimer !== undefined) clearTimeout(deleteTimer);
     updateWidgets.cancel();
