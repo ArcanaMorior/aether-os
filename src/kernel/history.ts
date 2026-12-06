@@ -29,6 +29,18 @@ interface HistoryOptions {
   limit?: number;
 }
 
+/** One file change as it happened, with the path it happened to. */
+export interface ReplayedChange {
+  index: number;
+  at: number;
+  label: string;
+  kind: string;
+  path: string;
+  /** File content after the change; empty for deletions. */
+  text: string;
+  nodeKind: "file" | "dir";
+}
+
 export interface BranchSummary {
   id: string;
   name: string;
@@ -335,6 +347,75 @@ export class History {
     }
     this.cache.set(index, snapshot);
     return snapshot;
+  }
+
+  /**
+   * Every file change in this timeline, oldest first, with the path resolved.
+   *
+   * This is what makes a rule auditable *before* you switch it on: the same
+   * patches that restore a state can be replayed as a list of "what changed,
+   * where, and to what".
+   */
+  changes(): ReplayedChange[] {
+    const base = this.base;
+    if (!base) return [];
+    const byId = new Map(base.nodes.map((node) => [node.id, node]));
+    const paths = new Map<string, string>();
+    const childName = (id: string): string => byId.get(id)?.name ?? id;
+    const walk = (id: string, path: string): void => {
+      paths.set(id, path);
+      const node = byId.get(id);
+      if (node && node.kind === "dir") {
+        for (const childId of node.children) walk(childId, `${path === "/" ? "" : path}/${childName(childId)}`);
+      }
+    };
+    for (const node of base.nodes) {
+      if (node.parentId === null || node.id === base.rootId) paths.set(node.id, "/");
+    }
+    const root = byId.get(base.rootId);
+    if (root && root.kind === "dir") {
+      for (const childId of root.children) walk(childId, `/${childName(childId)}`);
+    }
+
+    const out: ReplayedChange[] = [];
+    for (let index = 1; index < this.entries.length; index += 1) {
+      const entry = this.entries[index];
+      if (!entry?.patch) continue;
+      for (const node of entry.patch.add) {
+        const parent = node.parentId ? paths.get(node.parentId) ?? "/" : "/";
+        const path = parent === "/" ? `/${node.name}` : `${parent}/${node.name}`;
+        paths.set(node.id, path);
+        out.push({
+          index,
+          at: entry.at,
+          label: entry.label,
+          kind: "create",
+          path,
+          text: node.kind === "file" ? node.content : "",
+          nodeKind: node.kind,
+        });
+      }
+      for (const node of entry.patch.update) {
+        const path = paths.get(node.id);
+        if (!path) continue;
+        out.push({
+          index,
+          at: entry.at,
+          label: entry.label,
+          kind: "update",
+          path,
+          text: node.kind === "file" ? node.content : "",
+          nodeKind: node.kind,
+        });
+      }
+      for (const id of entry.patch.remove) {
+        const path = paths.get(id);
+        paths.delete(id);
+        if (!path) continue;
+        out.push({ index, at: entry.at, label: entry.label, kind: "delete", path, text: "", nodeKind: "file" });
+      }
+    }
+    return out;
   }
 
   /**

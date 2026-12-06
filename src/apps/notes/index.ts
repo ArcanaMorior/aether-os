@@ -637,9 +637,24 @@ function mount(ctx: AppContext): () => void {
     syncOverlayScroll();
   };
 
+  /**
+   * Repaint coalescing: a frame if one comes, a timer if it does not. Browsers
+   * throttle `requestAnimationFrame` in a background tab (and under heavy load),
+   * and an overlay that waits forever is worse than one that is 100 ms late.
+   */
+  let highlightTimer: ReturnType<typeof setTimeout> | undefined;
   const scheduleHighlight = (): void => {
     if (highlightFrame !== 0) return;
-    highlightFrame = requestAnimationFrame(paintHighlight);
+    highlightFrame = requestAnimationFrame(() => {
+      if (highlightTimer !== undefined) clearTimeout(highlightTimer);
+      highlightTimer = undefined;
+      paintHighlight();
+    });
+    highlightTimer = setTimeout(() => {
+      highlightTimer = undefined;
+      if (highlightFrame !== 0) cancelAnimationFrame(highlightFrame);
+      paintHighlight();
+    }, 150);
   };
 
   textarea.addEventListener("scroll", syncOverlayScroll);

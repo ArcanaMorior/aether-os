@@ -1,0 +1,129 @@
+.whatif-dialog {
+  width: min(880px, calc(100vw - 2 * var(--space-5)));
+  max-height: min(80vh, 700px);
+}
+
+.whatif-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+  border-bottom: var(--border) solid var(--line);
+}
+
+.whatif-title {
+  margin: 0;
+  font-size: 16px;
+}
+
+.whatif-lede {
+  margin: 4px 0 0;
+  max-width: 52ch;
+  color: var(--ink-2);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.whatif-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.whatif-select {
+  height: 28px;
+  max-width: 220px;
+  font-size: 11px;
+}
+
+.whatif-body {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.whatif-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+.whatif-stat {
+  display: grid;
+  gap: 2px;
+  min-width: 72px;
+}
+
+.whatif-value {
+  font-size: 16px;
+  color: var(--ink);
+}
+
+.whatif-stat[data-tone="warn"] .whatif-value {
+  color: var(--warn);
+}
+
+.whatif-label {
+  color: var(--ink-3);
+  font-size: 9px;
+  letter-spacing: 0.06em;
+}
+
+.whatif-risks {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 18px;
+  color: var(--ink-2);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.whatif-rows {
+  display: grid;
+  gap: 2px;
+}
+
+.whatif-row {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: var(--space-2);
+  padding: 3px 0;
+  border-bottom: var(--border) solid color-mix(in oklab, var(--line) 45%, transparent);
+  font-size: 10px;
+}
+
+.whatif-row[data-duplicate="true"] {
+  color: var(--warn);
+}
+
+.whatif-time {
+  color: var(--ink-3);
+}
+
+.whatif-path {
+  color: var(--ink);
+}
+
+.whatif-evidence {
+  color: var(--ink-2);
+}
+
+.whatif-payload {
+  color: var(--accent);
+}
+
+.whatif-foot {
+  display: flex;
+  justify-content: flex-end;
+  padding: var(--space-3) var(--space-5);
+  border-top: var(--border) solid var(--line);
+}
+
+.whatif-empty,
+.whatif-more {
+  padding: var(--space-2) 0;
+}

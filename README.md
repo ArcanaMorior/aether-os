@@ -59,6 +59,10 @@ Screenshots come from the production build. Regenerate them with
   engine that will make views and pipe sources.
 - **Every write has an owner.** `why` lists every change with its cause: a
   person, a rule, another session, a recipe. No desktop answers that.
+- **Rules you can audit before trusting.** `whatif` replays the whole timeline
+  through a rule and reports what it *would* have done — matches, writes, and the
+  same write repeated forty times. No other automation can answer that, because
+  no other automation keeps the state history.
 - **Rules that cannot run wild.** Automation writes are checked against
   `/system/capabilities.json`; an actor with no entry is refused, not trusted.
 - **An editor that holds a real file.** Markdown highlighting drawn behind a
@@ -101,11 +105,11 @@ Screenshots come from the production build. Regenerate them with
 | Script | What it does |
 | --- | --- |
 | `npm run dev` | Vite dev server with HMR |
-| `npm test` | 276 unit tests (kernel, VFS, pipes and operators, history, links, merge, mount, disk, store, crypto, bundles, identity, counters, SDK, themes, markdown, fuzzy, WCAG contrast) |
+| `npm test` | 283 unit tests (kernel, VFS, pipes and operators, history, links, merge, mount, disk, store, crypto, bundles, identity, counters, SDK, themes, markdown, fuzzy, WCAG contrast) |
 | `npm run typecheck` | `tsc --noEmit` over `src` and `tests` |
 | `npm run build` | Typecheck + production bundle in `dist/` |
 | `npm run budget` | Gzip budget gate over `dist/assets` |
-| `npm run test:e2e` | 77 Playwright tests on Chromium + Firefox against the production build |
+| `npm run test:e2e` | 79 Playwright tests on Chromium + Firefox against the production build |
 | `npm run test:e2e:all` | The same suite on Chromium, Firefox and WebKit (Linux CI) |
 | `npm run test:e2e:ui` | Playwright interactive UI |
 | `npm run verify` | The full local gate: typecheck + unit tests + build + budget |
@@ -456,7 +460,29 @@ is evaluated, so a rule can produce text but never execute it.
 The evaluation primitives live in `kernel/rule-engine.ts`, loaded by the runner
 after boot; the rule book itself is kernel state, like recipes.
 
-### 18. The time axis
+### 18. Retroactive rules: verdict before action
+
+Every automation system asks you to believe. This one can answer, because the
+timeline already holds the changes and a rule is a deterministic predicate:
+
+```
+whatif Oggi
+```
+
+| States replayed | File changes | Would match | Would write | Duplicates |
+| --- | --- | --- | --- | --- |
+| 34 | 61 | 9 | 9 | 4 |
+
+The replay walks the patches the timeline already stores, resolves each changed
+node's path, and runs the rule's condition over the text as it was *then*. The
+report names the damage nobody thinks about: an append that would have landed the
+same line four times. Nothing is written — the panel is the verdict, and the
+enable button is one click away.
+
+`shared/history.changes()` is the whole trick: the same diff-based snapshots that
+make time travel cheap also make the past auditable.
+
+### 19. The time axis
 
 The timeline is not a dialog you open; a dialog is a place you go, and going
 somewhere costs a context switch. It is an 18px rail between the stage and the
@@ -471,7 +497,7 @@ intent console:
 - The rail reports the live distance: `3 node(s) differ` is the diff between
   where you are and where you are looking.
 
-### 19. Recipes, not macros
+### 20. Recipes, not macros
 
 A link is a wire; a recipe is a **tool**. Connect two ports, give the chain its
 operators, press save: the composition lands in `/system/recipes.json`, which
@@ -479,7 +505,7 @@ means it travels with the workspace, exports in a bundle, and appears in the
 timeline like any other state. `recipe <name>` from the intent bar wires and
 applies it — no app to open, no settings to re-find.
 
-### 20. Installable, offline, intent-aware
+### 21. Installable, offline, intent-aware
 
 `public/sw.js` is a hand-written worker with no build plugin: the shell is
 precached at install, hashed chunks are cached stale-while-revalidate, and a
@@ -510,6 +536,7 @@ src/
 │   ├── query.ts            query parser + incremental workspace index
 │   ├── audit.ts            every write with its cause
 │   ├── capabilities.ts     who may write where
+│   ├── retro.ts            dry-run a rule over the timeline
 │   ├── merge.ts            three-way line merge: ancestors, markers, convergence
 │   └── pipe-ops.ts         the operator language a link can run
 │   ├── persistence.ts      envelope version, schema migration
@@ -795,7 +822,7 @@ npx playwright install chromium
 `verify` runs:
 
 1. `tsc --noEmit` — strict, `noUncheckedIndexedAccess`, no unused symbols.
-2. `vitest run` — 276 unit tests across event bus, VFS, pipes and their
+2. `vitest run` — 283 unit tests across event bus, VFS, pipes and their
    operators, history, linked sessions and their three-way merge, folder-mount
    rules, disk import, the IndexedDB store, at-rest encryption, signed bundles,
    device identity, recipes and their live runner, rules and their runner, the
@@ -829,7 +856,7 @@ interface. WebKit is
 run for correctness, not for this contract: the same code reports ~4x the frame
 time there on Linux, which says more about the build than about the interface.
 
-`test:e2e` starts `vite preview` itself (IPv4, port 4173) and runs 77 Playwright
+`test:e2e` starts `vite preview` itself (IPv4, port 4173) and runs 79 Playwright
 specs on Chromium and Firefox. `test:e2e:all` adds WebKit; it needs the host
 libraries installed by `npx playwright install --with-deps` (the Ubuntu CI does
 this automatically).

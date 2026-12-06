@@ -30,19 +30,18 @@ test("highlights markdown without changing the text or the caret", async ({ page
   await textarea.press("Control+End");
   await page.keyboard.insertText("\nend");
   await expect(textarea).toHaveValue(/# Title[\s\S]*end$/);
-  // Let the overlay repaint settle before asserting the caret: under a loaded
-  // machine the repaint and the browser's own selection update can interleave.
-  await page.waitForTimeout(150);
-  // The caret must be at the end of what was typed. Polled, because the value
-  // and the selection are updated by the browser before our repaint lands.
+  // The caret must be at the end of what was typed. Value and caret are read in
+  // one evaluate so the assertion sees a single, consistent snapshot rather than
+  // two reads that a repaint can slip between.
   await expect
     .poll(async () =>
       page.evaluate(() => {
         const el = document.querySelector<HTMLTextAreaElement>(".notes-textarea");
-        return el ? el.value.length - el.selectionEnd : -1;
+        if (!el) return "missing";
+        return el.value.endsWith("end") && el.selectionEnd === el.value.length ? "ok" : `${el.value.length}:${el.selectionEnd}`;
       }),
     )
-    .toBe(0);
+    .toBe("ok");
   assertNoErrors();
 });
 

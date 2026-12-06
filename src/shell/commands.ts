@@ -436,6 +436,20 @@ export function registerIntents(wiring: CommandWiring): void {
     },
   });
   kernel.intents.register({
+    id: "system:whatif",
+    title: t("What would this rule have done?"),
+    detail: t("Replays the timeline through a rule: matches, writes, duplicates"),
+    group: "Workspace",
+    glyph: "clock",
+    keywords: ["whatif", "retro", "dry", "run", "rule", "history", "replay", "verify"],
+    prefix: "whatif",
+    prefixAliases: ["retro"],
+    priority: 13,
+    run: (arg) => {
+      void import("./whatif").then(({ openWhatIf }) => openWhatIf(kernel, arg.trim()));
+    },
+  });
+  kernel.intents.register({
     id: "system:why",
     title: t("Why did this change?"),
     detail: t("Every write with the rule, session or person behind it"),

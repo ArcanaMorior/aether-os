@@ -8,9 +8,9 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
-  // Two workers, not four. Three browser engines at four workers each measure
-  // this machine's scheduling, not the app: the failures that produced were
-  // timing flakes in unrelated specs. A correct suite is worth a minute.
+  // Two workers per project, and projects run one after another (see the
+  // test:e2e* scripts). Three engines at once measured this machine's scheduling
+  // rather than the app, and produced timing flakes in unrelated specs.
   workers: 2,
   reporter: process.env.CI
     ? [["github"], ["html", { open: "never" }]]
