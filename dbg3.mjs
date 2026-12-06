@@ -1,0 +1,18 @@
+import { chromium } from "@playwright/test";
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+await page.goto("http://127.0.0.1:4173/");
+await page.waitForFunction(() => Boolean(window.aether?.shell));
+await page.keyboard.press("Alt+4"); await page.waitForTimeout(300);
+await page.keyboard.press("Alt+6"); await page.waitForTimeout(300);
+await page.keyboard.press("Alt+p");
+await page.waitForSelector(".pipeboard-dialog");
+await page.locator(".pipe-port[data-direction='out']").filter({ hasText: "Lab channel" }).click();
+await page.locator(".pipe-port[data-direction='in']").filter({ hasText: "Print stream" }).click();
+await page.waitForTimeout(300);
+console.log("box:", await page.locator(".pipe-link-save").boundingBox());
+await page.locator(".pipe-link-save").click({ timeout: 4000 }).then(() => console.log("clicked")).catch((e) => console.log("FAIL", e.message.slice(0, 200)));
+await page.waitForTimeout(500);
+console.log("recipes", await page.evaluate(() => window.aether.kernel.recipes.list().map((r) => r.name)));
+console.log("toasts", await page.locator(".toast-message").allTextContents());
+await browser.close();

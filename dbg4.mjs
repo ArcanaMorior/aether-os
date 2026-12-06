@@ -1,0 +1,27 @@
+import { chromium } from "@playwright/test";
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+await page.goto("http://127.0.0.1:4173/");
+await page.waitForFunction(() => Boolean(window.aether?.shell));
+await page.keyboard.press("Alt+4"); await page.waitForTimeout(300);
+await page.keyboard.press("Alt+6"); await page.waitForTimeout(300);
+await page.keyboard.press("Alt+p");
+await page.waitForSelector(".pipeboard-dialog");
+await page.locator(".pipe-port[data-direction='out']").filter({ hasText: "Lab channel" }).click();
+await page.locator(".pipe-port[data-direction='in']").filter({ hasText: "Print stream" }).click();
+await page.waitForTimeout(400);
+const probe = await page.evaluate(async () => {
+  const btn = document.querySelector(".pipe-link-save");
+  const r = btn.getBoundingClientRect();
+  const at = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+  let mutations = 0;
+  const wrap = document.querySelector(".pipe-links-wrap");
+  const obs = new MutationObserver((list) => { mutations += list.length; });
+  obs.observe(wrap, { childList: true, subtree: true });
+  const id1 = btn;
+  await new Promise((res) => setTimeout(res, 1000));
+  obs.disconnect();
+  return { at: at?.className ?? null, mutations, sameNode: id1 === document.querySelector(".pipe-link-save"), count: document.querySelectorAll(".pipe-link-save").length };
+});
+console.log(JSON.stringify(probe));
+await browser.close();

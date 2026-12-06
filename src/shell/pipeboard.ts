@@ -21,6 +21,7 @@ export function openPipeboard(kernel: Kernel): void {
   let selectedOutput: string | null = null;
 
   const status = el("p", { className: "pipeboard-status" });
+  const recipesEl = el("div", { className: "pipe-recipes" });
   const outputsEl = el("div", {
     className: "pipe-ports",
     attrs: { role: "group", "aria-label": t("Available outputs") },
@@ -150,6 +151,27 @@ export function openPipeboard(kernel: Kernel): void {
           );
         });
 
+        const saveRecipe = el("button", {
+          className: "icon-btn pipe-link-save",
+          html: icon("save", 13),
+          attrs: { type: "button", title: t("Save as recipe"), "aria-label": t("Save as recipe") },
+        });
+        saveRecipe.addEventListener("click", () => {
+          const saved = kernel.recipes.save({
+            from: link.from,
+            to: link.to,
+            transform: link.transform,
+          });
+          if (typeof saved === "string") {
+            kernel.notify(t("Recipe refused: {error}", { error: saved }), "warn");
+            return;
+          }
+          kernel.notify(t("Recipe saved: {name}", { name: saved.name }), "success");
+          // Only the recipe list changed: rebuilding the link rows here would
+          // detach the button the user just pressed.
+          renderRecipes();
+        });
+
         const remove = el("button", {
           className: "icon-btn pipe-link-remove",
           html: icon("close", 13),
@@ -162,9 +184,74 @@ export function openPipeboard(kernel: Kernel): void {
           kernel.pipes.disconnect(link.id);
           kernel.notify(t("Link disconnected."), "info");
         });
-        row.append(remove);
+        row.append(saveRecipe, remove);
         linksEl.append(row);
       }
+    }
+
+    renderRecipes();
+  };
+
+  const renderRecipes = (): void => {
+    clear(recipesEl);
+    const recipes = kernel.recipes.list();
+    if (recipes.length === 0) {
+      recipesEl.append(
+        el("p", {
+          className: "pipe-links-empty faint",
+          text: t("No recipes yet. Link two ports, add operators, then save the chain as a tool."),
+        }),
+      );
+      return;
+    }
+    for (const recipe of recipes) {
+      const run = el("button", {
+        className: "btn btn--sm",
+        html: `${icon("play", 12)}<span>${t("Run")}</span>`,
+        attrs: { type: "button", "data-role": "recipe-run", "data-recipe": recipe.id },
+      });
+      run.addEventListener("click", () => {
+        const result = kernel.recipes.run(recipe.id, kernel.pipes);
+        kernel.notify(
+          result.ok
+            ? t("Recipe running: {name}", { name: recipe.name })
+            : t("Recipe failed: {error}", { error: result.error ?? "" }),
+          result.ok ? "success" : "warn",
+        );
+        render();
+      });
+      const pin = el("button", {
+        className: "icon-btn",
+        html: icon(recipe.pinned ? "bolt" : "dot", 13),
+        attrs: {
+          type: "button",
+          "aria-pressed": String(recipe.pinned),
+          title: recipe.pinned ? t("Unpin") : t("Pin to the top"),
+          "data-role": "recipe-pin",
+        },
+      });
+      pin.addEventListener("click", () => {
+        kernel.recipes.pin(recipe.id, !recipe.pinned);
+        render();
+      });
+      const remove = el("button", {
+        className: "icon-btn",
+        html: icon("trash", 13),
+        attrs: { type: "button", "aria-label": t("Delete recipe {name}", { name: recipe.name }) },
+      });
+      remove.addEventListener("click", () => {
+        kernel.recipes.remove(recipe.id);
+        render();
+      });
+      recipesEl.append(
+        el("div", { className: "pipe-recipe", dataset: { pinned: String(recipe.pinned) } }, [
+          el("span", { className: "pipe-recipe-name", text: recipe.name }),
+          el("span", { className: "pipe-recipe-ops mono truncate", text: recipe.transform || t("passthrough") }),
+          run,
+          pin,
+          remove,
+        ]),
+      );
     }
   };
 
@@ -211,6 +298,13 @@ export function openPipeboard(kernel: Kernel): void {
             el("span", { className: "pipe-section-hint", text: t("live · synchronous") }),
           ]),
           linksEl,
+        ]),
+        el("section", { className: "pipe-links-wrap" }, [
+          el("div", { className: "pipe-section-head" }, [
+            el("span", { className: "micro", text: t("Recipes") }),
+            el("span", { className: "pipe-section-hint", text: t("saved tools · they outlive the session") }),
+          ]),
+          recipesEl,
         ]),
       ]),
       el("footer", { className: "pipeboard-foot" }, [

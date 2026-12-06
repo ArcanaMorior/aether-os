@@ -42,6 +42,8 @@ export class Shell {
   private readonly appearance: Appearance;
   private readonly wiring: CommandWiring;
   private readonly root: HTMLElement;
+  private readonly scrubHost: HTMLElement;
+  private disposeScrubber: (() => void) | null = null;
   private lastLinkPeers = 0;
 
   constructor(kernel: Kernel, mount: HTMLElement) {
@@ -104,13 +106,24 @@ export class Shell {
       },
     };
 
+    this.scrubHost = el("div", { className: "scrubber-host" });
     this.root = el("div", { className: "aether" }, [
       this.chrome.header,
       this.chrome.workspace,
+      this.scrubHost,
       this.commandBar.element,
       this.toasts.element,
     ]);
     mount.append(this.root);
+    // The rail is chrome, not boot-critical: its module and stylesheet load
+    // right after the shell exists, so they stay out of the entry chunk.
+    void import("./scrubber").then(({ mountScrubber }) => {
+      if (!this.root.isConnected) return;
+      this.disposeScrubber = mountScrubber(this.scrubHost, {
+        kernel,
+        openTimeline: () => void openTimelineLazy(kernel),
+      });
+    });
     this.renderInspector();
 
     this.bindKernel();
@@ -130,6 +143,8 @@ export class Shell {
   }
 
   dispose(): void {
+    this.disposeScrubber?.();
+    this.disposeScrubber = null;
     for (const off of this.offs) off();
     for (const timer of this.timers) clearInterval(timer);
     this.commandBar.dispose();

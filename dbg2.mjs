@@ -1,0 +1,26 @@
+import { chromium } from "@playwright/test";
+const browser = await chromium.launch();
+const page = await browser.newPage();
+await page.goto("http://127.0.0.1:4173/");
+await page.waitForFunction(() => Boolean(window.aether?.shell));
+await page.keyboard.press("Alt+4"); await page.waitForTimeout(300);
+await page.keyboard.press("Alt+6"); await page.waitForTimeout(300);
+await page.keyboard.press("Alt+p");
+await page.waitForSelector(".pipeboard-dialog");
+await page.locator(".pipe-port[data-direction='out']").filter({ hasText: "Lab channel" }).click();
+await page.locator(".pipe-port[data-direction='in']").filter({ hasText: "Print stream" }).click();
+await page.waitForTimeout(300);
+const info = await page.evaluate(() => {
+  const btn = document.querySelector(".pipe-link-save");
+  if (!btn) return "no button";
+  const r = btn.getBoundingClientRect();
+  const at = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+  return { rect: { x: r.x, y: r.y, w: r.width, h: r.height }, at: at?.className ?? null, atTag: at?.tagName ?? null };
+});
+console.log("info", JSON.stringify(info));
+const before = await page.evaluate(() => document.querySelectorAll(".pipe-link").length);
+await page.locator(".pipe-link-save").click({ force: true, timeout: 4000 }).catch((e) => console.log("FORCE FAIL", e.message.slice(0, 120)));
+await page.waitForTimeout(600);
+console.log("recipes", await page.evaluate(() => window.aether.kernel.recipes.list().map(r => r.name)));
+console.log("toasts", await page.locator(".toast-message").allTextContents());
+await browser.close();

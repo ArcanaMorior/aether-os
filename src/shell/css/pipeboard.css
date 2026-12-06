@@ -207,7 +207,8 @@
 
 .pipe-link {
   display: grid;
-  grid-template-columns: 8px minmax(0, 1.4fr) minmax(0, 1fr) 56px 24px;
+  /* dot · route · preview · operators · time · save · remove */
+  grid-template-columns: 8px minmax(0, 1.4fr) minmax(0, 1fr) minmax(120px, 190px) 56px 24px 24px;
   align-items: center;
   gap: var(--space-2);
   min-height: 34px;
@@ -284,7 +285,8 @@
 
 
 .pipe-link-ops {
-  width: 190px;
+  width: 100%;
+  min-width: 0;
   height: 26px;
   font-size: 10px;
   letter-spacing: 0.02em;
@@ -295,4 +297,38 @@
   color: var(--ink-3);
   font-size: 10px;
   letter-spacing: 0.02em;
+}
+
+/* Recipes: a saved chain that survives the session. */
+.pipe-recipes {
+  display: grid;
+  gap: 4px;
+}
+
+.pipe-recipe {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 4px var(--space-2);
+  border: var(--border) solid var(--line);
+  border-radius: var(--radius-1);
+  background: var(--surface-1);
+}
+
+.pipe-recipe[data-pinned="true"] {
+  border-color: color-mix(in oklab, var(--accent) 40%, var(--line));
+}
+
+.pipe-recipe-name {
+  font-size: 11px;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pipe-recipe-ops {
+  font-size: 10px;
+  color: var(--ink-3);
 }

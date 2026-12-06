@@ -47,8 +47,11 @@ Screenshots come from the production build. Regenerate them with
   inspector changes with the active module instead of floating around.
 - **Live pipes.** Modules expose typed ports. Connect Notes to Terminal and the
   terminal mirrors the note as you type — synchronously, through the kernel.
-- **Time travel.** The kernel keeps diff-based snapshots of the VFS and settings.
-  Restore any state in one click; new edits branch from there.
+- **Time is an axis, not a dialog.** A permanent rail above the intent console is
+  the workspace timeline: drag it and the stage *is* an earlier moment. Fork and
+  you keep both timelines, switchable, sharing history by pointer.
+- **Recipes.** A chain (source → operators → sink) can be saved as a named tool
+  in the workspace, then run tomorrow from the intent bar.
 - **Markup goes through one sink.** `el({ html })` and the note preview are
   parsed in an inert document, filtered against tag/attribute allowlists and
   given safe link schemes. No `innerHTML` in the render path; a note cannot
@@ -79,15 +82,16 @@ Screenshots come from the production build. Regenerate them with
 | Script | What it does |
 | --- | --- |
 | `npm run dev` | Vite dev server with HMR |
-| `npm test` | 190 unit tests (kernel, VFS, pipes and operators, history, links, merge, mount, disk, store, crypto, bundles, identity, counters, SDK, themes, markdown, fuzzy, WCAG contrast) |
+| `npm test` | 200 unit tests (kernel, VFS, pipes and operators, history, links, merge, mount, disk, store, crypto, bundles, identity, counters, SDK, themes, markdown, fuzzy, WCAG contrast) |
 | `npm run typecheck` | `tsc --noEmit` over `src` and `tests` |
 | `npm run build` | Typecheck + production bundle in `dist/` |
 | `npm run budget` | Gzip budget gate over `dist/assets` |
-| `npm run test:e2e` | 56 Playwright tests on Chromium + Firefox against the production build |
+| `npm run test:e2e` | 60 Playwright tests on Chromium + Firefox against the production build |
 | `npm run test:e2e:all` | The same suite on Chromium, Firefox and WebKit (Linux CI) |
 | `npm run test:e2e:ui` | Playwright interactive UI |
 | `npm run verify` | The full local gate: typecheck + unit tests + build + budget |
 | `npm run verify:all` | `verify` plus the browser suite |
+| `npm run perf` | The performance contract: keystroke latency, frame time, scrubbing, boot (Chromium) |
 | `npm run new:app <name>` | Scaffold a working module from `templates/app` |
 | `npm run docs:shots` | Rebuild `docs/screenshots/*.png` and `demo.gif` from `dist/` |
 
@@ -288,7 +292,30 @@ trusting anything, reports the origin and the counts, and only replaces your
 workspace if you run the command again within 30 seconds. A truncated download
 or a hand-edited file is refused with a reason.
 
-### 10. Installable, offline, intent-aware
+### 10. The time axis
+
+The timeline is not a dialog you open; a dialog is a place you go, and going
+somewhere costs a context switch. It is an 18px rail between the stage and the
+intent console:
+
+- **Drag it** (or `Home`/`End`/arrows) and the workspace *becomes* that moment.
+  States are materialised once and cached, so a drag is a pointer move plus one
+  restore — measured at 17 ms p95 frame time over 73 frames while scrubbing.
+- **Fork** copies the patch list up to the cursor and shares the base snapshot:
+  branching costs a pointer, not a workspace. Both timelines stay alive, each
+  with its own states, and switching hydrates the filesystem to that branch.
+- The rail reports the live distance: `3 node(s) differ` is the diff between
+  where you are and where you are looking.
+
+### 11. Recipes, not macros
+
+A link is a wire; a recipe is a **tool**. Connect two ports, give the chain its
+operators, press save: the composition lands in `/system/recipes.json`, which
+means it travels with the workspace, exports in a bundle, and appears in the
+timeline like any other state. `recipe <name>` from the intent bar wires and
+applies it — no app to open, no settings to re-find.
+
+### 12. Installable, offline, intent-aware
 
 `public/sw.js` is a hand-written worker with no build plugin: the shell is
 precached at install, hashed chunks are cached stale-while-revalidate, and a
@@ -599,16 +626,32 @@ npx playwright install chromium
 `verify` runs:
 
 1. `tsc --noEmit` — strict, `noUncheckedIndexedAccess`, no unused symbols.
-2. `vitest run` — 190 unit tests across event bus, VFS, pipes and their
+2. `vitest run` — 200 unit tests across event bus, VFS, pipes and their
    operators, history, linked sessions and their three-way merge, folder-mount
    rules, disk import, the IndexedDB store, at-rest encryption, signed bundles,
-   device identity, event tallies, kernel, persistence and migrations, markdown,
+   device identity, recipes, event tallies, kernel, persistence and migrations,
+   markdown,
    fuzzy matching, SDK contracts, theme packs, WCAG contrast and stress sizes
    (1 MB note, 1,000 files, 50 states).
 3. `vite build` — production chunks.
 4. `node scripts/check-budget.mjs` — gzip limits, PASS/FAIL per asset.
 
-`test:e2e` starts `vite preview` itself (IPv4, port 4173) and runs 56 Playwright
+`npm run perf` is the performance contract, and it fails the build like any other
+gate:
+
+| Measurement | Threshold (p95) | Today |
+| --- | --- | --- |
+| Intent-bar keystroke → paint | < 60 ms | ~29 ms |
+| Frame time under interaction | < 40 ms | ~34 ms |
+| Frame time while scrubbing the timeline | < 40 ms | ~18 ms |
+| Boot to a usable shell (in-page measure) | < 2500 ms | ~60 ms |
+| Long-task time during interaction | < 400 ms | 0 ms |
+
+The gate runs on Chromium, where a headless measure is reproducible. WebKit is
+run for correctness, not for this contract: the same code reports ~4x the frame
+time there on Linux, which says more about the build than about the interface.
+
+`test:e2e` starts `vite preview` itself (IPv4, port 4173) and runs 60 Playwright
 specs on Chromium and Firefox. `test:e2e:all` adds WebKit; it needs the host
 libraries installed by `npx playwright install --with-deps` (the Ubuntu CI does
 this automatically).

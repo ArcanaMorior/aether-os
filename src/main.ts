@@ -9,13 +9,22 @@ import { STATE_KEY } from "@/kernel/persistence";
 import { applyDocumentLocale, loadTranslations, t } from "@/shared/i18n";
 
 
+/** Read by the performance spec; the shell is up when `ready` is true. */
+export const bootMetrics = { ready: false };
+
 declare global {
   interface Window {
-    aether?: { kernel: Kernel; shell: Shell; store: import("@/design/store").WorkspaceStore };
+    aether?: {
+      kernel: Kernel;
+      shell: Shell;
+      store: import("@/design/store").WorkspaceStore;
+      bootMetrics: typeof bootMetrics;
+    };
   }
 }
 
 async function start(): Promise<void> {
+  performance.mark("aether:boot:start");
   // The locale chunk must be in memory before any module builds its labels.
   await loadTranslations();
   applyDocumentLocale();
@@ -50,10 +59,14 @@ async function start(): Promise<void> {
     kernel.persistNow();
     void store.flush();
   });
-  window.aether = { kernel, shell, store };
+  window.aether = { kernel, shell, store, bootMetrics };
   if (store.locked) {
     kernel.notify(t("The workspace is locked: changes will not be saved."), "warn");
   }
+
+  performance.mark("aether:boot:ready");
+  performance.measure("aether:boot", "aether:boot:start", "aether:boot:ready");
+  bootMetrics.ready = true;
 
   // Installability is not needed for the first paint: load it after the shell.
   void import("@/design/pwa").then((pwa) => {

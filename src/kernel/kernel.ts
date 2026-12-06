@@ -22,6 +22,7 @@ import {
   type PersistedState,
 } from "./persistence";
 import { PipeHub } from "./pipes";
+import { RecipeBook } from "./recipes";
 import { ProcessManager } from "./processes";
 import { seedWorkspace } from "./seed";
 import { mediaOf, VirtualFileSystem, type VfsSnapshot } from "./vfs";
@@ -75,6 +76,7 @@ export class Kernel {
   readonly intents = new IntentRegistry();
   readonly pipes: PipeHub;
   readonly history: History;
+  readonly recipes: RecipeBook;
   readonly link: SessionLink;
   readonly startedAt: number;
 
@@ -103,6 +105,8 @@ export class Kernel {
       getSettings: () => this.settingsState,
       applySettings: (settings) => this.setSettings(settings),
     });
+
+    this.recipes = new RecipeBook(this.fs);
 
     this.link = new SessionLink(
       {
@@ -155,6 +159,7 @@ export class Kernel {
       this.seedFresh();
     }
 
+    this.recipes.load();
     this.registerBuiltins();
     this.history.reset(t("Workspace ready"));
     this.booted = true;
@@ -326,6 +331,7 @@ export class Kernel {
     this.persistNotices.clear();
     this.bus.emit("settings:change", { ...this.settingsState });
     this.history.reset(t("Workspace imported"));
+    this.recipes.load();
     this.bus.emit("kernel:reset", {});
 
     const restored = this.restoreSession();
@@ -399,6 +405,7 @@ export class Kernel {
     }
     this.bus.emit("settings:change", { ...this.settingsState });
     this.history.reset(t("Workspace reset"));
+    this.recipes.load();
     this.bus.emit("kernel:reset", {});
     this.notify(t("Workspace reset. Seed content restored."), "success");
     this.launch("notes", { path: "/notes/Welcome.md" });

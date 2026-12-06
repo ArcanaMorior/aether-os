@@ -30,7 +30,7 @@
 
 @media (max-width: 960px) {
   .aether {
-    grid-template-rows: 54px minmax(0, 1fr) 72px;
+    grid-template-rows: 54px minmax(0, 1fr) 22px 72px;
   }
 
   .masthead {

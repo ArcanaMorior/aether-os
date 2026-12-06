@@ -2,7 +2,7 @@
 
 .aether {
   display: grid;
-  grid-template-rows: 58px minmax(0, 1fr) 76px;
+  grid-template-rows: 58px minmax(0, 1fr) 22px 76px;
   width: 100%;
   max-width: 100vw;
   min-width: 0;

@@ -407,6 +407,37 @@ export function registerIntents(wiring: CommandWiring): void {
     run: () => actions.describeLink(),
   });
   kernel.intents.register({
+    id: "system:recipe",
+    title: t("Run a recipe"),
+    detail: t("recipe <name> wires a saved chain"),
+    group: "Workspace",
+    glyph: "bolt",
+    keywords: ["recipe", "pipeline", "tool", "flow", "run", "saved"],
+    prefix: "recipe",
+    prefixAliases: ["ricetta"],
+    priority: 41,
+    run: (arg) => {
+      const recipes = kernel.recipes.list();
+      if (recipes.length === 0) {
+        kernel.notify(t("No recipes yet. Save one from the pipeboard."), "info");
+        return;
+      }
+      const wanted = arg.trim().toLowerCase();
+      const match = wanted ? kernel.recipes.find(wanted) : recipes[0];
+      if (!match) {
+        kernel.notify(t('No recipe matches "{name}".', { name: arg.trim() }), "warn");
+        return;
+      }
+      const result = kernel.recipes.run(match.id, kernel.pipes);
+      kernel.notify(
+        result.ok
+          ? t("Recipe running: {name}", { name: match.name })
+          : t("Recipe failed: {error}", { error: result.error ?? "" }),
+        result.ok ? "success" : "warn",
+      );
+    },
+  });
+  kernel.intents.register({
     id: "system:mode",
     title: t("Switch intent mode"),
     detail: t("deep · command · canvas"),

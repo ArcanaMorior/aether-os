@@ -1,0 +1,128 @@
+/* The time axis: a permanent rail between the stage and the intent console. */
+
+.scrubber-host {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.scrubber {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-3);
+  height: 22px;
+  padding: 0 var(--space-4);
+  border-top: var(--border) solid var(--line);
+  background: var(--surface-1);
+  color: var(--ink-3);
+  font-size: 10px;
+}
+
+.scrub-caption {
+  color: var(--ink-3);
+}
+
+.scrub-track {
+  position: relative;
+  height: 22px;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.scrub-track:focus-visible {
+  outline: var(--focus);
+  outline-offset: 2px;
+}
+
+.scrub-ticks {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.scrub-tick {
+  flex: 1 1 0;
+  height: 6px;
+  background: var(--line);
+  border-radius: 1px;
+}
+
+.scrub-tick[data-kind="create"] {
+  background: color-mix(in oklab, var(--accent) 45%, var(--line));
+}
+
+.scrub-tick[data-kind="delete"] {
+  background: color-mix(in oklab, var(--danger) 45%, var(--line));
+}
+
+.scrub-handle {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: var(--at, 0%);
+  width: 2px;
+  margin-left: -1px;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 22%, transparent);
+  transform: translateX(0);
+  pointer-events: none;
+}
+
+.scrub-track[data-dragging="true"] .scrub-handle {
+  box-shadow: 0 0 0 5px color-mix(in oklab, var(--accent) 28%, transparent);
+}
+
+.scrub-readout {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.scrub-label {
+  color: var(--ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.scrub-distance[data-state="diff"] {
+  color: var(--accent);
+}
+
+.scrub-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.scrub-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 18px;
+  padding: 0 6px;
+  border: var(--border) solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-3);
+  font: inherit;
+  cursor: pointer;
+}
+
+.scrub-action:hover {
+  border-color: var(--line);
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+@media (max-width: 960px) {
+  .scrub-readout {
+    display: none;
+  }
+
+  .scrub-action span {
+    display: none;
+  }
+}
