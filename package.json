@@ -15,6 +15,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "budget": "node scripts/check-budget.mjs",
+    "docs:shots": "node scripts/capture-docs.mjs",
     "new:app": "node scripts/create-app.mjs",
     "test:e2e": "playwright test --project=chromium --project=firefox",
     "test:e2e:all": "playwright test --project=chromium --project=firefox --project=webkit",

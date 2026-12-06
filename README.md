@@ -11,11 +11,31 @@ runtime dependencies**.
 ```bash
 npm install
 npm run dev        # http://localhost:5173
-npm run verify     # typecheck + 99 tests + production build + gzip budget
+npm run verify     # typecheck + 102 tests + production build + gzip budget
 ```
 
 Node 22.12+ is required by Vite 8. The app targets ES2019 output and modern
 evergreen browsers (Safari 14.1+ / Chrome 80+ / Firefox 78+).
+
+---
+
+## See it
+
+![AETHER OS in motion: intent bar, files, time travel](docs/screenshots/demo.gif)
+
+<table>
+  <tr>
+    <td><img src="docs/screenshots/02-intent-bar.png" alt="The intent bar ranking modules" width="430"></td>
+    <td><img src="docs/screenshots/03-files.png" alt="Files with tree navigation and preview" width="430"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/05-time-travel.png" alt="Time travel over diff snapshots" width="430"></td>
+    <td><img src="docs/screenshots/07-light-paper.png" alt="Paper theme pack in light mode" width="430"></td>
+  </tr>
+</table>
+
+Screenshots come from the production build. Regenerate them with
+`npm run build && npm run docs:shots`.
 
 ---
 
@@ -41,16 +61,17 @@ evergreen browsers (Safari 14.1+ / Chrome 80+ / Firefox 78+).
 | Script | What it does |
 | --- | --- |
 | `npm run dev` | Vite dev server with HMR |
-| `npm test` | 99 unit tests (kernel, VFS, pipes, history, SDK, themes, markdown, fuzzy, WCAG contrast) |
+| `npm test` | 102 unit tests (kernel, VFS, pipes, history, SDK, themes, markdown, fuzzy, WCAG contrast) |
 | `npm run typecheck` | `tsc --noEmit` over `src` and `tests` |
 | `npm run build` | Typecheck + production bundle in `dist/` |
 | `npm run budget` | Gzip budget gate over `dist/assets` |
-| `npm run test:e2e` | 34 Playwright tests on Chromium + Firefox against the production build |
+| `npm run test:e2e` | 36 Playwright tests on Chromium + Firefox against the production build |
 | `npm run test:e2e:all` | The same suite on Chromium, Firefox and WebKit (Linux CI) |
 | `npm run test:e2e:ui` | Playwright interactive UI |
 | `npm run verify` | The full local gate: typecheck + unit tests + build + budget |
 | `npm run verify:all` | `verify` plus the browser suite |
 | `npm run new:app <name>` | Scaffold a working module from `templates/app` |
+| `npm run docs:shots` | Rebuild `docs/screenshots/*.png` and `demo.gif` from `dist/` |
 
 First run seeds `/notes`, `/projects`, `/system` and `/data`. Everything is local;
 state persists in `localStorage` and is flushed on `pagehide`.
@@ -173,13 +194,15 @@ src/
 │   ├── intents.ts          command registry + fuzzy ranking + providers
 │   ├── pipes.ts            typed ports, links, cache, cascade guard
 │   ├── history.ts          diff snapshots, restore, branching
+│   ├── persistence.ts      envelope version, schema migration
 │   ├── shortcuts.ts        combo parsing, input guards
 │   ├── apps.ts             module contract + lazy loader
 │   ├── seed.ts             initial workspace content
 │   └── kernel.ts           composition root, built-ins, persistence
 ├── shell/                  presentation, no domain truth
 │   ├── shell.ts            stage, rails, layers, clock, modes, intents
-│   ├── command-bar.ts      ranked results
+│   ├── command-bar.ts      ranked results, recents, fallbacks
+│   ├── recents.ts          persisted intent memory
 │   ├── pipeboard.ts        visual routing board
 │   ├── timeline.ts         time-travel dialog
 │   ├── halo.ts             contextual action toolbar
@@ -378,8 +401,8 @@ See [`docs/THEMES.md`](docs/THEMES.md) for a worked example and contrast notes.
   entry JS 32 KB, entry CSS 12 KB, module JS 12 KB, module CSS 10 KB, totals
   90 KB JS / 40 KB CSS.
 
-Current production output (gzip): shell **≈ 29 KB JS + 7 KB CSS**, modules
-**2–4 KB JS + 0.6–1.5 KB CSS**, total **≈ 49 KB JS + 14 KB CSS**.
+Current production output (gzip): shell **≈ 30 KB JS + 7 KB CSS**, modules
+**2–5 KB JS + 0.6–1.5 KB CSS**, total **≈ 53 KB JS + 14 KB CSS**.
 
 Fallbacks:
 
@@ -410,12 +433,13 @@ npx playwright install chromium
 `verify` runs:
 
 1. `tsc --noEmit` — strict, `noUncheckedIndexedAccess`, no unused symbols.
-2. `vitest run` — 99 unit tests across event bus, VFS, pipes, history, kernel,
-   markdown, fuzzy matching, SDK contracts, theme packs and WCAG contrast.
+2. `vitest run` — 102 unit tests across event bus, VFS, pipes, history, kernel,
+   persistence and migrations, markdown, fuzzy matching, SDK contracts, theme
+   packs, WCAG contrast and stress sizes (1 MB note, 1,000 files, 50 states).
 3. `vite build` — production chunks.
 4. `node scripts/check-budget.mjs` — gzip limits, PASS/FAIL per asset.
 
-`test:e2e` starts `vite preview` itself (IPv4, port 4173) and runs 34 Playwright
+`test:e2e` starts `vite preview` itself (IPv4, port 4173) and runs 36 Playwright
 specs on Chromium and Firefox. `test:e2e:all` adds WebKit; it needs the host
 libraries installed by `npx playwright install --with-deps` (the Ubuntu CI does
 this automatically).
@@ -432,6 +456,7 @@ this automatically).
 | `files` | arrow/Home/End tree navigation, collapse, F2 rename, cancel, clash, Enter to Notes |
 | `command-bar` | recents across reload, recall vs replay, clear, no-match fallbacks |
 | `persistence` | full quota toast without a crash, newer schema left untouched |
+| `stress` | 5 open/close rounds leak nothing; 10,000 terminal lines stay capped |
 | `responsive-fallback` | 390 px without overflow; dialog/clipboard fallbacks |
 | `a11y` | axe-core on boot, intent bar, pipeboard, Settings and Lab |
 
@@ -453,6 +478,33 @@ Failures keep a trace, screenshot and error context under `test-results/`.
   `design/tokens.css` and fails if any of the 4 theme packs × 2 appearances ×
   4 accents drops below 4.5:1 for body text or 7:1 for primary text.
 - `src/design/contrast.ts` is dependency-free and can be reused by design tools.
+
+---
+
+## Deploy
+
+`npm run build` writes a static site to `dist/`. There is no server and no
+environment variable required at runtime.
+
+**GitHub Pages** — push the repository to GitHub, then set
+**Settings → Pages → Source: GitHub Actions**. The included
+[`pages.yml`](.github/workflows/pages.yml) builds with the repository subpath
+and publishes on every push to `main`.
+
+**Netlify / Cloudflare Pages** — build command `npm run build`, publish
+directory `dist`, Node 22. Both work without extra configuration because the
+build defaults to a root base.
+
+**Custom domain or subpath** — set `AETHER_BASE=/my-subpath/` for the build when
+the site does not live at the domain root.
+
+---
+
+## Contributing
+
+Read [`CONTRIBUTING.md`](CONTRIBUTING.md) for the module contract, the code
+rules and the verification gates. Security reports go through
+[`SECURITY.md`](SECURITY.md), not public issues.
 
 ---
 

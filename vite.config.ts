@@ -1,6 +1,8 @@
 import { defineConfig } from "vite";
 
 export default defineConfig({
+  // GitHub Pages serves project sites from /<repo>/; set AETHER_BASE there.
+  base: process.env.AETHER_BASE || "/",
   resolve: {
     alias: {
       "@": new URL("./src", import.meta.url).pathname,
