@@ -115,3 +115,99 @@ describe("PipeHub", () => {
     expect(preview.includes("\n")).toBe(false);
   });
 });
+
+describe("PipeHub operators", () => {
+  function wiring(): { hub: PipeHub; publish: (value: unknown) => void; received: string[]; linkId: () => string } {
+    const { hub } = makeHub();
+    const publish = hub.declareOutput({ id: "notes", name: "Notes" }, {
+      id: "content",
+      name: "Content",
+      kind: "text",
+    });
+    const received: string[] = [];
+    hub.declareInput({ id: "terminal", name: "Terminal" }, {
+      id: "command",
+      name: "Command",
+      kind: "text",
+    }, (envelope) => received.push(String(envelope.value)));
+    const link = hub.connect("notes::out::content", "terminal::in::command");
+    if (typeof link === "string") throw new Error(link);
+    return { hub, publish, received, linkId: () => link.id };
+  }
+
+  it("applies the chain on every delivery", () => {
+    const { hub, publish, received, linkId } = wiring();
+    expect(hub.setTransform(linkId(), "first:1 | upper")).toBeNull();
+    publish("ship it\nlater");
+    expect(received).toEqual(["SHIP IT"]);
+    expect(hub.getState().links[0]?.transform).toBe("first:1 | upper");
+  });
+
+  it("replays the cached value through a new chain", () => {
+    const { hub, publish, received, linkId } = wiring();
+    publish("keep\nthis\nout");
+    expect(received).toEqual(["keep\nthis\nout"]);
+    expect(hub.setTransform(linkId(), "last:1")).toBeNull();
+    expect(received.at(-1)).toBe("out");
+  });
+
+  it("drops the envelope and says so instead of delivering an empty string", () => {
+    const { hub, publish, received, linkId } = wiring();
+    expect(hub.setTransform(linkId(), "grep:todo")).toBeNull();
+    publish("nothing relevant");
+    expect(received).toEqual([]);
+    const link = hub.getState().links[0];
+    expect(link?.filtered).toBe(true);
+    expect(link?.lastPreview).toBe("— filtered —");
+
+    publish("TODO: real");
+    expect(received).toEqual(["TODO: real"]);
+    expect(hub.getState().links[0]?.filtered).toBe(false);
+  });
+
+  it("refuses an invalid chain and keeps the previous one", () => {
+    const { hub, publish, received, linkId } = wiring();
+    expect(hub.setTransform(linkId(), "first:2")).toBeNull();
+    const error = hub.setTransform(linkId(), "first:0 | nope");
+    expect(error).toContain("first needs a positive line count");
+    expect(error).toContain('unknown operator "nope"');
+    expect(hub.getState().links[0]?.transform).toBe("first:2");
+    publish("a\nb\nc");
+    expect(received).toEqual(["a\nb"]);
+  });
+
+  it("clears back to passthrough", () => {
+    const { hub, publish, received, linkId } = wiring();
+    expect(hub.setTransform(linkId(), "upper")).toBeNull();
+    publish("quiet");
+    expect(received).toEqual(["QUIET"]);
+    expect(hub.setTransform(linkId(), "")).toBeNull();
+    publish("quiet again");
+    expect(received.at(-1)).toBe("quiet again");
+  });
+
+  it("converts the payload to text and normalises the preview", () => {
+    const { hub } = makeHub();
+    const publish = hub.declareOutput({ id: "lab", name: "Lab" }, {
+      id: "frame",
+      name: "Frame",
+      kind: "json",
+    });
+    let kind = "";
+    let value: unknown = null;
+    hub.declareInput({ id: "terminal", name: "Terminal" }, {
+      id: "stream",
+      name: "Stream",
+      kind: "json",
+    }, (envelope) => {
+      kind = envelope.kind;
+      value = envelope.value;
+    });
+    const link = hub.connect("lab::out::frame", "terminal::in::stream");
+    if (typeof link === "string") throw new Error(link);
+    hub.setTransform(link.id, "head:20");
+    publish({ frame: 12 });
+    expect(kind).toBe("text");
+    expect(value).toBe('{"frame":12}'.slice(0, 20));
+  });
+});

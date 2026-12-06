@@ -6,6 +6,7 @@ import type {
   PipePortDef,
   PipeState,
 } from "@/shared/types";
+import { parseTransform, applyTransform, type PipeOp } from "./pipe-ops";
 import { uid } from "@/shared/util";
 import type { EventBus } from "./event-bus";
 import type { KernelEventMap } from "./events";
@@ -35,6 +36,7 @@ export class PipeHub {
   private outputs = new Map<string, OutputRecord>();
   private inputs = new Map<string, InputRecord>();
   private links = new Map<string, PipeLink>();
+  private compiled = new Map<string, PipeOp[]>();
   private latest = new Map<string, PipeEnvelope>();
   private depth = 0;
 
@@ -125,6 +127,7 @@ export class PipeHub {
       createdAt: this.now(),
       lastAt: null,
       lastPreview: "",
+      transform: "",
     };
     this.links.set(link.id, link);
     this.emitChange();
@@ -133,7 +136,27 @@ export class PipeHub {
     return link;
   }
 
+  /**
+   * Sets the operator chain of a live link. Invalid sources are rejected whole
+   * and the previous chain stays in place; a valid one replays the cached
+   * envelope so the target immediately shows the filtered value.
+   */
+  setTransform(linkId: string, source: string): string | null {
+    const link = this.links.get(linkId);
+    if (!link) return "This link is gone.";
+    const parsed = parseTransform(source);
+    if (!parsed.ok) return parsed.errors.join("; ");
+    link.transform = parsed.source;
+    if (parsed.ops.length === 0) this.compiled.delete(linkId);
+    else this.compiled.set(linkId, parsed.ops);
+    this.emitChange();
+    const cached = this.latest.get(link.from);
+    if (cached) this.deliver(link, cached);
+    return null;
+  }
+
   disconnect(linkId: string): boolean {
+    this.compiled.delete(linkId);
     const removed = this.links.delete(linkId);
     if (removed) this.emitChange();
     return removed;
@@ -157,6 +180,7 @@ export class PipeHub {
   reset(): void {
     const hadLinks = this.links.size > 0;
     this.links.clear();
+    this.compiled.clear();
     this.latest.clear();
     if (hadLinks) this.emitChange();
   }
@@ -195,14 +219,41 @@ export class PipeHub {
     const input = this.inputs.get(link.to);
     if (!input) {
       this.links.delete(link.id);
+      this.compiled.delete(link.id);
       this.emitChange();
       return;
     }
-    link.lastAt = this.now();
-    link.lastPreview = envelope.preview;
+    const ops = this.compiled.get(link.id);
+    let payload = envelope;
+    if (ops && ops.length > 0) {
+      const text =
+        typeof envelope.value === "string"
+          ? envelope.value
+          : envelope.preview;
+      const result = applyTransform(ops, text);
+      link.lastAt = this.now();
+      if (result === null) {
+        // Dropped on purpose: the target is not told the value "became empty".
+        link.filtered = true;
+        link.lastPreview = "— filtered —";
+        return;
+      }
+      link.filtered = false;
+      payload = {
+        ...envelope,
+        kind: "text",
+        value: result,
+        preview: previewOf(result),
+      };
+      link.lastPreview = payload.preview;
+    } else {
+      link.lastAt = this.now();
+      link.filtered = false;
+      link.lastPreview = envelope.preview;
+    }
     try {
-      input.handler(envelope);
-      this.bus.emit("pipe:data", { link: { ...link }, envelope });
+      input.handler(payload);
+      this.bus.emit("pipe:data", { link: { ...link }, envelope: payload });
     } catch (error) {
       console.error(`[aether] pipe input ${link.to} failed`, error);
       this.bus.emit("toast", {

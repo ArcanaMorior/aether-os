@@ -159,9 +159,25 @@ Examples:
 - Terminal → **Last result** → Notes → **Insert text**.
 - Monitor → **Frame data** (JSON) → a JSON consumer.
 
+**Operators.** A link is not just a wire: give it a chain and it rewrites what
+crosses it, in the pipeboard's per-link field.
+
+| Operator | Effect |
+| --- | --- |
+| `trim` `upper` `lower` | rewrite the whole text |
+| `first:N` `last:N` | keep N lines from either end |
+| `grep:text` / `drop:text` | keep / remove lines containing text, any case |
+| `head:N` | cap the text at N characters |
+
+`grep:todo | first:3 | upper` on Notes → Terminal means the terminal shows the
+three top TODO lines, uppercased, and nothing else. An operator chain is parsed
+whole: an invalid one is refused and the previous chain stays live. A filter that
+matches nothing **drops the envelope** instead of delivering an empty string, and
+the link records `— filtered —`.
+
 Guards: kind mismatches are rejected, a module cannot pipe into itself, previews
-are bounded to one line, and cascades stop after 8 hops. Links close with their
-module and are intentionally session-only.
+are bounded to one line, chains are capped at 8 operators, and cascades stop
+after 8 hops. Links close with their module and are intentionally session-only.
 
 ### 2. Workspace time travel
 
@@ -247,7 +263,8 @@ src/
 │   ├── intents.ts          command registry + fuzzy ranking + providers
 │   ├── pipes.ts            typed ports, links, cache, cascade guard
 │   ├── history.ts          diff snapshots, restore, branching
-│   └── link.ts             linked sessions: BroadcastChannel mirror + presence
+│   ├── link.ts             linked sessions: BroadcastChannel mirror + presence
+│   └── pipe-ops.ts         the operator language a link can run
 │   ├── persistence.ts      envelope version, schema migration
 │   ├── shortcuts.ts        combo parsing, input guards
 │   ├── apps.ts             module contract + lazy loader

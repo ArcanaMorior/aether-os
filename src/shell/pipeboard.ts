@@ -120,8 +120,36 @@ export function openPipeboard(kernel: Kernel): void {
             el("span", { className: "pipe-link-side", text: to ? `${to.appName} · ${to.name}` : link.to }),
           ]),
           el("span", { className: "pipe-link-preview mono truncate", text: link.lastPreview || "waiting for data" }),
+          el("input", {
+            className: "input pipe-link-ops mono",
+            attrs: {
+              type: "text",
+              value: link.transform,
+              placeholder: "ops: first:3 | grep:todo",
+              "aria-label": t("Operators for this link"),
+              spellcheck: "false",
+              autocomplete: "off",
+              "data-role": "pipe-ops",
+            },
+          }),
           el("span", { className: "pipe-link-time mono", text: link.lastAt ? formatRelative(link.lastAt) : "—" }),
         ]);
+        const opsInput = row.querySelector<HTMLInputElement>('[data-role="pipe-ops"]');
+        opsInput?.addEventListener("change", () => {
+          const error = kernel.pipes.setTransform(link.id, opsInput.value);
+          if (error) {
+            kernel.notify(t("Operators refused: {error}", { error }), "warn");
+            opsInput.value = link.transform;
+            return;
+          }
+          kernel.notify(
+            opsInput.value.trim()
+              ? t("Operators: {ops}", { ops: opsInput.value.trim() })
+              : t("Operators cleared."),
+            "success",
+          );
+        });
+
         const remove = el("button", {
           className: "icon-btn pipe-link-remove",
           html: icon("close", 13),
@@ -153,6 +181,10 @@ export function openPipeboard(kernel: Kernel): void {
           el("p", {
             className: "pipeboard-lede",
             text: t("Connect an output to an input. Values move through the kernel event bus the moment the source changes."),
+          }),
+          el("p", {
+            className: "pipeboard-ops-hint mono",
+            text: t("operators: trim · upper · lower · first:N · last:N · grep:text · drop:text · head:N"),
           }),
         ]),
         el("div", { className: "pipeboard-head-tools" }, [countEl, closeBtn]),

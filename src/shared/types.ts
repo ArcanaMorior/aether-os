@@ -118,6 +118,10 @@ export interface PipeLink {
   createdAt: number;
   lastAt: number | null;
   lastPreview: string;
+  /** Operator chain applied on delivery, e.g. `first:3 | grep:todo`. */
+  transform: string;
+  /** Set when the last envelope was dropped by an operator. */
+  filtered?: boolean;
 }
 
 export interface PipeState {
