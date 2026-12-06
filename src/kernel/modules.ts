@@ -15,6 +15,7 @@
  */
 import type { VirtualFileSystem } from "./vfs";
 import { logWarn } from "@/shared/log";
+import type { ModuleSignature } from "./signing";
 
 export const MODULES_DIR = "/system/modules";
 export const MODULE_REGISTRY = "/system/modules.json";
@@ -44,6 +45,8 @@ export interface ModuleManifest {
   runtime?: "page" | "worker" | "wasm";
   /** For `runtime: "wasm"`: which export to call and how many pages it may use. */
   wasm?: { entry?: string; memoryPages?: number };
+  /** Present when the publisher signed the body. Verified before mounting. */
+  signedBy?: Partial<ModuleSignature>;
   capabilities?: ModuleCapabilities;
 }
 
@@ -108,6 +111,10 @@ export function parseModule(raw: string): ManifestParse {
     version: isText(candidate.version) ? candidate.version : "0.0.1",
     runtime:
       candidate.runtime === "worker" ? "worker" : candidate.runtime === "wasm" ? "wasm" : "page",
+    signedBy:
+      candidate.signedBy && Object.prototype.toString.call(candidate.signedBy) === "[object Object]"
+        ? (candidate.signedBy as Partial<ModuleSignature>)
+        : undefined,
     wasm:
       candidate.wasm && Object.prototype.toString.call(candidate.wasm) === "[object Object]"
         ? {
@@ -120,6 +127,12 @@ export function parseModule(raw: string): ManifestParse {
     capabilities,
   };
   return { ok: true, manifest, source: raw.slice(match[0].length) };
+}
+
+/** The signed surface: everything after the manifest header. */
+export function moduleBody(raw: string): string {
+  const match = MODULE_HEADER.exec(raw);
+  return match ? raw.slice(match[0].length) : raw;
 }
 
 export function modulePath(id: string): string {

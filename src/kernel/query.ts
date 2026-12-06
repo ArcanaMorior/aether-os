@@ -122,7 +122,14 @@ function snippetFor(doc: IndexedDoc, needle: string | null): string {
   return doc.name;
 }
 
-/** Scores one document against one query; null means "does not match". */
+/**
+ * Scores one document against one query; null means "does not match".
+ *
+ * Ranking is not filtering: once a document matches, how *good* the match is
+ * decides what a person sees first. The weights below are deliberately simple
+ * and explainable — a name hit beats a body hit, a fresh file beats an old one,
+ * a shallow path beats a deep one, and an unanswered task beats a finished one.
+ */
 export function scoreDoc(doc: IndexedDoc, query: ParsedQuery, now: number): Hit | null {
   let score = 0;
   let needle: string | null = null;
@@ -175,13 +182,35 @@ export function scoreDoc(doc: IndexedDoc, query: ParsedQuery, now: number): Hit 
 
   for (const word of query.free) {
     const lower = word.toLowerCase();
-    if (doc.name.toLowerCase().includes(lower)) score += 25;
-    else if (doc.text.toLowerCase().includes(lower)) score += 12;
-    else return null;
+    const inName = doc.name.toLowerCase().includes(lower);
+    const occurrences = countOccurrences(doc.text.toLowerCase(), lower);
+    if (!inName && occurrences === 0) return null;
+    // A name hit is worth much more than a body hit, and a repeated word counts
+    // three times at most: enough to rank, not enough to dominate.
+    if (inName) score += 25 + (doc.name.toLowerCase().startsWith(lower) ? 10 : 0);
+    score += Math.min(3, occurrences) * 4;
     needle = needle ?? word;
   }
 
+  // Tie-breakers that match how people look for things.
+  const ageHours = Math.max(0, now - doc.mtime) / 3_600_000;
+  score += Math.max(0, 12 - Math.round(ageHours / 12)); // fresh first, fading over ~6 days
+  score += Math.min(6, doc.openTasks); // something still to do is worth finding
+  const depth = doc.path.split("/").filter(Boolean).length;
+  score -= Math.max(0, depth - 2) * 2; // shallower paths first
+
   return { path: doc.path, score, snippet: snippetFor(doc, needle), openTasks: doc.openTasks, doneTasks: doc.doneTasks };
+}
+
+function countOccurrences(haystack: string, needle: string): number {
+  if (!needle) return 0;
+  let count = 0;
+  let at = haystack.indexOf(needle);
+  while (at !== -1 && count < 8) {
+    count += 1;
+    at = haystack.indexOf(needle, at + needle.length);
+  }
+  return count;
 }
 
 export interface IndexStats {

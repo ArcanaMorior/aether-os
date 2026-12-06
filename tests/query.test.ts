@@ -122,3 +122,53 @@ describe("workspace index", () => {
     expect(index.search("   ")).toEqual([]);
   });
 });
+
+describe("ranking", () => {
+  const now = Date.UTC(2026, 5, 1);
+  const doc = (path: string, text: string, ageHours = 1, openTasks = 0) => {
+    const indexed = indexDoc(path, text, now - ageHours * 3_600_000);
+    indexed.openTasks = openTasks;
+    return indexed;
+  };
+  const score = (d: ReturnType<typeof doc>, q: string): number => scoreDoc(d, parseQuery(q), now)?.score ?? -1;
+
+  it("prefers a name hit over a body hit", () => {
+    expect(score(doc("/notes/tetto.md", "niente"), "tetto")).toBeGreaterThan(
+      score(doc("/notes/altro.md", "il tetto"), "tetto"),
+    );
+  });
+
+  it("prefers a prefix hit in the name", () => {
+    expect(score(doc("/notes/tetto.md", ""), "tetto")).toBeGreaterThan(
+      score(doc("/notes/il-tetto.md", ""), "tetto"),
+    );
+  });
+
+  it("prefers a fresh file over an old one", () => {
+    expect(score(doc("/notes/a.md", "tetto", 1), "tetto")).toBeGreaterThan(
+      score(doc("/notes/b.md", "tetto", 24 * 20), "tetto"),
+    );
+  });
+
+  it("counts repeats, up to a point", () => {
+    const many = score(doc("/notes/a.md", "tetto tetto tetto tetto tetto"), "tetto");
+    const one = score(doc("/notes/a.md", "tetto"), "tetto");
+    expect(many).toBeGreaterThan(one);
+    // Eight repetitions must not outrank a name hit.
+    expect(score(doc("/notes/tetto.md", "tetto ".repeat(20)), "tetto")).toBeGreaterThan(many);
+  });
+
+  it("prefers a shallow path and a file with work left", () => {
+    // Same name, different depth: the shallower one wins.
+    expect(score(doc("/x.md", "body"), "x")).toBeGreaterThan(score(doc("/deep/deeper/x.md", "body"), "x"));
+    expect(score(doc("/a.md", "x", 1, 3), "x")).toBeGreaterThan(score(doc("/a.md", "x", 1, 0), "x"));
+  });
+
+  it("orders results by score", () => {
+    const index = new WorkspaceIndex(workspace(), () => now);
+    index.rebuild();
+    const hits = index.search("casa");
+    const scores = hits.map((hit) => hit.score);
+    expect(scores).toEqual([...scores].sort((a, b) => b - a));
+  });
+});

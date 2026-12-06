@@ -31,7 +31,7 @@ export function openAudit(kernel: Kernel, initialFilter = ""): void {
   });
   filter.value = initialFilter;
 
-  const list = el("div", { className: "audit-list", attrs: { role: "list" } });
+  const list = el("div", { className: "audit-list" });
   const count = el("span", { className: "audit-count mono" });
   const closeBtn = el("button", {
     className: "icon-btn",

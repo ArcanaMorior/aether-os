@@ -9,7 +9,8 @@
  */
 import type { AppContext, AppModule } from "@/kernel/apps";
 import type { Kernel } from "@/kernel/kernel";
-import type { InstalledModule, ModuleManifest } from "@/kernel/modules";
+import { moduleBody, type InstalledModule, type ModuleManifest } from "@/kernel/modules";
+import { verifyModule, type VerifyResult } from "@/kernel/signing";
 import { el } from "@/design/dom";
 import { renderSurface } from "./surface-view";
 import { WorkerModuleHost } from "./module-worker";
@@ -158,6 +159,7 @@ function mountIsolated(kernel: Kernel, installed: InstalledModule, ctx: AppConte
   const errorPanel = el("div", { className: "surface-error", attrs: { hidden: true } });
   ctx.root.append(body, errorPanel);
 
+
   const source = kernel.fs.read(installed.path);
   const code = source.slice(Math.max(0, source.indexOf("*/") + 2));
   // A wasm module carries its binary as base64 in the same file: the VFS is
@@ -178,8 +180,30 @@ function mountIsolated(kernel: Kernel, installed: InstalledModule, ctx: AppConte
       ctx.notify(`${installed.manifest.name}: ${message}`, "error");
     },
   });
-  host.start();
+
+  // Start only when the signature, if there is one, holds. A tampered module is
+  // never executed, not even for a moment.
+  if (installed.manifest.signedBy) {
+    void verifyInstalled(kernel, installed).then((result) => {
+      if (result.ok) {
+        host.start();
+        return;
+      }
+      errorPanel.hidden = false;
+      errorPanel.textContent = result.reason ?? "Signature check failed.";
+      ctx.notify(`${installed.manifest.name}: ${result.reason}`, "error");
+    });
+  } else {
+    host.start();
+  }
   return () => host.dispose();
+}
+
+/** Checks the publisher's signature, when there is one to check. */
+export async function verifyInstalled(kernel: Kernel, installed: InstalledModule): Promise<VerifyResult> {
+  const raw = kernel.fs.read(installed.path);
+  if (!installed.manifest.signedBy) return { ok: false, reason: "The module is not signed." };
+  return verifyModule(moduleBody(raw), installed.manifest.signedBy);
 }
 
 /** The AppModule the kernel registers for an installed module. */
@@ -191,18 +215,26 @@ export function moduleApp(kernel: Kernel, installed: InstalledModule): { mount: 
         return mountIsolated(kernel, installed, ctx);
       }
       const source = kernel.fs.read(installed.path);
-      const inner = {
-        ctx: guardedContext(ctx, installed.manifest),
-      };
+      const inner = { ctx: guardedContext(ctx, installed.manifest) };
       let cleanup: (() => void) | undefined;
+
       // The import is async; the stage tolerates that the mount returns early.
-      void importModuleSource(source.slice(source.indexOf("*/") + 2))
-        .then((loaded) => {
-          cleanup = loaded.mount(inner.ctx) ?? undefined;
-        })
-        .catch((error: unknown) => {
-          ctx.notify(`${installed.manifest.name} failed to load: ${(error as Error).message}`, "error");
-        });
+      // A signed module is verified first: a mismatch means it never runs.
+      void (async () => {
+        if (installed.manifest.signedBy) {
+          const result = await verifyInstalled(kernel, installed);
+          if (!result.ok) {
+            const panel = el("div", { className: "surface-error", text: result.reason ?? "Signature check failed." });
+            ctx.root.append(panel);
+            ctx.notify(`${installed.manifest.name}: ${result.reason}`, "error");
+            return;
+          }
+        }
+        const loaded = await importModuleSource(source.slice(source.indexOf("*/") + 2));
+        cleanup = loaded.mount(inner.ctx) ?? undefined;
+      })().catch((error: unknown) => {
+        ctx.notify(`${installed.manifest.name} failed to load: ${(error as Error).message}`, "error");
+      });
       return () => cleanup?.();
     },
   };

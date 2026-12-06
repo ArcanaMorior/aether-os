@@ -251,6 +251,9 @@ export const it: Record<string, string> = {
   "Module enabled: {name} (takes effect on next start)": "Modulo attivato: {name} (effetto al prossimo avvio)",
   "Module removed: {name}": "Modulo rimosso: {name}",
   "Remove {name}": "Rimuovi {name}",
+  "checking…": "verifica…",
+  "signed · {fingerprint}": "firmato · {fingerprint}",
+  "not signed": "non firmato",
   // Bridge
   "Local bridge": "Ponte locale",
   "bridge <token> pairs this workspace with the local daemon": "bridge <token> accoppia il workspace con il demone locale",

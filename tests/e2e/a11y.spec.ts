@@ -55,3 +55,49 @@ test("settings and the lab stay accessible", async ({ page }) => {
   expect(lab, JSON.stringify(lab, null, 2)).toEqual([]);
   assertNoErrors();
 });
+
+test("the surfaces added later are accessible too", async ({ page }) => {
+  const assertNoErrors = errorGuard(page);
+  await gotoApp(page);
+
+  // A rule to make the audit and what-if panels say something.
+  await page.evaluate(() => {
+    const kernel = window.aether?.kernel;
+    if (!kernel) throw new Error("no kernel");
+    kernel.rules.save({
+      name: "Oggi",
+      when: { on: "fs:change", change: "update", path: "/notes/**", contains: "#oggi" },
+      actions: [{ kind: "append", path: "/notes/Oggi.md", template: "- {text}" }],
+    });
+    kernel.fs.write("/notes/A11y.md", "- [ ] tessera #oggi\n", { createParents: true });
+    kernel.lenses.save({ query: "tag:oggi state:open", name: "Oggi" });
+  });
+  await expect(page.locator('[data-role="lens-dock"]')).toBeVisible();
+
+  const dock = await violations(page);
+  expect(dock, JSON.stringify(dock, null, 2)).toEqual([]);
+
+  await page.keyboard.press("Control+k");
+  await page.locator(".intent-input").fill("why");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".audit-dialog")).toBeVisible();
+  const audit = await violations(page);
+  expect(audit, JSON.stringify(audit, null, 2)).toEqual([]);
+  await page.keyboard.press("Escape");
+
+  await page.keyboard.press("Control+k");
+  await page.locator(".intent-input").fill("whatif Oggi");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".whatif-dialog")).toBeVisible();
+  const whatif = await violations(page);
+  expect(whatif, JSON.stringify(whatif, null, 2)).toEqual([]);
+  await page.keyboard.press("Escape");
+
+  await page.keyboard.press("Control+k");
+  await page.locator(".intent-input").fill("modules");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".modules-dialog")).toBeVisible();
+  const modules = await violations(page);
+  expect(modules, JSON.stringify(modules, null, 2)).toEqual([]);
+  assertNoErrors();
+});

@@ -12,6 +12,7 @@ import { icon } from "@/design/icons";
 import { closeModal, openModal } from "@/design/platform";
 import { pickTextFiles } from "@/design/disk";
 import { fetchModule } from "./module-url";
+import { verifyInstalled } from "./module-loader";
 import { t } from "@/shared/i18n";
 import "./modules-panel.css";
 
@@ -29,9 +30,25 @@ export function openModules(kernel: Kernel): void {
     attrs: { type: "button", "aria-label": t("Close") },
   });
 
+  /** Verification results, cached per module so a re-render does not re-sign. */
+  const trust = new Map<string, string>();
+
+  const checkTrust = (module: InstalledModule): void => {
+    if (trust.has(module.manifest.id)) return;
+    trust.set(module.manifest.id, t("checking…"));
+    void verifyInstalled(kernel, module).then((result) => {
+      trust.set(
+        module.manifest.id,
+        result.ok ? t("signed · {fingerprint}", { fingerprint: result.fingerprint ?? "" }) : (result.reason ?? t("not signed")),
+      );
+      render();
+    });
+  };
+
   const render = (): void => {
     clear(list);
     const installed = kernel.modules.list();
+    for (const module of installed) checkTrust(module);
     setText(status, t("{count} installed", { count: installed.length }));
     if (installed.length === 0) {
       list.append(
@@ -88,6 +105,12 @@ export function openModules(kernel: Kernel): void {
           className: "module-version mono truncate",
           text: module.origin ?? module.manifest.version ?? "0.0.1",
           attrs: { title: module.origin ?? "" },
+        }),
+        el("span", {
+          className: "module-trust mono truncate",
+          text: trust.get(module.manifest.id) ?? t("not signed"),
+          attrs: { "data-role": "module-trust", title: trust.get(module.manifest.id) ?? "" },
+          dataset: { signed: String(Boolean(module.manifest.signedBy)) },
         }),
       ]),
       el("div", { className: "module-caps" }, caps.map((cap) => el("span", { className: "module-cap mono", text: cap }))),
