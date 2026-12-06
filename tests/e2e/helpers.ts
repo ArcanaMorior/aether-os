@@ -33,6 +33,12 @@ export async function gotoApp(page: Page, path = "/"): Promise<void> {
   await waitForShell(page);
 }
 
+/** Reloads and waits for the shell: a key pressed during boot goes nowhere. */
+export async function reloadApp(page: Page): Promise<void> {
+  await page.reload();
+  await waitForShell(page);
+}
+
 export async function openModule(page: Page, index: number, app: string): Promise<void> {
   await waitForShell(page);
   await page.keyboard.press(`Alt+${index}`);

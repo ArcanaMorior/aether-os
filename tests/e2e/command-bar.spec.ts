@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { errorGuard, gotoApp, runIntent } from "./helpers";
+import { errorGuard, gotoApp, reloadApp, runIntent } from "./helpers";
 
 test("a run intent becomes a recent that is recalled, not re-run", async ({ page }) => {
   const assertNoErrors = errorGuard(page);
@@ -31,14 +31,14 @@ test("recents survive a reload and can be cleared", async ({ page }) => {
   await runIntent(page, "open files");
   await expect(page.locator(".files-app")).toBeVisible();
 
-  await page.reload();
+  await reloadApp(page);
   await page.keyboard.press("Control+k");
   await expect(page.locator('.intent-result[data-kind="recent"]')).toHaveCount(1);
   await expect(page.locator('.intent-result[data-kind="recent"]')).toContainText("Open Files");
 
   await page.locator(".intent-group-action").filter({ hasText: "clear" }).click();
   await expect(page.locator(".intent-group").filter({ hasText: "Recent" })).toHaveCount(0);
-  await page.reload();
+  await reloadApp(page);
   await page.keyboard.press("Control+k");
   await expect(page.locator('.intent-result[data-kind="recent"]')).toHaveCount(0);
   assertNoErrors();

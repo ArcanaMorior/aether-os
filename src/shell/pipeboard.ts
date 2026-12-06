@@ -220,6 +220,26 @@ export function openPipeboard(kernel: Kernel): void {
         );
         render();
       });
+      const live = el("button", {
+        className: "icon-btn",
+        html: icon(recipe.live ? "bolt" : "dot", 13),
+        attrs: {
+          type: "button",
+          "aria-pressed": String(recipe.live),
+          title: recipe.live ? t("Stop this flow") : t("Run it live, with no module open"),
+          "data-role": "recipe-live",
+        },
+      });
+      live.addEventListener("click", () => {
+        kernel.recipes.setLive(recipe.id, !recipe.live);
+        kernel.notify(
+          recipe.live
+            ? t("Flow stopped: {name}", { name: recipe.name })
+            : t("Live flow on: {name}", { name: recipe.name }),
+          "success",
+        );
+        renderRecipes();
+      });
       const pin = el("button", {
         className: "icon-btn",
         html: icon(recipe.pinned ? "bolt" : "dot", 13),
@@ -248,6 +268,7 @@ export function openPipeboard(kernel: Kernel): void {
           el("span", { className: "pipe-recipe-name", text: recipe.name }),
           el("span", { className: "pipe-recipe-ops mono truncate", text: recipe.transform || t("passthrough") }),
           run,
+          live,
           pin,
           remove,
         ]),

@@ -22,6 +22,8 @@ export interface PipeRecipe {
   transform: string;
   createdAt: number;
   pinned: boolean;
+  /** Live recipes re-run on every source publish, with no target module open. */
+  live: boolean;
 }
 
 export interface RecipeInput {
@@ -39,7 +41,11 @@ export interface RecipeRunResult {
 export class RecipeBook {
   private recipes = new Map<string, PipeRecipe>();
 
-  constructor(private readonly fs: VirtualFileSystem) {}
+  constructor(
+    private readonly fs: VirtualFileSystem,
+    /** Called after every change, so surfaces can follow without polling. */
+    private readonly onChange: () => void = () => undefined,
+  ) {}
 
   list(): PipeRecipe[] {
     return [...this.recipes.values()].sort((a, b) => {
@@ -70,11 +76,12 @@ export class RecipeBook {
       if (!Array.isArray(parsed)) return;
       for (const item of parsed) {
         if (!isRecipe(item)) continue;
-        this.recipes.set(item.id, item);
+        this.recipes.set(item.id, { ...item, live: item.live === true, pinned: item.pinned === true });
       }
     } catch (error) {
       logWarn("[aether] recipes could not be read", error);
     }
+    this.onChange();
   }
 
   save(input: RecipeInput): PipeRecipe | string {
@@ -91,16 +98,34 @@ export class RecipeBook {
       transform: parsed.source,
       createdAt: existing?.createdAt ?? Date.now(),
       pinned: existing?.pinned ?? false,
+      live: existing?.live ?? false,
     };
     this.recipes.set(recipe.id, recipe);
     this.persist();
+    this.onChange();
     return recipe;
   }
 
   remove(id: string): boolean {
     const removed = this.recipes.delete(id);
-    if (removed) this.persist();
+    if (removed) {
+      this.persist();
+      this.onChange();
+    }
     return removed;
+  }
+
+  setLive(id: string, live: boolean): boolean {
+    const recipe = this.recipes.get(id);
+    if (!recipe) return false;
+    recipe.live = live;
+    this.persist();
+    this.onChange();
+    return true;
+  }
+
+  liveRecipes(): PipeRecipe[] {
+    return this.list().filter((recipe) => recipe.live);
   }
 
   pin(id: string, pinned: boolean): boolean {
@@ -108,6 +133,7 @@ export class RecipeBook {
     if (!recipe) return false;
     recipe.pinned = pinned;
     this.persist();
+    this.onChange();
     return true;
   }
 

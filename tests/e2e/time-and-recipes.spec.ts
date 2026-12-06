@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { errorGuard, gotoApp, openModule, runIntent, waitForShell } from "./helpers";
+import { errorGuard, gotoApp, openModule, reloadApp, runIntent, waitForShell } from "./helpers";
 
 /**
  * The two things that do not exist elsewhere on a desktop: a timeline you drag
@@ -111,7 +111,7 @@ test("a chain saved as a recipe survives a reload and runs from the intent bar",
   await page.keyboard.press("Escape");
 
   // The recipe is workspace data: it survives a reload.
-  await page.reload();
+  await reloadApp(page);
   await waitForShell(page);
   const recipes = await page.evaluate(() => window.aether?.kernel.recipes.list() ?? []);
   expect(recipes.length).toBe(1);

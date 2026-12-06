@@ -1,10 +1,5 @@
 import type { KeyValueStore } from "@/shared/storage";
-import type {
-  FsChange,
-  ProcessRecord,
-  Settings,
-  ToastTone,
-} from "@/shared/types";
+import type { FsChange, ProcessRecord, Settings, ToastTone } from "@/shared/types";
 import { DEFAULT_SETTINGS, WORKSPACE_MODES } from "@/shared/types";
 import { formatRelative, uid } from "@/shared/util";
 import type { AppDefinition } from "./apps";
@@ -90,6 +85,8 @@ export class Kernel {
   private pendingSession: PersistedSession | null = null;
   private persistBlocked: "future" | null = null;
   private readonly persistNotices = new Set<string>();
+  /** Last output of each live recipe: what the flows dock renders. */
+  private readonly liveOutput = new Map<string, { preview: string; at: number; filtered: boolean }>();
 
   constructor(options: KernelOptions = {}) {
     this.now = options.now ?? Date.now;
@@ -106,7 +103,12 @@ export class Kernel {
       applySettings: (settings) => this.setSettings(settings),
     });
 
-    this.recipes = new RecipeBook(this.fs);
+    this.recipes = new RecipeBook(this.fs, () => {
+      this.bus.emit("recipes:change", {
+        count: this.recipes.list().length,
+        live: this.recipes.liveRecipes().length,
+      });
+    });
 
     this.link = new SessionLink(
       {
@@ -266,6 +268,31 @@ export class Kernel {
     this.settingsState = next;
     this.bus.emit("settings:change", { ...next });
     this.history.schedule(describeSettingsChange(previous, next), "settings");
+  }
+
+  /** Last value a live recipe produced, if any. */
+  liveOutputOf(id: string): { preview: string; at: number; filtered: boolean } | undefined {
+    return this.liveOutput.get(id);
+  }
+
+  /**
+   * Records what a live recipe produced. Called by kernel/live.ts, which is
+   * loaded after boot: the map and the event stay here so the dock needs no
+   * knowledge of who filled them.
+   */
+  recordLive(id: string, preview: string | null): void {
+    const recipe = this.recipes.get(id);
+    if (!recipe) return;
+    const at = this.now();
+    const filtered = preview === null;
+    this.liveOutput.set(id, { preview: preview ?? "", at, filtered });
+    this.bus.emit("recipe:live", {
+      id,
+      name: recipe.name,
+      preview: preview ?? "",
+      at,
+      filtered,
+    });
   }
 
   notify(message: string, tone: ToastTone = "info"): void {

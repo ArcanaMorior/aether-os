@@ -68,6 +68,9 @@ async function start(): Promise<void> {
   performance.measure("aether:boot", "aether:boot:start", "aether:boot:ready");
   bootMetrics.ready = true;
 
+  // Live flows are a tool you switch on, not boot work.
+  void import("@/kernel/live").then(({ attachLiveRecipes }) => attachLiveRecipes(kernel));
+
   // Installability is not needed for the first paint: load it after the shell.
   void import("@/design/pwa").then((pwa) => {
     pwa.watchInstallPrompt();

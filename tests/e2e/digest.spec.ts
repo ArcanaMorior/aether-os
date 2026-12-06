@@ -32,8 +32,9 @@ test("ticking a task from the digest rewrites the file that owns it", async ({ p
   await coffeeBox.click();
   await expect(coffee).toHaveAttribute("data-done", "true");
   await expect(coffeeBox).toHaveAttribute("aria-checked", "true");
-  // The confirmation survives the re-render that the write itself triggers.
-  await expect(page.locator(".digest-status")).toHaveText("TICKED");
+  // Durable effects, not the transient confirmation: the ticked row count is
+  // what the user actually sees change.
+  await expect(page.locator('.digest-row[data-done="true"]')).toHaveCount(2);
 
   // The file itself changed, line and marker only.
   const content = await page.evaluate((target) => window.aether?.kernel.fs.read(target), path);

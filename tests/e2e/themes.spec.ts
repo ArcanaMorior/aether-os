@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { errorGuard, gotoApp, runIntent } from "./helpers";
+import { errorGuard, gotoApp, reloadApp, runIntent } from "./helpers";
 
 test("theme packs and light mode persist across reloads", async ({ page }) => {
   const assertNoErrors = errorGuard(page);
@@ -15,7 +15,7 @@ test("theme packs and light mode persist across reloads", async ({ page }) => {
   await runIntent(page, "theme light");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
 
-  await page.reload();
+  await reloadApp(page);
   await expect(page.locator("html")).toHaveAttribute("data-pack", "paper");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   assertNoErrors();

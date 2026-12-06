@@ -29,4 +29,6 @@ export interface KernelEventMap {
   "history:change": { entries: HistorySummary[]; cursor: number };
   "history:restore": { index: number; label: string };
   "link:peers": { peers: number; linked: boolean };
+  "recipes:change": { count: number; live: number };
+  "recipe:live": { id: string; name: string; preview: string; at: number; filtered: boolean };
 }

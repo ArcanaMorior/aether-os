@@ -9,7 +9,7 @@ import { expect, test } from "@playwright/test";
  * The manifest is ours, so every icon must stay inside our own static tree.
  * The allowlist is what makes fetching a path from the parsed document safe.
  */
-import { MODULE_COUNT, gotoApp } from "./helpers";
+import { MODULE_COUNT, gotoApp, reloadApp } from "./helpers";
 
 const ALLOWED_ASSET = /^\/icons\/[\w.-]+\.(png|svg)$/;
 
@@ -51,11 +51,11 @@ test("boots from cache when the network is gone", async ({ browser, baseURL }) =
     timeout: 20_000,
   });
   // One controlled navigation so the hashed assets land in the cache.
-  await page.reload();
+  await reloadApp(page);
   await expect(page.locator(".masthead")).toBeVisible();
 
   await context.setOffline(true);
-  await page.reload();
+  await reloadApp(page);
   await expect(page.locator(".masthead")).toBeVisible();
   await expect(page.locator(".notes-textarea")).toBeVisible();
   // Offline does not mean degraded: the kernel booted from persisted state.

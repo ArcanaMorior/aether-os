@@ -37,6 +37,8 @@ export class PipeHub {
   private inputs = new Map<string, InputRecord>();
   private links = new Map<string, PipeLink>();
   private compiled = new Map<string, PipeOp[]>();
+  /** Listeners on every publish, whether or not a link exists for it. */
+  private readonly taps = new Set<(fromKey: string, envelope: PipeEnvelope) => void>();
   private latest = new Map<string, PipeEnvelope>();
   private depth = 0;
 
@@ -79,6 +81,15 @@ export class PipeHub {
       this.removeLinksFor(key);
       this.emitChange();
     };
+  }
+
+  /**
+   * Observes every published value. This is what makes a live recipe work with
+   * its target module closed: it needs the source, not a wire.
+   */
+  tapOutputs(listener: (fromKey: string, envelope: PipeEnvelope) => void): () => void {
+    this.taps.add(listener);
+    return () => this.taps.delete(listener);
   }
 
   removeApp(appId: string): void {
@@ -205,6 +216,13 @@ export class PipeHub {
       at: this.now(),
     };
     this.latest.set(fromKey, envelope);
+    for (const tap of [...this.taps]) {
+      try {
+        tap(fromKey, envelope);
+      } catch (error) {
+        console.error("[aether] a pipe tap failed", error);
+      }
+    }
     this.depth += 1;
     try {
       for (const link of this.links.values()) {

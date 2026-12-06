@@ -43,7 +43,9 @@ export class Shell {
   private readonly wiring: CommandWiring;
   private readonly root: HTMLElement;
   private readonly scrubHost: HTMLElement;
+  private readonly flowsHost: HTMLElement;
   private disposeScrubber: (() => void) | null = null;
+  private disposeFlows: (() => void) | null = null;
   private lastLinkPeers = 0;
 
   constructor(kernel: Kernel, mount: HTMLElement) {
@@ -107,10 +109,12 @@ export class Shell {
     };
 
     this.scrubHost = el("div", { className: "scrubber-host" });
+    this.flowsHost = el("div", { className: "flows-host" });
     this.root = el("div", { className: "aether" }, [
       this.chrome.header,
       this.chrome.workspace,
       this.scrubHost,
+      this.flowsHost,
       this.commandBar.element,
       this.toasts.element,
     ]);
@@ -122,6 +126,13 @@ export class Shell {
       this.disposeScrubber = mountScrubber(this.scrubHost, {
         kernel,
         openTimeline: () => void openTimelineLazy(kernel),
+      });
+    });
+    void import("./flows").then(({ mountFlows }) => {
+      if (!this.root.isConnected) return;
+      this.disposeFlows = mountFlows(this.flowsHost, {
+        kernel,
+        openPipeboard: () => void openPipeboardLazy(kernel),
       });
     });
     this.renderInspector();
@@ -145,6 +156,8 @@ export class Shell {
   dispose(): void {
     this.disposeScrubber?.();
     this.disposeScrubber = null;
+    this.disposeFlows?.();
+    this.disposeFlows = null;
     for (const off of this.offs) off();
     for (const timer of this.timers) clearInterval(timer);
     this.commandBar.dispose();

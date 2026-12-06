@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { MODULE_COUNT, errorGuard, gotoApp } from "./helpers";
+import { MODULE_COUNT, errorGuard, gotoApp, reloadApp } from "./helpers";
 
 test("boots one module quickly and loads other modules lazily", async ({ page }) => {
   const assertNoErrors = errorGuard(page);
@@ -44,7 +44,7 @@ test("restores the last module and note after a reload", async ({ page }) => {
 
   await page.keyboard.press("Alt+6");
   await expect(page.locator(".lab-app")).toBeVisible();
-  await page.reload();
+  await reloadApp(page);
 
   await expect(page.locator(".lab-app")).toBeVisible();
   await page.keyboard.press("Alt+1");

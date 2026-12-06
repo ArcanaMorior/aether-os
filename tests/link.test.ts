@@ -194,3 +194,33 @@ describe("linked sessions — conflicts", () => {
     expect(a.fs.read("/notes/Counted.md")).toBe(b.fs.read("/notes/Counted.md"));
   });
 });
+
+describe("linked sessions — convergence after a crossing write", () => {
+  it("republishes a merge so a peer that fast-forwarded agrees", async () => {
+    const { a, b } = pair();
+    a.fs.write("/notes/Cross.md", "one\ntwo\nthree");
+    await settle();
+
+    // A writes, B writes, and B's message reaches A first: A fast-forwards to
+    // B's text, then the merge B computes has to reach A, or the two differ.
+    a.fs.write("/notes/Cross.md", "one\nA edit\nthree");
+    await settle(20);
+    b.fs.write("/notes/Cross.md", "one\nB edit\nthree");
+    await settle(200);
+
+    expect(a.fs.read("/notes/Cross.md")).toBe(b.fs.read("/notes/Cross.md"));
+  });
+
+  it("does not loop: a republished merge settles", async () => {
+    const { a, b } = pair();
+    a.fs.write("/notes/Settle.md", "alpha\nbeta");
+    await settle();
+    a.fs.write("/notes/Settle.md", "alpha\nA line");
+    b.fs.write("/notes/Settle.md", "alpha\nB line");
+    await settle(150);
+    const first = a.fs.read("/notes/Settle.md");
+    await settle(400);
+    expect(a.fs.read("/notes/Settle.md")).toBe(first);
+    expect(b.fs.read("/notes/Settle.md")).toBe(first);
+  });
+});

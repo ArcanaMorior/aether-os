@@ -308,6 +308,21 @@ export class SessionLink {
     if (merged.text !== local) this.deps.fs.write(path, merged.text);
     this.shadow.set(path, merged.text);
 
+    // The peer computed this merge too *only if* it also had a local edit. When
+    // it merely fast-forwarded to the incoming version, it has no way to learn
+    // about the merged text — so the merged result is published, with our
+    // pre-merge content as its ancestor. Without this, the two windows can hold
+    // different bytes after a crossing write, which is the one thing a mirror
+    // must never do.
+    if (merged.text !== content) {
+      this.post({
+        t: "ops",
+        id: this.id,
+        seq: ++this.seq,
+        ops: [{ op: "write", path, content: merged.text, base: local }],
+      });
+    }
+
     if (!merged.clean) {
       this.conflicts += 1;
       this.deps.notify?.(

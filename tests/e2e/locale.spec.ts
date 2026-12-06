@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { errorGuard, gotoApp, runIntent } from "./helpers";
+import { errorGuard, gotoApp, reloadApp, runIntent } from "./helpers";
 
 test("switching to Italian reloads and translates the shell", async ({ page }) => {
   const assertNoErrors = errorGuard(page);
@@ -17,7 +17,7 @@ test("switching to Italian reloads and translates the shell", async ({ page }) =
   await expect(page.locator(".session-label").first()).toHaveText("Moduli");
 
   // The choice survives a reload and the localised intent still works.
-  await page.reload();
+  await reloadApp(page);
   await expect(page.locator("html")).toHaveAttribute("lang", "it");
   await runIntent(page, "apri files");
   await expect(page.locator(".files-app")).toBeVisible();
