@@ -21,6 +21,9 @@ export default defineConfig({
     video: "off",
     viewport: { width: 1440, height: 900 },
     colorScheme: "dark",
+    // The offline spec opts back in explicitly: a worker cached across specs
+    // makes failures depend on test order.
+    serviceWorkers: "block",
   },
   projects: [
     {

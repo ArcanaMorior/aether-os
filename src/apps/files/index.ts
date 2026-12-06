@@ -5,7 +5,9 @@ import { basename, dirname, mediaOf, normalizePath } from "@/kernel/vfs";
 import { clear, el, setText } from "@/design/dom";
 import { icon } from "@/design/icons";
 import { copyText } from "@/design/platform";
+import { hasNativeDisk, pickTextFiles, saveTextToDisk } from "@/design/disk";
 import { renderMarkdown } from "@/shared/markdown";
+import { diskImportName, isTextName, uniqueName } from "@/shared/disk";
 import {
   debounce,
   formatBytes,
@@ -57,6 +59,16 @@ function mount(ctx: AppContext): () => void {
     html: icon("folder", 15),
     attrs: { type: "button", title: t("New folder"), "aria-label": t("New folder") },
   });
+  const diskBtn = el("button", {
+    className: "icon-btn",
+    html: icon("upload", 15),
+    attrs: {
+      type: "button",
+      title: t("Open from disk…"),
+      "aria-label": t("Open from disk"),
+      "data-role": "disk-import",
+    },
+  });
 
   const breadcrumbEl = el("nav", { className: "files-crumbs", attrs: { "aria-label": t("Path") } });
   const metaEl = el("div", { className: "files-meta" });
@@ -69,6 +81,7 @@ function mount(ctx: AppContext): () => void {
         el("span", { className: "micro", text: t("Files") }),
         treeCount,
         el("span", { className: "spacer" }),
+        diskBtn,
         newFileBtn,
         newFolderBtn,
       ]),
@@ -130,12 +143,91 @@ function mount(ctx: AppContext): () => void {
     },
   });
 
+  const stopDiskCommands = [
+    ctx.commands.register({
+      id: "import-disk",
+      title: t("Files: import from disk"),
+      prefix: "import",
+      detail: t("import copies the text files you pick into the current folder"),
+      keywords: ["disk", "file", "open", "upload", "import", "os", "folder"],
+      glyph: "upload",
+      run: () => {
+        void importFromDisk();
+      },
+    }),
+    ctx.commands.register({
+      id: "save-disk",
+      title: t("Files: save selection to disk"),
+      detail: t("Write the selected file to a folder you choose"),
+      keywords: ["disk", "save", "download", "export", "write"],
+      glyph: "download",
+      run: () => {
+        void saveSelectionToDisk();
+      },
+    }),
+  ];
+
   const parentForCreate = (): string => {
     if (!selectedPath) return "/";
     const node = fs.stat(selectedPath);
     if (node?.kind === "dir") return selectedPath;
     return dirname(selectedPath);
   };
+
+  /**
+   * Copies files chosen on disk into the current directory of the VFS. Names
+   * are de-duplicated, binary/oversized files are counted out loud, and a
+   * cancelled picker is silence rather than an error.
+   */
+  const importFromDisk = async (): Promise<void> => {
+    const target = parentForCreate();
+    const { files, tooLarge, cancelled } = await pickTextFiles();
+    if (cancelled) return;
+    let imported = 0;
+    let lastPath = "";
+    for (const file of files) {
+      if (!isTextName(file.name)) continue;
+      const taken = fs.list(target).map((node) => node.name);
+      const name = uniqueName(diskImportName(file.name), taken);
+      const path = target === "/" ? `/${name}` : `${target}/${name}`;
+      fs.write(path, file.text);
+      imported += 1;
+      lastPath = path;
+    }
+    if (imported === 0) {
+      ctx.notify(t("Nothing imported: no text files were selected."), "warn");
+    } else {
+      ctx.notify(
+        t("Imported {count} file(s) from disk.", { count: imported }),
+        "success",
+      );
+      if (fs.exists(lastPath)) select(lastPath);
+    }
+    if (tooLarge.length > 0) {
+      ctx.notify(
+        t("{count} file(s) skipped: larger than 1 MB.", { count: tooLarge.length }),
+        "warn",
+      );
+    }
+  };
+
+  const saveSelectionToDisk = async (): Promise<void> => {
+    if (!selectedPath) return;
+    const node = fs.stat(selectedPath);
+    if (!node || node.kind !== "file") {
+      ctx.notify(t("Select a file to save it to disk."), "warn");
+      return;
+    }
+    const path = selectedPath;
+    const outcome = await saveTextToDisk(basename(path), fs.read(path));
+    if (outcome === "saved") ctx.notify(t("Saved {name} to disk.", { name: basename(path) }), "success");
+    if (outcome === "downloaded") ctx.notify(t("{name} downloaded.", { name: basename(path) }), "info");
+    if (outcome === "failed") ctx.notify(t("Could not save {name}.", { name: basename(path) }), "error");
+  };
+
+  diskBtn.addEventListener("click", () => {
+    void importFromDisk();
+  });
 
   const expandAncestors = (path: string, includeSelf = true): void => {
     const node = fs.stat(path);
@@ -573,6 +665,21 @@ function mount(ctx: AppContext): () => void {
       });
       openBtn.addEventListener("click", () => kernel.launch("notes", { path: selectedPath ?? "/" }));
       actions.append(openBtn);
+
+      const diskLabel = hasNativeDisk() ? t("Save to disk") : t("Download");
+      const downloadBtn = el("button", {
+        className: "btn btn--sm",
+        html: `${icon("download", 13)}<span>${diskLabel}</span>`,
+        attrs: {
+          type: "button",
+          title: hasNativeDisk() ? t("Write this file to a folder on disk") : t("Download this file"),
+          "data-role": "disk-save",
+        },
+      });
+      downloadBtn.addEventListener("click", () => {
+        void saveSelectionToDisk();
+      });
+      actions.append(downloadBtn);
     }
 
     const haloBtn = el("button", {
@@ -907,6 +1014,7 @@ function mount(ctx: AppContext): () => void {
     offFs();
     offParams();
     stopRenameCommand();
+    for (const stop of stopDiskCommands) stop();
     if (deleteTimer !== undefined) clearTimeout(deleteTimer);
     updateWidgets.cancel();
   };

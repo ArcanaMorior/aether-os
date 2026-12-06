@@ -7,6 +7,7 @@ import type { CommandBar } from "./command-bar";
 import { openHelp } from "./help-dialog";
 import { openPipeboard } from "./pipeboard";
 import { openTimeline } from "./timeline";
+import { canInstall, isStandalone, promptInstall } from "@/design/pwa";
 
 /** Shell capabilities the keymap and the intent registry are allowed to call. */
 export interface ShellActions {
@@ -163,6 +164,33 @@ export function registerIntents(wiring: CommandWiring): void {
     shortcut: "Alt+T",
     priority: 42,
     run: () => openTimeline(kernel),
+  });
+  kernel.intents.register({
+    id: "system:install",
+    title: t("Install AETHER as an app"),
+    detail: t("Add it to your dock or home screen and keep it offline"),
+    group: "System",
+    glyph: "download",
+    keywords: ["install", "pwa", "app", "offline", "desktop", "home screen"],
+    priority: 8,
+    run: () => {
+      void (async () => {
+        if (isStandalone()) {
+          kernel.notify(t("AETHER is already installed."), "info");
+          return;
+        }
+        if (!canInstall()) {
+          kernel.notify(
+            t("Use your browser's Install menu to add AETHER to this device."),
+            "info",
+          );
+          return;
+        }
+        const result = await promptInstall();
+        if (result === "accepted") kernel.notify(t("AETHER is installed."), "success");
+        if (result === "dismissed") kernel.notify(t("Install dismissed."), "info");
+      })();
+    },
   });
   kernel.intents.register({
     id: "system:link",

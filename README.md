@@ -49,6 +49,12 @@ Screenshots come from the production build. Regenerate them with
   terminal mirrors the note as you type — synchronously, through the kernel.
 - **Time travel.** The kernel keeps diff-based snapshots of the VFS and settings.
   Restore any state in one click; new edits branch from there.
+- **Installable and offline.** A hand-written service worker precaches the shell
+  and keeps hashed chunks fresh; add it to your dock or home screen and it boots
+  with the network unplugged.
+- **Real files, not a sandbox.** Import text files straight from a folder and
+  save a note back to disk with the File System Access API — with a file input
+  and a download where the API does not exist.
 - **Linked sessions.** Open a second window and it is the *same machine*: the
   filesystem and settings mirror over `BroadcastChannel` — no server, no account,
   no socket. Each window keeps its own desktop, though: modules and focus stay
@@ -203,6 +209,30 @@ cursors fighting over one stage would be a bug, so the split is deliberate.
   (no `BroadcastChannel`, e.g. a locked-down webview) degrades to today's
   isolated behaviour and says so.
 
+### 6. The disk is the disk
+
+**Files → Open from disk** picks text files and copies them into the current
+folder; **Save to disk** writes the selected file to a path you choose. Both use
+the File System Access API when the browser has it, and the honest fallback when
+it does not: an `<input type=file>` for reading, a download for writing. Files
+over 1 MB are refused by name instead of freezing the editor, and a second
+`notes.md` becomes `notes 2.md` — an import never overwrites.
+
+Nothing is uploaded. The picker is the browser's, the write is the browser's, and
+the bytes only ever live in your VFS and the folder you chose.
+
+### 7. Installable, offline, intent-aware
+
+`public/sw.js` is a hand-written worker with no build plugin: the shell is
+precached at install, hashed chunks are cached stale-while-revalidate, and a
+navigation falls back to the cached shell when the network is gone. The manifest
+ships real icons (192, 512, maskable, apple-touch), standalone display and two
+shortcuts — `/?intent=new%20note` and `/?intent=open%20files` — which run that
+intent once the kernel is up.
+
+Run `Install AETHER as an app` from the intent bar. Tests block service workers
+by default and opt in only for the offline spec, so no test inherits a cache.
+
 ---
 
 ## Architecture
@@ -217,7 +247,7 @@ src/
 │   ├── intents.ts          command registry + fuzzy ranking + providers
 │   ├── pipes.ts            typed ports, links, cache, cascade guard
 │   ├── history.ts          diff snapshots, restore, branching
-│   ├── link.ts             linked sessions: BroadcastChannel mirror + presence
+│   └── link.ts             linked sessions: BroadcastChannel mirror + presence
 │   ├── persistence.ts      envelope version, schema migration
 │   ├── shortcuts.ts        combo parsing, input guards
 │   ├── apps.ts             module contract + lazy loader
@@ -243,14 +273,18 @@ src/
 │   ├── base.css            reset, primitives, focus, fallbacks
 │   ├── theme.ts            theme-pack registry and CSS-variable application
 │   ├── platform.ts         dialog + clipboard fallbacks
-│   ├── dom.ts              el/clear/setText/highlight
+│   ├── dom.ts              el/clear/setText/setIcon/highlight
+│   ├── disk.ts             File System Access API + input/download fallback
+│   ├── pwa.ts              install prompt, standalone check, worker registration
 │   ├── icons.ts            inline 24px stroke icons
 │   └── selection.ts        textarea caret geometry
 ├── apps/
 │   ├── notes/ files/ monitor/ terminal/ settings/ lab/
 │   └── registry.ts         one lazy entry per module
 ├── sdk/index.ts            defineApp, defineCommand, defineTheme
-└── shared/                 pure types, utilities, fuzzy, markdown, storage
+├── shared/                 pure types, utilities, fuzzy, markdown, storage
+│   └── disk.ts             import names, text detection, collision-free naming
+└── public/                 manifest, service worker, icons (served as-is)
 ```
 
 Rules:

@@ -5,6 +5,7 @@ import { registerApps } from "@/apps/registry";
 import { Shell } from "@/shell/shell";
 import { browserStore } from "@/shared/storage";
 import { applyDocumentLocale, loadTranslations } from "@/shared/i18n";
+import { registerServiceWorker, watchInstallPrompt } from "@/design/pwa";
 
 declare global {
   interface Window {
@@ -31,8 +32,28 @@ async function start(): Promise<void> {
     kernel.launch("notes", { path: "/notes/Welcome.md" });
   }
 
+  runIntentFromUrl(kernel);
+
   window.addEventListener("pagehide", () => kernel.persistNow());
   window.aether = { kernel, shell };
+
+  watchInstallPrompt();
+  if (import.meta.env.PROD) void registerServiceWorker();
+}
+
+/**
+ * `?intent=new%20note` runs one command after boot — this is what an installed
+ * app's manifest shortcuts point at.
+ */
+function runIntentFromUrl(kernel: Kernel): void {
+  const query = new URLSearchParams(window.location.search).get("intent");
+  if (!query) return;
+  const [best] = kernel.intents.search(query, 1);
+  if (!best) {
+    kernel.notify(`No intent matches "${query}".`, "warn");
+    return;
+  }
+  void best.command.run(best.arg ?? "");
 }
 
 void start();
