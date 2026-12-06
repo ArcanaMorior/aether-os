@@ -54,6 +54,10 @@ Screenshots come from the production build. Regenerate them with
   named tool and run tomorrow from the intent bar. Mark it **live** and it runs
   on every publish with its target module closed, showing its output in the dock
   — the desktop stops being "apps you open" and becomes "flows you switched on".
+- **An editor that holds a real file.** Markdown highlighting drawn behind a
+  native textarea, find-in-note, and above 300k characters the editor stops
+  holding the document and holds a *window* of it: a 2 MB note types at ~16 ms
+  per keystroke instead of ~390 ms.
 - **Rules, not macros.** `when a file under /notes changes and its text contains
   #oggi then append "- {text}" to /notes/Oggi.md`. Small predicates, small
   bounded actions, stored in the workspace — the step from dataflow to decisions.
@@ -90,11 +94,11 @@ Screenshots come from the production build. Regenerate them with
 | Script | What it does |
 | --- | --- |
 | `npm run dev` | Vite dev server with HMR |
-| `npm test` | 230 unit tests (kernel, VFS, pipes and operators, history, links, merge, mount, disk, store, crypto, bundles, identity, counters, SDK, themes, markdown, fuzzy, WCAG contrast) |
+| `npm test` | 242 unit tests (kernel, VFS, pipes and operators, history, links, merge, mount, disk, store, crypto, bundles, identity, counters, SDK, themes, markdown, fuzzy, WCAG contrast) |
 | `npm run typecheck` | `tsc --noEmit` over `src` and `tests` |
 | `npm run build` | Typecheck + production bundle in `dist/` |
 | `npm run budget` | Gzip budget gate over `dist/assets` |
-| `npm run test:e2e` | 70 Playwright tests on Chromium + Firefox against the production build |
+| `npm run test:e2e` | 73 Playwright tests on Chromium + Firefox against the production build |
 | `npm run test:e2e:all` | The same suite on Chromium, Firefox and WebKit (Linux CI) |
 | `npm run test:e2e:ui` | Playwright interactive UI |
 | `npm run verify` | The full local gate: typecheck + unit tests + build + budget |
@@ -335,7 +339,34 @@ survive a reload.
 The runner itself lives in `kernel/live.ts` and loads after boot: a flow is
 something you switch on, not boot work.
 
-### 12. Rules: the step from dataflow to decisions
+### 12. The editor, and what a window buys
+
+Notes is a native `<textarea>` with a highlighting layer behind it: the caret,
+the selection, native undo and the screen-reader text stay the browser's, while
+a `<pre>` painted with the same font, padding and line-height shows the colours.
+The text is escaped before any tag is added, and the same allowlist that guards
+every markup sink checks the result.
+
+The interesting part is size. A textarea holding 2 MB costs ~390 ms per
+keystroke — the browser re-synchronises and re-lays-out the whole value, and no
+listener can fix that. So above 300k characters **the textarea stops holding the
+document**: it holds a 60k-character *window*, and edits are spliced back by
+offset (`shared/window.ts`, pure and unit-tested). The window slides only when
+the caret approaches an edge, because a window that moves on every keystroke
+makes the text jump under the cursor.
+
+| | 2 MB note, worst keystroke |
+| --- | --- |
+| plain textarea | 390 ms |
+| windowed | **16 ms** (Chromium), 53 ms (WebKit headless) |
+
+Find searches the whole document and moves the window to the match. Preview of a
+large note renders its first 300k characters and says so, instead of freezing the
+tab. Autosave waits 1.2s instead of 450 ms, and the pipe publishes on a longer
+debounce, because a two-megabyte string through the bus per pause is a second
+freeze pretending to be a feature.
+
+### 13. Rules: the step from dataflow to decisions
 
 A flow moves data; a rule decides. A rule is a trigger (`on`, optional path
 pattern, optional text, optional change kind), one to four actions (`append`,
@@ -358,7 +389,7 @@ is evaluated, so a rule can produce text but never execute it.
 The evaluation primitives live in `kernel/rule-engine.ts`, loaded by the runner
 after boot; the rule book itself is kernel state, like recipes.
 
-### 13. The time axis
+### 14. The time axis
 
 The timeline is not a dialog you open; a dialog is a place you go, and going
 somewhere costs a context switch. It is an 18px rail between the stage and the
@@ -373,7 +404,7 @@ intent console:
 - The rail reports the live distance: `3 node(s) differ` is the diff between
   where you are and where you are looking.
 
-### 14. Recipes, not macros
+### 15. Recipes, not macros
 
 A link is a wire; a recipe is a **tool**. Connect two ports, give the chain its
 operators, press save: the composition lands in `/system/recipes.json`, which
@@ -381,7 +412,7 @@ means it travels with the workspace, exports in a bundle, and appears in the
 timeline like any other state. `recipe <name>` from the intent bar wires and
 applies it — no app to open, no settings to re-find.
 
-### 15. Installable, offline, intent-aware
+### 16. Installable, offline, intent-aware
 
 `public/sw.js` is a hand-written worker with no build plugin: the shell is
 precached at install, hashed chunks are cached stale-while-revalidate, and a
@@ -693,7 +724,7 @@ npx playwright install chromium
 `verify` runs:
 
 1. `tsc --noEmit` — strict, `noUncheckedIndexedAccess`, no unused symbols.
-2. `vitest run` — 230 unit tests across event bus, VFS, pipes and their
+2. `vitest run` — 242 unit tests across event bus, VFS, pipes and their
    operators, history, linked sessions and their three-way merge, folder-mount
    rules, disk import, the IndexedDB store, at-rest encryption, signed bundles,
    device identity, recipes and their live runner, rules and their runner, the
@@ -703,7 +734,12 @@ npx playwright install chromium
    fuzzy matching, SDK contracts, theme packs, WCAG contrast and stress sizes
    (1 MB note, 1,000 files, 50 states).
 3. `vite build` — production chunks.
-4. `node scripts/check-budget.mjs` — gzip limits, PASS/FAIL per asset.
+4. `node scripts/check-budget.mjs` — two questions, two numbers: the **hot path**
+   (`entryJs`, what must parse before anything is on screen: 45 KB gzip) and
+   **hygiene** (`totalJs`, every chunk that exists: 250 KB). Lazy chunks are not
+   latency, and treating them as such was a brake on capability with no
+   user-visible gain — a desktop OS ships gigabytes and feels instant because its
+   hot path is small.
 
 `npm run perf` is the performance contract, and it fails the build like any other
 gate:
@@ -722,7 +758,7 @@ interface. WebKit is
 run for correctness, not for this contract: the same code reports ~4x the frame
 time there on Linux, which says more about the build than about the interface.
 
-`test:e2e` starts `vite preview` itself (IPv4, port 4173) and runs 70 Playwright
+`test:e2e` starts `vite preview` itself (IPv4, port 4173) and runs 73 Playwright
 specs on Chromium and Firefox. `test:e2e:all` adds WebKit; it needs the host
 libraries installed by `npx playwright install --with-deps` (the Ubuntu CI does
 this automatically).

@@ -1,6 +1,8 @@
 import type { AppContext, AppModule } from "@/kernel/apps";
 import type { Widget } from "@/shared/types";
 import { clear, el, setIcon, setIconLabel, setMarkup, setText } from "@/design/dom";
+import { MAX_HIGHLIGHT_CHARS, highlightMarkdown } from "@/shared/highlight";
+import { isWindowed, needsRecenter, spliceWindow, toWindowOffset, windowFor } from "@/shared/window";
 import { icon } from "@/design/icons";
 import { textareaCaretRect } from "@/design/selection";
 import { countWords, renderMarkdown } from "@/shared/markdown";
@@ -49,13 +51,27 @@ function mount(ctx: AppContext): () => void {
       placeholder: t("Begin writing. Markdown is welcome."),
     },
   });
+  // The overlay draws the coloured text; the textarea keeps the caret, the
+  // selection, native undo and the accessibility tree.
+  const highlightEl = el("pre", {
+    className: "notes-highlight",
+    attrs: { "aria-hidden": "true", "data-role": "notes-highlight" },
+  });
+  const bigFileEl = el("span", {
+    className: "notes-bigfile mono",
+    text: t("large file · highlighting off"),
+    attrs: { "data-role": "notes-bigfile" },
+  });
+  bigFileEl.hidden = true;
   const previewEl = el("article", { className: "notes-preview", attrs: { "aria-live": "off" } });
   previewEl.hidden = true;
-  const bodyEl = el("div", { className: "notes-body" }, [textarea, previewEl]);
+  const editorEl = el("div", { className: "notes-editor" }, [highlightEl, textarea]);
+  const bodyEl = el("div", { className: "notes-body" }, [editorEl, previewEl]);
   const wordsEl = el("span", { className: "mono" });
   const charsEl = el("span", { className: "mono" });
   const readingEl = el("span", { className: "mono" });
   const footerEl = el("footer", { className: "notes-footer" }, [
+    bigFileEl,
     wordsEl,
     el("span", { className: "notes-dot", text: "·" }),
     charsEl,
@@ -121,7 +137,7 @@ function mount(ctx: AppContext): () => void {
   const save = (): boolean => {
     if (!selectedPath) return false;
     try {
-      kernel.fs.write(selectedPath, textarea.value);
+      kernel.fs.write(selectedPath, content());
       dirty = false;
       savedAt = Date.now();
       updateSavedLabel();
@@ -144,7 +160,24 @@ function mount(ctx: AppContext): () => void {
     return saved;
   };
 
-  const saveSoon = debounce(() => save(), 450);
+  /**
+   * Autosave with a delay that suits the document: a small note saves quickly, a
+   * two-megabyte one waits, because a whole-file write per keystroke is exactly
+   * what makes a big note feel broken.
+   */
+  let saveTimer: ReturnType<typeof setTimeout> | undefined;
+  const cancelSave = (): void => {
+    if (saveTimer !== undefined) clearTimeout(saveTimer);
+    saveTimer = undefined;
+  };
+  const saveSoon = (): void => {
+    cancelSave();
+    const delay = contentLength > MAX_HIGHLIGHT_CHARS ? 1_200 : 450;
+    saveTimer = setTimeout(() => {
+      saveTimer = undefined;
+      save();
+    }, delay);
+  };
 
   const emitNote = ctx.pipes.output({
     id: "note",
@@ -158,7 +191,21 @@ function mount(ctx: AppContext): () => void {
     kind: "text",
     description: "Text selected in the editor or preview",
   });
-  const publishNote = debounce((value: string) => emitNote(value), 120);
+  let publishTimer: ReturnType<typeof setTimeout> | undefined;
+  const publishNote = (value: string): void => {
+    if (publishTimer !== undefined) clearTimeout(publishTimer);
+    // A 2 MB string through the bus on every pause is a second freeze
+    // pretending to be a feature; large notes publish slowly.
+    const delay = value.length > MAX_HIGHLIGHT_CHARS ? 900 : 120;
+    publishTimer = setTimeout(() => {
+      publishTimer = undefined;
+      emitNote(value);
+    }, delay);
+  };
+  publishNote.cancel = (): void => {
+    if (publishTimer !== undefined) clearTimeout(publishTimer);
+    publishTimer = undefined;
+  };
   const publishSelection = debounce((value: string) => emitSelection(value), 140);
 
   const offPipeIn = ctx.pipes.input(
@@ -173,14 +220,18 @@ function mount(ctx: AppContext): () => void {
       const text = typeof envelope.value === "string" ? envelope.value : envelope.preview;
       if (!text || text === lastPipedText) return;
       lastPipedText = text;
-      const prefix = textarea.value.length > 0 && !textarea.value.endsWith("\n") ? "\n\n" : "";
-      const start = textarea.selectionStart;
-      const end = textarea.selectionEnd;
-      textarea.setRangeText(`${prefix}${text}`, start, end, "end");
+      const current = content();
+      const prefix = current.length > 0 && !current.endsWith("\n") ? "\n\n" : "";
+      const start = windowed ? view.start + textarea.selectionStart : textarea.selectionStart;
+      const end = windowed ? view.start + textarea.selectionEnd : textarea.selectionEnd;
+      const next = `${current.slice(0, start)}${prefix}${text}${current.slice(end)}`;
+      loadDocument(next);
+      textarea.focus();
+      textarea.setSelectionRange(windowed ? toWindowOffset(view, start + prefix.length + text.length) : start + prefix.length + text.length, windowed ? toWindowOffset(view, start + prefix.length + text.length) : start + prefix.length + text.length);
       dirty = true;
       updateSavedLabel();
       updateStats();
-      publishNote(textarea.value);
+      publishNote(content());
       saveSoon();
       ctx.notify(
         t("Piped from {app} · {port}", { app: envelope.fromApp, port: envelope.fromPort }),
@@ -202,7 +253,8 @@ function mount(ctx: AppContext): () => void {
       ctx.setWidgets([]);
       return;
     }
-    const words = countWords(textarea.value);
+    // Same rule as the footer: never scan a huge document on a keystroke path.
+    const words = isHuge() ? lastWords : countWords(content());
     const ownLinks = kernel.pipes
       .getState()
       .links.filter((link) => link.from.startsWith("notes::") || link.to.startsWith("notes::")).length;
@@ -226,10 +278,53 @@ function mount(ctx: AppContext): () => void {
     ctx.setWidgets(widgets);
   }, 200);
 
+  const updateStatsSoon = debounce(() => updateStats(), 250);
+  let lastWords = 0;
+  let lastChars = 1;
+  /** Length of the document, tracked so hot paths never re-read it. */
+  let contentLength = 0;
+  /**
+   * Above the windowing threshold the textarea stops holding the document and
+   * holds a slice of it; edits are spliced back by offset.
+   */
+  let doc = "";
+  let windowed = false;
+  let view = { start: 0, end: 0 };
+
+  /** The document as the rest of the app sees it. */
+  const content = (): string => (windowed ? doc : textarea.value);
+
+  const loadDocument = (text: string): void => {
+    doc = text;
+    contentLength = text.length;
+    windowed = isWindowed(text.length, MAX_HIGHLIGHT_CHARS);
+    view = windowed ? windowFor(text.length, 0) : { start: 0, end: text.length };
+    textarea.value = windowed ? doc.slice(view.start, view.end) : doc;
+    textarea.classList.toggle("notes-textarea--plain", windowed);
+    bigFileEl.hidden = !windowed;
+  };
+
+  const windowLabel = (): void => {
+    if (!windowed) return;
+    bigFileEl.textContent = t("large file · window {start}–{end} of {total}", {
+      start: String(view.start),
+      end: String(view.end),
+      total: String(contentLength),
+    });
+  };
+
+  const isHuge = (): boolean => contentLength > MAX_HIGHLIGHT_CHARS;
+
   const updateStats = (): void => {
-    const words = countWords(textarea.value);
+    const chars = contentLength || content().length;
+    // Counting words scans the whole document. On a large file it is the one
+    // thing that makes typing stutter, so above the highlighting cap the count
+    // is approximated from the last known density instead.
+    const words = isHuge() ? Math.round((lastWords / Math.max(1, lastChars)) * chars) : countWords(textarea.value);
+    lastWords = words;
+    lastChars = chars;
     setText(wordsEl, t("{count} words", { count: words }));
-    setText(charsEl, t("{count} chars", { count: textarea.value.length }));
+    setText(charsEl, t("{count} chars", { count: chars }));
     const minutes = Math.max(1, Math.ceil(words / 220));
     setText(readingEl, t("{count} min read", { count: minutes }));
     pushWidgets();
@@ -295,7 +390,7 @@ function mount(ctx: AppContext): () => void {
     const title = fileTitle(basename(normalized));
     if (normalized === selectedPath) {
       // A pending autosave would recreate the file right after the delete.
-      saveSoon.cancel();
+      cancelSave();
       dirty = false;
     }
     try {
@@ -383,17 +478,33 @@ function mount(ctx: AppContext): () => void {
     }
   };
 
-  const setEditor = (content: string): void => {
-    textarea.value = content;
+  const setEditor = (text: string): void => {
+    loadDocument(text);
     dirty = false;
     clear(previewEl);
     if (preview) renderPreview();
     updateStats();
-    publishNote(content);
+    scheduleHighlight();
+    windowLabel();
+    publishNote(content());
   };
 
   const renderPreview = (): void => {
-    setMarkup(previewEl, renderMarkdown(textarea.value));
+    const text = content();
+    if (text.length > MAX_HIGHLIGHT_CHARS) {
+      clear(previewEl);
+      previewEl.append(
+        el("p", {
+          className: "notes-preview-note faint",
+          text: t("Preview is limited to the first {chars} characters of a large note.", {
+            chars: String(MAX_HIGHLIGHT_CHARS),
+          }),
+        }),
+      );
+      setMarkup(previewEl, renderMarkdown(text.slice(0, MAX_HIGHLIGHT_CHARS)));
+      return;
+    }
+    setMarkup(previewEl, renderMarkdown(text));
   };
 
   const openNote = (path: string): void => {
@@ -477,20 +588,98 @@ function mount(ctx: AppContext): () => void {
       renderPreview();
       previewEl.hidden = false;
       textarea.hidden = true;
+      highlightEl.hidden = true;
     } else {
       previewEl.hidden = true;
       textarea.hidden = false;
+      highlightEl.hidden = false;
+      scheduleHighlight();
       textarea.focus();
     }
     previewBtn.setAttribute("aria-pressed", String(preview));
     setIconLabel(previewBtn, icon(preview ? "edit" : "eye", 14), preview ? t("Write") : t("Preview"));
   };
 
+  /* ——— Highlighting overlay ————————————————————————— */
+
+  let highlighting = true;
+  let highlightFrame = 0;
+
+  const syncOverlayScroll = (): void => {
+    highlightEl.scrollTop = textarea.scrollTop;
+    highlightEl.scrollLeft = textarea.scrollLeft;
+  };
+
+  const paintHighlight = (): void => {
+    highlightFrame = 0;
+    if (!highlighting || preview) return;
+    // The textarea may hold only a window: length and windowing are decided by
+    // the document, never by what is currently rendered.
+    if (windowed) {
+      // Escaping two megabytes would cost more than the note is worth: the
+      // overlay steps aside and the textarea shows plain text.
+      clear(highlightEl);
+      highlightEl.hidden = true;
+      textarea.classList.add("notes-textarea--plain");
+      bigFileEl.hidden = false;
+      return;
+    }
+    highlightEl.hidden = false;
+    textarea.classList.remove("notes-textarea--plain");
+    bigFileEl.hidden = true;
+    const { html, plain } = highlightMarkdown(textarea.value);
+    // `setMarkup` runs the same allowlist as every other markup sink; the text
+    // was escaped by the highlighter before any tag was added.
+    setMarkup(highlightEl, html);
+    highlightEl.dataset.plain = String(plain);
+    bigFileEl.hidden = !plain;
+    textarea.classList.toggle("notes-textarea--plain", plain);
+    syncOverlayScroll();
+  };
+
+  const scheduleHighlight = (): void => {
+    if (highlightFrame !== 0) return;
+    highlightFrame = requestAnimationFrame(paintHighlight);
+  };
+
+  textarea.addEventListener("scroll", syncOverlayScroll);
+
   textarea.addEventListener("input", () => {
+    if (windowed) {
+      const slice = textarea.value;
+      const caretInSlice = textarea.selectionStart;
+      const result = spliceWindow(doc, view, slice);
+      doc = result.doc;
+      contentLength = doc.length;
+      view = { start: result.start, end: result.end };
+      // Slide only when the caret gets close to an edge: a window that moves on
+      // every keystroke makes the text jump under the cursor.
+      const caret = view.start + caretInSlice;
+      if (needsRecenter(view, caret)) {
+        view = windowFor(contentLength, caret);
+        const local = toWindowOffset(view, caret);
+        textarea.value = doc.slice(view.start, view.end);
+        textarea.setSelectionRange(local, local);
+      }
+      windowLabel();
+      dirty = true;
+      updateSavedLabel();
+      updateStatsSoon();
+      publishNote(doc);
+      saveSoon();
+      return;
+    }
+
+    // One read of a two-megabyte value per keystroke, not four: the string is
+    // synchronised from the editing buffer on each read, and that is what turns
+    // typing into a slideshow.
+    const value = textarea.value;
+    contentLength = value.length;
     dirty = true;
     updateSavedLabel();
-    updateStats();
-    publishNote(textarea.value);
+    updateStatsSoon();
+    scheduleHighlight();
+    publishNote(value);
     saveSoon();
   });
 
@@ -554,11 +743,106 @@ function mount(ctx: AppContext): () => void {
     requestDelete(path);
   });
 
+  const findInput = el("input", {
+    className: "input notes-find-input",
+    attrs: {
+      type: "search",
+      spellcheck: "false",
+      "aria-label": t("Find in note"),
+      placeholder: t("Find in note…"),
+      "data-role": "notes-find",
+    },
+  });
+  const findCount = el("span", { className: "notes-find-count mono", text: "0/0" });
+  const findPrev = el("button", {
+    className: "icon-btn",
+    html: icon("chevron-left", 13),
+    attrs: { type: "button", "aria-label": t("Previous match"), "data-role": "notes-find-prev" },
+  });
+  const findNext = el("button", {
+    className: "icon-btn",
+    html: icon("chevron-right", 13),
+    attrs: { type: "button", "aria-label": t("Next match"), "data-role": "notes-find-next" },
+  });
+  const findBar = el("div", { className: "notes-find", attrs: { hidden: true, "data-role": "notes-find-bar" } }, [
+    findInput,
+    findCount,
+    findPrev,
+    findNext,
+  ]);
+  editorEl.append(findBar);
+
+  let findHits: number[] = [];
+  let findIndex = -1;
+
+  const runFind = (from: number): void => {
+    const needle = findInput.value;
+    findHits = [];
+    findIndex = -1;
+    if (needle.length === 0) {
+      setText(findCount, "0/0");
+      return;
+    }
+    const haystack = content().toLowerCase();
+    const wanted = needle.toLowerCase();
+    let at = haystack.indexOf(wanted);
+    while (at !== -1 && findHits.length < 2000) {
+      findHits.push(at);
+      at = haystack.indexOf(wanted, at + wanted.length);
+    }
+    setText(findCount, `${findHits.length === 0 ? 0 : 1}/${findHits.length}`);
+    if (findHits.length > 0) jumpTo(Math.max(0, findHits.findIndex((hit) => hit >= from)));
+  };
+
+  const jumpTo = (index: number): void => {
+    const hit = findHits[index];
+    if (hit === undefined) return;
+    findIndex = index;
+    if (windowed) {
+      // A match outside the window means the window has to move to it.
+      view = windowFor(contentLength, hit);
+      textarea.value = doc.slice(view.start, view.end);
+      windowLabel();
+    }
+    const local = windowed ? toWindowOffset(view, hit) : hit;
+    textarea.focus();
+    textarea.setSelectionRange(local, local + findInput.value.length);
+    setText(findCount, `${index + 1}/${findHits.length}`);
+    const total = windowed ? Math.max(1, view.end - view.start) : Math.max(1, content().length);
+    const ratio = local / total;
+    textarea.scrollTop = Math.max(0, ratio * textarea.scrollHeight - textarea.clientHeight / 2);
+    syncOverlayScroll();
+  };
+
+  findInput.addEventListener("input", () =>
+    runFind(windowed ? view.start + textarea.selectionStart : textarea.selectionStart),
+  );
+  findPrev.addEventListener("click", () => {
+    if (findHits.length === 0) return;
+    jumpTo((findIndex - 1 + findHits.length) % findHits.length);
+  });
+  findNext.addEventListener("click", () => {
+    if (findHits.length === 0) return;
+    jumpTo((findIndex + 1) % findHits.length);
+  });
+
   const onKeydown = (event: KeyboardEvent): void => {
     const mod = event.metaKey || event.ctrlKey;
+    if (mod && event.key.toLowerCase() === "f") {
+      event.preventDefault();
+      findBar.hidden = false;
+      findInput.focus();
+      findInput.select();
+      return;
+    }
+    if (event.key === "Escape" && !findBar.hidden) {
+      findBar.hidden = true;
+      textarea.focus();
+      return;
+    }
     if (mod && event.key.toLowerCase() === "s") {
       event.preventDefault();
-      saveSoon.cancel();
+      cancelSave();
       saveAndAnnounce();
     }
     if (mod && event.key === "Enter") {
@@ -642,8 +926,10 @@ function mount(ctx: AppContext): () => void {
   renderList();
 
   return () => {
-    saveSoon.flush();
-    saveSoon.cancel();
+    if (saveTimer !== undefined) {
+      cancelSave();
+      save();
+    }
     disarmDelete();
     stopDeleteCommand();
     publishNote.cancel();

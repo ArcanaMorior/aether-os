@@ -236,6 +236,135 @@
   overflow: hidden;
 }
 
+/* Editor = textarea for input, <pre> behind it for colour. Both must agree on
+   font, padding and line-height to the pixel, or the caret drifts. */
+
+.notes-editor {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+}
+
+.notes-highlight {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: var(--space-7) clamp(var(--space-5), 5vw, var(--space-10)) 96px;
+  overflow: hidden;
+  pointer-events: none;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  line-height: 1.85;
+  tab-size: 2;
+  color: var(--ink);
+}
+
+.notes-highlight .hl-heading {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.notes-highlight .hl-task {
+  color: var(--ok);
+}
+
+.notes-highlight .hl-list {
+  color: var(--ink-2);
+}
+
+.notes-highlight .hl-quote {
+  color: var(--ink-3);
+  font-style: italic;
+}
+
+.notes-highlight .hl-code {
+  color: var(--warn);
+  background: color-mix(in oklab, var(--surface-2) 70%, transparent);
+  border-radius: 2px;
+}
+
+.notes-highlight .hl-rule {
+  color: var(--ink-3);
+}
+
+.notes-highlight .hl-strong {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.notes-highlight .hl-em {
+  font-style: italic;
+}
+
+.notes-highlight .hl-link {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.notes-highlight .hl-code {
+  padding: 0 1px;
+}
+
+/* With the overlay on, the textarea keeps only the caret and the selection. */
+.notes-editor:has(.notes-highlight:not([hidden])) .notes-textarea {
+  position: relative;
+  z-index: 1;
+  color: transparent;
+  background: transparent;
+}
+
+.notes-editor .notes-textarea--plain {
+  color: var(--ink);
+}
+
+.notes-textarea::selection {
+  background: color-mix(in oklab, var(--accent) 32%, transparent);
+}
+
+.notes-bigfile {
+  align-self: center;
+  margin-right: var(--space-3);
+  color: var(--warn);
+  font-size: 9px;
+  letter-spacing: 0.06em;
+}
+
+/* Find in note */
+.notes-find {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-5);
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  border: var(--border) solid var(--line);
+  border-radius: var(--radius-1);
+  background: var(--surface-1);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+}
+
+.notes-find[hidden] {
+  display: none;
+}
+
+.notes-find-input {
+  width: 160px;
+  height: 24px;
+  font-size: 10px;
+}
+
+.notes-find-count {
+  color: var(--ink-3);
+  font-size: 9px;
+}
+
 .notes-textarea {
   flex: 1;
   width: 100%;

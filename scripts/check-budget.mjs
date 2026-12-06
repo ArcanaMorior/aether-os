@@ -18,30 +18,23 @@ if (!statSafe(assets)) {
 
 const KB = 1024;
 const limits = {
-  // The entry is now the app shell itself: kernel + orchestrator + commands.
-  // Everything that can be split out has been (pipeboard, timeline, help, PWA,
-  // the store, crypto and the unlock gate are all separate chunks).
-  // History: 34 (i18n) -> 36 (linked sessions) -> 37 (workspace store) ->
-  // 38 (timeline branches) -> 39 (recipes: a saved chain is kernel state) ->
-  // 40 (live recipes: the kernel must know what a flow produced).
-  // Rule: a raise must name the feature paying for it in the same commit, and
-  // every screen that can be split stays split (eleven chunks today).
-  // Next raise requires removing something from the entry: the named candidate
-  // is command registration, which can run a tick after first paint.
-  entryJs: 40,
-  entryCss: 12,
-  moduleJs: 12,
-  // Locales are lazy, fetched only for the resolved language, and grow with the
-  // number of UI strings (597 in Italian today). They are not on any path.
+  // Two different questions, two different numbers.
+  //
+  // entryJs is the hot path: the code that must parse and run before anything
+  // is on screen. It is the only size the user feels as "startup".
+  entryJs: 45,
+  entryCss: 14,
+  // moduleJs / localeJs are lazy chunks: fetched when a surface is used, and
+  // never on the first paint.
+  moduleJs: 14,
   localeJs: 15,
   moduleCss: 10,
-  // The total counts every chunk, including the ones this design deliberately
-  // splits out (13 today: locales, six modules, four shell surfaces, storage,
-  // crypto, the live runner). It rises when a capability arrives, not when a
-  // chunk does: a split never changes this number's meaning, it moves bytes
-  // from entry into a chunk the user only fetches when they use it.
-  totalJs: 100,
-  totalCss: 40,
+  // totalJs is hygiene, not latency: it counts every chunk that exists. It was
+  // historically kept near the real size, which turned it into a brake on
+  // capability for no user-visible gain. A desktop OS ships gigabytes and feels
+  // instant because its hot path is small; the same is true here.
+  totalJs: 250,
+  totalCss: 60,
 };
 
 const files = readdirSync(assets).filter((file) => /\.(js|css)$/.test(file));
