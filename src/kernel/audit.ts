@@ -14,6 +14,12 @@ export interface Cause {
   name?: string;
   /** Module id for app-initiated writes. */
   app?: string;
+  /**
+   * The audit entry whose write caused this one. This is what turns `why` from a
+   * line into a genealogy: a rule's write points at the save that fired it, and
+   * that save points at whatever wrote before it.
+   */
+  parentId?: number;
 }
 
 export interface AuditEntry {
@@ -54,6 +60,27 @@ export class AuditLog {
       if (!entry) continue;
       if (filter && !entry.path.toLowerCase().includes(filter)) continue;
       out.push(entry);
+    }
+    return out;
+  }
+
+  /** The most recent entry id, for attribution of what comes next. */
+  lastId(): number | null {
+    return this.entries.length > 0 ? (this.entries[this.entries.length - 1]?.id ?? null) : null;
+  }
+
+  /**
+   * Walks a chain back to its origin, oldest last. Bounded: a genealogy is a
+   * breadcrumb, not a proof.
+   */
+  ancestors(id: number, depth = 4): AuditEntry[] {
+    const out: AuditEntry[] = [];
+    let current = this.entries.find((entry) => entry.id === id);
+    for (let step = 0; step < depth && current?.cause.parentId !== undefined; step += 1) {
+      const parent = this.entries.find((entry) => entry.id === current?.cause.parentId);
+      if (!parent) break;
+      out.push(parent);
+      current = parent;
     }
     return out;
   }

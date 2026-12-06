@@ -105,3 +105,45 @@ test("capabilities refuse a rule that reaches outside its surface", async ({ pag
   expect(leaked).toBe(false);
   assertNoErrors();
 });
+
+test("the audit shows the chain, and a rule can be isolated from it", async ({ page }) => {
+  const assertNoErrors = errorGuard(page);
+  await gotoApp(page);
+  await page.evaluate(() => {
+    const kernel = window.aether?.kernel;
+    if (!kernel) throw new Error("no kernel");
+    const rule = kernel.rules.save({
+      name: "Catena",
+      when: { on: "fs:change", change: "update", path: "/notes/**", contains: "#catena" },
+      actions: [{ kind: "append", path: "/notes/Catena.md", template: "- {text}" }],
+    });
+    if (typeof rule === "string") throw new Error(rule);
+    kernel.fs.write("/notes/Origine.md", "- [ ] inizio #catena\n", { createParents: true });
+  });
+
+  await expect
+    .poll(async () => page.evaluate(() => window.aether?.kernel.fs.exists("/notes/Catena.md") ?? false))
+    .toBe(true);
+
+  await runIntent(page, "why");
+  const panel = page.locator(".audit-dialog");
+  await expect(panel).toBeVisible();
+
+  // The write made by the rule carries the chain that produced it.
+  const entry = panel.locator(".audit-entry").filter({ hasText: "/notes/Catena.md" }).first();
+  await expect(entry).toBeVisible();
+  const chain = entry.locator('[data-role="audit-chain"]');
+  await expect(chain).toBeVisible();
+  await expect(chain).toContainText("/notes/Origine.md");
+
+  // Isolating disables the rule; the writes it already made stay.
+  await entry.locator('[data-role="audit-isolate"]').click();
+  await expect(page.locator(".toast-message").filter({ hasText: "Isolated" })).toBeVisible();
+  const state = await page.evaluate(() => ({
+    enabled: window.aether?.kernel.rules.list()[0]?.enabled ?? true,
+    kept: window.aether?.kernel.fs.exists("/notes/Catena.md") ?? false,
+  }));
+  expect(state.enabled).toBe(false);
+  expect(state.kept).toBe(true);
+  assertNoErrors();
+});

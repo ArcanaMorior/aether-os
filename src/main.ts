@@ -45,7 +45,12 @@ async function start(): Promise<void> {
   const kernel = new Kernel({ storage: store });
   registerApps(kernel);
 
-  // Boot first: the workspace (and therefore the installed modules) only exist
+  // Rules must be live before the first paint: a rule created and triggered in
+  // the same instant should fire, and an async attach after boot could miss it.
+  const { attachRules } = await import("@/kernel/rule-runner");
+  attachRules(kernel);
+
+  // Boot after: the workspace (and therefore the installed modules) only exist
   // once persisted state has been hydrated. The shell comes after, so the rail
   // already knows about them.
   kernel.boot();
@@ -79,9 +84,6 @@ async function start(): Promise<void> {
   performance.mark("aether:boot:ready");
   performance.measure("aether:boot", "aether:boot:start", "aether:boot:ready");
   bootMetrics.ready = true;
-
-  // Decisions are not boot work either: the runner attaches once the shell is up.
-  void import("@/kernel/rule-runner").then(({ attachRules }) => attachRules(kernel));
 
   // Live flows are a tool you switch on, not boot work.
   void import("@/kernel/live").then(({ attachLiveRecipes }) => attachLiveRecipes(kernel));

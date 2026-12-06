@@ -52,6 +52,40 @@ export function openAudit(kernel: Kernel, initialFilter = ""): void {
     }
   };
 
+  /** The chain, as a breadcrumb: this write ← what caused it ← what caused that. */
+  const chainFor = (entry: AuditEntry): HTMLElement | null => {
+    const ancestors = kernel.audit.ancestors(entry.id);
+    if (ancestors.length === 0) return null;
+    const chain = el("div", { className: "audit-chain", attrs: { "data-role": "audit-chain" } });
+    for (const ancestor of ancestors) {
+      chain.append(
+        el("span", { className: "audit-chain-step truncate", text: `${causeLabel(ancestor.cause)} · ${ancestor.path}` }),
+      );
+    }
+    return chain;
+  };
+
+  const isolate = (entry: AuditEntry): HTMLElement | null => {
+    if (entry.cause.source !== "rule" || !entry.cause.name) return null;
+    const rule = kernel.rules.list().find((candidate) => candidate.name === entry.cause.name);
+    if (!rule?.enabled) return null;
+    const button = el("button", {
+      className: "audit-isolate mono",
+      text: t("isolate"),
+      attrs: {
+        type: "button",
+        "data-role": "audit-isolate",
+        title: t("Disable the rule that caused this, without touching the writes it already made"),
+      },
+    });
+    button.addEventListener("click", () => {
+      kernel.rules.setEnabled(rule.id, false);
+      kernel.notify(t("Isolated: rule {name} is now disabled.", { name: rule.name }), "success");
+      render();
+    });
+    return button;
+  };
+
   const row = (entry: AuditEntry): HTMLElement => {
     const node = el("div", { className: "audit-row", dataset: { source: entry.cause.source } }, [
       el("span", { className: "audit-time mono", text: formatClock(new Date(entry.at)) }),
@@ -73,8 +107,13 @@ export function openAudit(kernel: Kernel, initialFilter = ""): void {
       if (/\.(md|markdown|txt)$/i.test(entry.path)) kernel.launch("notes", { path: entry.path });
       else kernel.launch("files", { path: entry.path });
     });
+    const isolateButton = isolate(entry);
+    if (isolateButton) node.append(isolateButton);
     node.append(open);
-    return node;
+    const chain = chainFor(entry);
+    const wrapper = el("div", { className: "audit-entry" }, [node]);
+    if (chain) wrapper.append(chain);
+    return wrapper;
   };
 
   filter.addEventListener("input", render);

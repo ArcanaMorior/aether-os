@@ -171,6 +171,9 @@ export const it: Record<string, string> = {
   "Filter by path": "Filtra per percorso",
   "{count} write(s)": "{count} scritture",
   "Nothing recorded yet.": "Niente registrato finora.",
+  "isolate": "isola",
+  "Disable the rule that caused this, without touching the writes it already made": "Disattiva la regola che ha causato questo, senza toccare le scritture già fatte",
+  "Isolated: rule {name} is now disabled.": "Isolata: la regola {name} è ora disattivata.",
   // What-if
   "Retroactive": "Retroattivo",
   "What would this rule have done?": "Cosa avrebbe fatto questa regola?",

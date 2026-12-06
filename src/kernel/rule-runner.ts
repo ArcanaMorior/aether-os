@@ -22,7 +22,8 @@ interface RunnerState {
   lastRunAt: Map<string, number>;
   windowStart: number;
   windowActions: number;
-  selfWrites: Set<string>;
+  /** Writes in flight, so a rule ignores its own output but others may react. */
+  activeWrites: Array<{ path: string; ruleId: string }>;
 }
 
 export function attachRules(kernel: Kernel): () => void {
@@ -31,7 +32,7 @@ export function attachRules(kernel: Kernel): () => void {
     lastRunAt: new Map(),
     windowStart: 0,
     windowActions: 0,
-    selfWrites: new Set(),
+    activeWrites: [],
   };
 
   const budgetLeft = (now: number): boolean => {
@@ -53,11 +54,11 @@ export function attachRules(kernel: Kernel): () => void {
         const text = renderTemplate(action.template, context);
         const existing = kernel.fs.exists(action.path) ? kernel.fs.read(action.path) : "";
         const separator = existing.length === 0 || existing.endsWith("\n") ? "" : "\n";
-        state.selfWrites.add(action.path);
+        state.activeWrites.push({ path: action.path, ruleId: rule.id });
         try {
           kernel.fs.write(action.path, `${existing}${separator}${text}\n`, { createParents: true });
         } finally {
-          state.selfWrites.delete(action.path);
+          state.activeWrites.pop();
         }
         return;
       }
@@ -67,11 +68,11 @@ export function attachRules(kernel: Kernel): () => void {
           kernel.notify(`Rule "${rule.name}" blocked: ${allowed.reason}.`, "warn");
           return;
         }
-        state.selfWrites.add(action.path);
+        state.activeWrites.push({ path: action.path, ruleId: rule.id });
         try {
           kernel.fs.write(action.path, renderTemplate(action.template, context), { createParents: true });
         } finally {
-          state.selfWrites.delete(action.path);
+          state.activeWrites.pop();
         }
         return;
       }
@@ -109,11 +110,15 @@ export function attachRules(kernel: Kernel): () => void {
     state.lastRunAt.set(rule.id, now);
     state.depth += 1;
     try {
+      const parentId = kernel.lastAuditId() ?? undefined;
       for (const action of rule.actions) {
         state.windowActions += 1;
         try {
-          // The write is attributed to the rule, not to "the user".
-          kernel.withCause({ source: "rule", name: rule.name }, () => runAction(rule, action, context));
+          // The write is attributed to the rule, and it points at the change
+          // that fired it: that link is the genealogy.
+          kernel.withCause({ source: "rule", name: rule.name, parentId }, () =>
+            runAction(rule, action, context),
+          );
         } catch (error) {
           kernel.notify(`Rule "${rule.name}" failed: ${(error as Error).message}`, "error");
         }
@@ -129,8 +134,12 @@ export function attachRules(kernel: Kernel): () => void {
     if (rules.length === 0) return;
     const full: RuleContext = { ...context, event, at: kernel.time() };
     for (const rule of rules) {
-      // A rule never fires on the write it just made.
-      if (context.path && state.selfWrites.has(context.path)) continue;
+      // A rule never fires on *its own* write — but another rule may, and that
+      // is how one rule chains into the next (the chain limit and the budget
+      // stop a two-rule ping-pong).
+      if (context.path && state.activeWrites.some((write) => write.path === context.path && write.ruleId === rule.id)) {
+        continue;
+      }
       if (!matchesRule(rule.when, full)) continue;
       fire(rule, full);
     }

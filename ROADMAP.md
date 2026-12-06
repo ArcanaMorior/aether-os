@@ -43,8 +43,9 @@ verdict applied to the past on a new branch, duplicates skipped, main untouched.
 
 Still open: 1 module signatures, 2 catalogs/updates, 4 multi-cursor / drag & drop
 / split stage, 6 co-editing, 8 search ranking, 10 accessibility audit of the new
-surfaces, plus idea 2 (a causal genealogy for `why`).
+surfaces.
 
 Closed after the roadmap was written: 3 (WASM, with the memory quota that item 7
 asked for, enforced by the runtime instead of the host), lenses, multiverse,
-backfill.
+backfill, and the causal genealogy of `why` (a write points at the write that
+caused it, and a chain can be isolated).

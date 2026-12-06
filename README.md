@@ -71,8 +71,10 @@ Screenshots come from the production build. Regenerate them with
 - **Ask, don't browse.** `tag:#oggi state:open since:7d` in the intent bar is a
   query over the whole workspace, answered by an incremental index — the same
   engine that will make views and pipe sources.
-- **Every write has an owner.** `why` lists every change with its cause: a
-  person, a rule, another session, a recipe. No desktop answers that.
+- **Every write has an owner, and a lineage.** `why` lists every change with its
+  cause and the chain that produced it: this line ← the rule ← the save that
+  fired it. A rule can be isolated from the chain it appears in, without touching
+  what it already wrote.
 - **Rules you can audit before trusting.** `whatif` replays the whole timeline
   through a rule and reports what it *would* have done — matches, writes, and the
   same write repeated forty times. No other automation can answer that, because
@@ -119,11 +121,11 @@ Screenshots come from the production build. Regenerate them with
 | Script | What it does |
 | --- | --- |
 | `npm run dev` | Vite dev server with HMR |
-| `npm test` | 336 unit tests (kernel, VFS, pipes and operators, history, links, merge, mount, disk, store, crypto, bundles, identity, counters, SDK, themes, markdown, fuzzy, WCAG contrast) |
+| `npm test` | 340 unit tests (kernel, VFS, pipes and operators, history, links, merge, mount, disk, store, crypto, bundles, identity, counters, SDK, themes, markdown, fuzzy, WCAG contrast) |
 | `npm run typecheck` | `tsc --noEmit` over `src` and `tests` |
 | `npm run build` | Typecheck + production bundle in `dist/` |
 | `npm run budget` | Gzip budget gate over `dist/assets` |
-| `npm run test:e2e` | 90 Playwright tests on Chromium + Firefox against the production build |
+| `npm run test:e2e` | 91 Playwright tests on Chromium + Firefox against the production build |
 | `npm run test:e2e:all` | The same suite on Chromium, Firefox and WebKit (Linux CI) |
 | `npm run test:e2e:ui` | Playwright interactive UI |
 | `npm run verify` | The full local gate: typecheck + unit tests + build + budget |
@@ -408,7 +410,24 @@ a 500 ms debounce.
 Fuzzy words still work: the query provider only takes over when a field or a
 `#tag` appears, so the ordinary "open files" reflex is untouched.
 
-### 14. Every write has an owner
+### 14. Every write has an owner — and a lineage
+
+`why` no longer shows a line; it shows a chain. A write made by a rule points at
+the change that fired it, and that change points at whoever wrote before it, up
+to four levels. The chain is a breadcrumb under the row:
+
+```
+rule · Collect · /notes/Oggi.md
+  ← you · /notes/Tetto.md
+```
+
+`isolate` disables the rule that caused it — the rule stops, the files it already
+wrote stay — because removing history is not a feature. A rule may also trigger
+another rule: that is how one automation chains into the next, and the chain
+limit (3) plus the action budget are what keep a two-rule ping-pong from becoming
+a machine that eats itself.
+
+### 15. Every write has an owner
 
 `why` (or `why /notes/Tetto.md`) lists the recent writes with their cause. The
 kernel carries a cause with every mutation — `user`, `rule:<name>`,
@@ -419,7 +438,7 @@ That is the answer to a question no desktop answers at the app level: not *what*
 changed, but **who** changed it. When a note gains a line you did not write, the
 panel says `rule · Oggi`, and the rule's name is one click from its definition.
 
-### 15. Capabilities: automation with a leash
+### 16. Capabilities: automation with a leash
 
 `/system/capabilities.json` maps actors to the paths they may write:
 
@@ -435,7 +454,7 @@ first run would be worse than a policy you can read. Modules still use the
 kernel's filesystem directly; the guarded per-module facade is the next step, and
 the README says so instead of implying otherwise.
 
-### 16. The bridge: the one part that leaves the tab
+### 17. The bridge: the one part that leaves the tab
 
 `bridge/aether-bridge.mjs` is a zero-dependency daemon on `127.0.0.1` that runs
 the commands *you* allowed, and nothing else:
@@ -451,7 +470,7 @@ terminal runs on the real machine and prints the real output. It is the one plac
 where this system touches the computer instead of a browser tab, and it is
 deliberately the hardest thing to switch on.
 
-### 17. Rules: the step from dataflow to decisions
+### 18. Rules: the step from dataflow to decisions
 
 A flow moves data; a rule decides. A rule is a trigger (`on`, optional path
 pattern, optional text, optional change kind), one to four actions (`append`,
@@ -474,7 +493,7 @@ is evaluated, so a rule can produce text but never execute it.
 The evaluation primitives live in `kernel/rule-engine.ts`, loaded by the runner
 after boot; the rule book itself is kernel state, like recipes.
 
-### 18. Retroactive rules: verdict, then adoption
+### 19. Retroactive rules: verdict, then adoption
 
 `whatif` answers what a rule *would* have done. The next click writes that answer
 — into a **new branch**, one write per past match, skipping any line that is
@@ -562,7 +581,7 @@ src/
 │   ├── link.ts             linked sessions: BroadcastChannel mirror + presence
 │   ├── digest.ts           workspace task scan + in-place toggle
 │   ├── query.ts            query parser + incremental workspace index
-│   ├── audit.ts            every write with its cause
+│   ├── audit.ts            every write with its cause and its parent cause
 │   ├── capabilities.ts     who may write where
 │   ├── retro.ts            dry-run a rule over the timeline
 │   ├── lenses.ts           queries pinned to the stage
@@ -894,7 +913,7 @@ npx playwright install chromium
 `verify` runs:
 
 1. `tsc --noEmit` — strict, `noUncheckedIndexedAccess`, no unused symbols.
-2. `vitest run` — 336 unit tests across event bus, VFS, pipes and their
+2. `vitest run` — 340 unit tests across event bus, VFS, pipes and their
    operators, history, linked sessions and their three-way merge, folder-mount
    rules, disk import, the IndexedDB store, at-rest encryption, signed bundles,
    device identity, recipes and their live runner, rules and their runner, the
@@ -928,7 +947,7 @@ interface. WebKit is
 run for correctness, not for this contract: the same code reports ~4x the frame
 time there on Linux, which says more about the build than about the interface.
 
-`test:e2e` starts `vite preview` itself (IPv4, port 4173) and runs 90 Playwright
+`test:e2e` starts `vite preview` itself (IPv4, port 4173) and runs 91 Playwright
 specs on Chromium and Firefox. `test:e2e:all` adds WebKit; it needs the host
 libraries installed by `npx playwright install --with-deps` (the Ubuntu CI does
 this automatically).

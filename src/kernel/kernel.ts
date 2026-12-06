@@ -393,6 +393,11 @@ export class Kernel {
     }
   }
 
+  /** The id of the last recorded write: what caused what is about to happen. */
+  lastAuditId(): number | null {
+    return this.audit.lastId();
+  }
+
   /** The answer a lens shows right now. */
   lensResults(lens: Lens, limit = lens.limit): ReturnType<WorkspaceIndex["search"]> {
     return this.index.search(lens.query, limit);
