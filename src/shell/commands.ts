@@ -6,6 +6,8 @@ import { MODE_ALIASES, MODE_HINTS, MODE_LABELS } from "./appearance";
 import type { CommandBar } from "./command-bar";
 import { openKeymapLazy, openPipeboardLazy, openTimelineLazy } from "./overlays";
 
+import { formatBytes } from "@/shared/util";
+
 
 /** Shell capabilities the keymap and the intent registry are allowed to call. */
 export interface ShellActions {
@@ -188,6 +190,90 @@ export function registerIntents(wiring: CommandWiring): void {
         const result = await promptInstall();
         if (result === "accepted") kernel.notify(t("AETHER is installed."), "success");
         if (result === "dismissed") kernel.notify(t("Install dismissed."), "info");
+      })();
+    },
+  });
+  kernel.intents.register({
+    id: "system:storage",
+    title: t("Storage backend"),
+    detail: t("Where the workspace is kept, and how big it is"),
+    group: "System",
+    glyph: "cpu",
+    keywords: ["storage", "indexeddb", "quota", "backend", "size", "encrypted"],
+    priority: 6,
+    run: () => {
+      void (async () => {
+        const { currentStore } = await import("@/design/store");
+        const store = currentStore();
+        if (!store) {
+          kernel.notify(t("No storage backend is active."), "warn");
+          return;
+        }
+        const info = store.describe();
+        kernel.notify(
+          t("{backend} · {size} · {cipher}", {
+            backend: info.backend,
+            size: formatBytes(info.bytes),
+            cipher: info.encrypted ? t("encrypted at rest") : t("plaintext"),
+          }),
+          "info",
+        );
+      })();
+    },
+  });
+  kernel.intents.register({
+    id: "system:encrypt",
+    title: t("Encrypt the workspace at rest"),
+    detail: t("Ask for a passphrase on every start; nothing is stored in the clear"),
+    group: "System",
+    glyph: "bolt",
+    keywords: ["encrypt", "passphrase", "password", "secure", "lock", "privacy"],
+    priority: 7,
+    run: () => {
+      void (async () => {
+        const { currentStore } = await import("@/design/store");
+        const store = currentStore();
+        if (!store) {
+          kernel.notify(t("No storage backend is active."), "warn");
+          return;
+        }
+        const { askPassphrase } = await import("@/design/unlock");
+        const passphrase = await askPassphrase({ mode: "set" });
+        if (!passphrase) return;
+        const ok = await store.enableEncryption(passphrase);
+        kernel.notify(
+          ok
+            ? t("Workspace encrypted. The next start will ask for the passphrase.")
+            : t("Use a passphrase of at least 8 characters."),
+          ok ? "success" : "warn",
+        );
+      })();
+    },
+  });
+  kernel.intents.register({
+    id: "system:decrypt",
+    title: t("Remove workspace encryption"),
+    detail: t("Write the workspace back in plaintext"),
+    group: "System",
+    glyph: "alert",
+    keywords: ["decrypt", "encryption", "remove", "plaintext", "unlock"],
+    priority: 5,
+    run: () => {
+      void (async () => {
+        const { currentStore } = await import("@/design/store");
+        const store = currentStore();
+        if (!store) {
+          kernel.notify(t("No storage backend is active."), "warn");
+          return;
+        }
+        const { askPassphrase } = await import("@/design/unlock");
+        const passphrase = await askPassphrase({ mode: "remove" });
+        if (!passphrase) return;
+        const ok = await store.disableEncryption(passphrase);
+        kernel.notify(
+          ok ? t("Encryption removed.") : t("That passphrase does not open this workspace."),
+          ok ? "success" : "error",
+        );
       })();
     },
   });

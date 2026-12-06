@@ -3,13 +3,15 @@ import "./design/base.css";
 import { Kernel } from "@/kernel/kernel";
 import { registerApps } from "@/apps/registry";
 import { Shell } from "@/shell/shell";
-import { browserStore } from "@/shared/storage";
-import { applyDocumentLocale, loadTranslations } from "@/shared/i18n";
+import { STATE_KEY } from "@/kernel/persistence";
+
+
+import { applyDocumentLocale, loadTranslations, t } from "@/shared/i18n";
 
 
 declare global {
   interface Window {
-    aether?: { kernel: Kernel; shell: Shell };
+    aether?: { kernel: Kernel; shell: Shell; store: import("@/design/store").WorkspaceStore };
   }
 }
 
@@ -21,7 +23,17 @@ async function start(): Promise<void> {
   const mount = document.getElementById("app");
   if (!mount) throw new Error("AETHER: #app mount point is missing.");
 
-  const kernel = new Kernel({ storage: browserStore() });
+  // A pre-boot dialog is possible here: the workspace may be encrypted, and the
+  // kernel cannot be created without its plaintext.
+  const { openWorkspaceStore } = await import("@/design/store");
+  const store = await openWorkspaceStore({
+    key: STATE_KEY,
+    askPassphrase: async () => {
+      const { askPassphrase } = await import("@/design/unlock");
+      return askPassphrase({ mode: "unlock" });
+    },
+  });
+  const kernel = new Kernel({ storage: store });
   registerApps(kernel);
 
   const shell = new Shell(kernel, mount);
@@ -34,8 +46,14 @@ async function start(): Promise<void> {
 
   runIntentFromUrl(kernel);
 
-  window.addEventListener("pagehide", () => kernel.persistNow());
-  window.aether = { kernel, shell };
+  window.addEventListener("pagehide", () => {
+    kernel.persistNow();
+    void store.flush();
+  });
+  window.aether = { kernel, shell, store };
+  if (store.locked) {
+    kernel.notify(t("The workspace is locked: changes will not be saved."), "warn");
+  }
 
   // Installability is not needed for the first paint: load it after the shell.
   void import("@/design/pwa").then((pwa) => {

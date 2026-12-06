@@ -18,11 +18,12 @@ if (!statSafe(assets)) {
 
 const KB = 1024;
 const limits = {
-  // i18n adds ~2 KB of lookup/alias machinery to the entry; the dictionaries
-  // live in per-locale chunks and never count against it.
-  // Linked sessions (kernel/link.ts) add ~1 KB: the kernel wires the link at
-  // boot, so it belongs on the critical path rather than in a lazy chunk.
-  entryJs: 36,
+  // The entry is now the app shell itself: kernel + orchestrator + commands.
+  // Everything that can be split out has been (pipeboard, timeline, help, PWA,
+  // the store, crypto and the unlock gate are all separate chunks).
+  // History: 34 (i18n) -> 36 (linked sessions) -> 37 (workspace store).
+  // If this needs raising a fourth time, split something out instead.
+  entryJs: 37,
   entryCss: 12,
   moduleJs: 12,
   moduleCss: 10,
