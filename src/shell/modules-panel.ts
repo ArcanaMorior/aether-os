@@ -11,6 +11,7 @@ import { clear, el, setText } from "@/design/dom";
 import { icon } from "@/design/icons";
 import { closeModal, openModal } from "@/design/platform";
 import { pickTextFiles } from "@/design/disk";
+import { fetchModule } from "./module-url";
 import { t } from "@/shared/i18n";
 import "./modules-panel.css";
 
@@ -83,7 +84,11 @@ export function openModules(kernel: Kernel): void {
     return el("div", { className: "module-row", dataset: { enabled: String(module.enabled) } }, [
       el("div", { className: "module-main" }, [
         el("span", { className: "module-name", text: module.manifest.name }),
-        el("span", { className: "module-version mono", text: module.manifest.version ?? "0.0.1" }),
+        el("span", {
+          className: "module-version mono truncate",
+          text: module.origin ?? module.manifest.version ?? "0.0.1",
+          attrs: { title: module.origin ?? "" },
+        }),
       ]),
       el("div", { className: "module-caps" }, caps.map((cap) => el("span", { className: "module-cap mono", text: cap }))),
       el("span", { className: "module-bytes mono", text: `${Math.round(module.bytes / 1024)} KB` }),
@@ -96,7 +101,7 @@ export function openModules(kernel: Kernel): void {
    * Consent, not a confirmation: the grant is shown in full, and the file is
    * written only if the operator accepts it.
    */
-  const review = (manifest: ModuleManifest, source: string): void => {
+  const review = (manifest: ModuleManifest, source: string, origin?: string): void => {
     const caps = describeCapabilities(manifest.capabilities);
     const accept = el("button", {
       className: "btn btn--primary",
@@ -125,8 +130,14 @@ export function openModules(kernel: Kernel): void {
       closeModal(sheet);
       sheet.remove();
     });
+    if (origin) {
+      sheet.querySelector(".consent-body")?.insertBefore(
+        el("p", { className: "consent-origin mono truncate", text: origin, attrs: { title: origin } }),
+        sheet.querySelector(".consent-actions"),
+      );
+    }
     accept.addEventListener("click", () => {
-      kernel.modules.install(manifest, source);
+      kernel.modules.install(manifest, source, origin);
       kernel.notify(t("Installed {name}. Restart AETHER to load it.", { name: manifest.name }), "success");
       closeModal(sheet);
       sheet.remove();
@@ -135,6 +146,65 @@ export function openModules(kernel: Kernel): void {
     document.body.append(sheet);
     openModal(sheet);
   };
+
+  const urlBtn = el("button", {
+    className: "btn btn--sm",
+    html: `${icon("external", 12)}<span>${t("Install from URL…")}</span>`,
+    attrs: { type: "button", "data-role": "module-url" },
+  });
+  urlBtn.addEventListener("click", () => {
+    const input = el("input", {
+      className: "input",
+      attrs: {
+        type: "url",
+        placeholder: "https://example.com/kanban.aether-module.js",
+        "aria-label": t("Module URL"),
+        "data-role": "module-url-input",
+        spellcheck: "false",
+      },
+    });
+    const error = el("p", { className: "consent-error micro" });
+    const go = el("button", {
+      className: "btn btn--primary",
+      html: `${icon("download", 12)}<span>${t("Fetch")}</span>`,
+      attrs: { type: "button", "data-role": "module-url-fetch" },
+    });
+    const cancel = el("button", { className: "btn", text: t("Cancel"), attrs: { type: "button" } });
+    const sheet = el("dialog", { className: "modules-consent aether-dialog" }, [
+      el("div", { className: "consent-body" }, [
+        el("span", { className: "micro", text: t("Install from URL") }),
+        el("h3", { className: "consent-title", text: t("Paste a module URL") }),
+        el("p", {
+          className: "consent-lede",
+          text: t("The file is fetched, its grant shown, and only then written into the workspace."),
+        }),
+        input,
+        error,
+        el("div", { className: "consent-actions" }, [cancel, go]),
+      ]),
+    ]);
+    cancel.addEventListener("click", () => {
+      closeModal(sheet);
+      sheet.remove();
+    });
+    go.addEventListener("click", () => {
+      void (async () => {
+        go.disabled = true;
+        const result = await fetchModule({ url: input.value });
+        go.disabled = false;
+        if (!result.ok) {
+          error.textContent = result.error;
+          return;
+        }
+        closeModal(sheet);
+        sheet.remove();
+        review(result.manifest, result.source, result.url);
+      })();
+    });
+    document.body.append(sheet);
+    openModal(sheet);
+    input.focus();
+  });
 
   const installBtn = el("button", {
     className: "btn btn--sm",
@@ -168,7 +238,10 @@ export function openModules(kernel: Kernel): void {
       ]),
       el("div", { className: "modules-head-tools" }, [status, closeBtn]),
     ]),
-    el("div", { className: "modules-body" }, [installBtn, list]),
+    el("div", { className: "modules-body" }, [
+      el("div", { className: "modules-actions" }, [installBtn, urlBtn]),
+      list,
+    ]),
   ]);
 
   closeBtn.addEventListener("click", () => closeModal(dialog));

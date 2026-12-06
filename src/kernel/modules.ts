@@ -51,6 +51,8 @@ export interface InstalledModule {
   path: string;
   bytes: number;
   installedAt: number;
+  /** Where the file came from, when it was installed from a URL. */
+  origin?: string;
 }
 
 export type ManifestParse =
@@ -115,6 +117,7 @@ export function modulePath(id: string): string {
 interface RegistryFile {
   disabled?: string[];
   installedAt?: Record<string, number>;
+  origins?: Record<string, string>;
 }
 
 export class ModuleRegistry {
@@ -155,6 +158,7 @@ export class ModuleRegistry {
           path,
           bytes: this.fs.read(path).length,
           installedAt: registry.installedAt?.[parsed.manifest.id] ?? 0,
+          origin: registry.origins?.[parsed.manifest.id],
         });
       } catch (error) {
         logWarn(`[aether] module ${entry.name} could not be read`, error);
@@ -163,11 +167,18 @@ export class ModuleRegistry {
   }
 
   /** Writes the file. Parsing happened first; nothing is imported yet. */
-  install(manifest: ModuleManifest, source: string): InstalledModule {
+  install(manifest: ModuleManifest, source: string, origin?: string): InstalledModule {
     const path = modulePath(manifest.id);
     this.fs.write(path, source, { createParents: true });
     const installedAt = Date.now();
-    const record: InstalledModule = { manifest, enabled: true, path, bytes: source.length, installedAt };
+    const record: InstalledModule = {
+      manifest,
+      enabled: true,
+      path,
+      bytes: source.length,
+      installedAt,
+      origin,
+    };
     this.installed.set(manifest.id, record);
     this.writeRegistry();
     return record;
@@ -208,6 +219,11 @@ export class ModuleRegistry {
     const registry: RegistryFile = {
       disabled: this.list().filter((module) => !module.enabled).map((module) => module.manifest.id),
       installedAt: Object.fromEntries(this.list().map((module) => [module.manifest.id, module.installedAt])),
+      origins: Object.fromEntries(
+        this.list()
+          .filter((module) => module.origin)
+          .map((module) => [module.manifest.id, module.origin ?? ""]),
+      ),
     };
     try {
       this.fs.write(MODULE_REGISTRY, JSON.stringify(registry, null, 2), { createParents: true });

@@ -1,0 +1,34 @@
+# What is missing
+
+An honest list, with the effort each item really costs. Ordered by what it
+unlocks, not by what is fun to build.
+
+## Done (for context)
+
+Query language and index · audit of causes · capabilities · installable modules
+(page and worker, with CPU isolation) · declarative surface protocol · rules with
+`whatif` over the timeline · digest · pipes with operators · live flows ·
+recipes · timeline scrubber with branches · mounts (read-only by default) with
+two-way opt-in · encryption at rest · signed bundles · installable PWA · editor
+with highlighting, find and windowed editing for large files · local bridge with
+binary allowlist.
+
+## Missing — and what each one costs
+
+| # | Missing | Why it matters | Effort |
+| --- | --- | --- | --- |
+| 1 | **Module signatures** | a URL install is a trust decision; a digest everyone can verify makes it checkable | S–M |
+| 2 | **Module catalogs / updates** | without updates, installs rot; without a catalog, discovery is word of mouth | M |
+| 3 | **WASM modules** | real programs (parsing, indexing, conversion) sandboxed with the same capabilities | L |
+| 4 | **Multi-cursor, drag & drop, split stage** | the pointer side of the desk is thin: one stage, one caret | M |
+| 5 | **Images and PDFs** | files beyond text are previewed nowhere; mount skips them by design | M |
+| 6 | **Multi-user / live co-editing** | today "sharing" is a signed artifact; co-editing needs a relay | XL |
+| 7 | **Per-module memory quota** | a worker can still allocate until the tab dies; only the browser caps it | M |
+| 8 | **Search ranking** | the index answers filters; it does not rank by relevance | S |
+| 9 | **Typographic pass** | the interface speaks "tool" (mono everywhere); the system deserves its own voice | S |
+| 10 | **Accessibility audit of the new surfaces** | the original six modules are covered; modules panel, flows, whatif are not | S |
+
+## Deliberately not planned
+
+Marketplace with accounts · telemetry · a general-purpose scripting language ·
+window management of third-party apps · being the OS of the machine.
