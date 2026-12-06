@@ -60,6 +60,14 @@ Screenshots come from the production build. Regenerate them with
 - **A platform, not a program.** A module is one `.js` file with a manifest; it
   declares what it may touch (`fs:read /notes/**`) and receives exactly that.
   Install from the panel, see the grant first, revoke in one click.
+- **Lenses.** A query pinned to the stage: `lens tag:#oggi state:open` keeps that
+  answer in view and refreshes it when the workspace changes — no module opened.
+- **The multiverse.** Compare two timelines and adopt what the other one has,
+  file by file. Nothing is deleted; nothing is written without asking.
+- **Real programs.** A module can be WebAssembly: the host owns its memory, so
+  the quota is enforced by the runtime (a grow past it is a trap), every write
+  goes through the same capability check, and a module that never returns is
+  killed by the worker watchdog.
 - **Ask, don't browse.** `tag:#oggi state:open since:7d` in the intent bar is a
   query over the whole workspace, answered by an incremental index — the same
   engine that will make views and pipe sources.
@@ -111,11 +119,11 @@ Screenshots come from the production build. Regenerate them with
 | Script | What it does |
 | --- | --- |
 | `npm run dev` | Vite dev server with HMR |
-| `npm test` | 319 unit tests (kernel, VFS, pipes and operators, history, links, merge, mount, disk, store, crypto, bundles, identity, counters, SDK, themes, markdown, fuzzy, WCAG contrast) |
+| `npm test` | 336 unit tests (kernel, VFS, pipes and operators, history, links, merge, mount, disk, store, crypto, bundles, identity, counters, SDK, themes, markdown, fuzzy, WCAG contrast) |
 | `npm run typecheck` | `tsc --noEmit` over `src` and `tests` |
 | `npm run build` | Typecheck + production bundle in `dist/` |
 | `npm run budget` | Gzip budget gate over `dist/assets` |
-| `npm run test:e2e` | 86 Playwright tests on Chromium + Firefox against the production build |
+| `npm run test:e2e` | 90 Playwright tests on Chromium + Firefox against the production build |
 | `npm run test:e2e:all` | The same suite on Chromium, Firefox and WebKit (Linux CI) |
 | `npm run test:e2e:ui` | Playwright interactive UI |
 | `npm run verify` | The full local gate: typecheck + unit tests + build + budget |
@@ -557,6 +565,9 @@ src/
 │   ├── audit.ts            every write with its cause
 │   ├── capabilities.ts     who may write where
 │   ├── retro.ts            dry-run a rule over the timeline
+│   ├── lenses.ts           queries pinned to the stage
+│   ├── multiverse.ts       diff and adoption between branches
+│   ├── wasm-module.ts      WebAssembly ABI with a host-owned memory quota
 │   ├── modules.ts          installed modules: parse, registry, enable/revoke
 │   ├── module-caps.ts      the human grant summary and the checks
 │   ├── merge.ts            three-way line merge: ancestors, markers, convergence
@@ -883,7 +894,7 @@ npx playwright install chromium
 `verify` runs:
 
 1. `tsc --noEmit` — strict, `noUncheckedIndexedAccess`, no unused symbols.
-2. `vitest run` — 319 unit tests across event bus, VFS, pipes and their
+2. `vitest run` — 336 unit tests across event bus, VFS, pipes and their
    operators, history, linked sessions and their three-way merge, folder-mount
    rules, disk import, the IndexedDB store, at-rest encryption, signed bundles,
    device identity, recipes and their live runner, rules and their runner, the
@@ -917,7 +928,7 @@ interface. WebKit is
 run for correctness, not for this contract: the same code reports ~4x the frame
 time there on Linux, which says more about the build than about the interface.
 
-`test:e2e` starts `vite preview` itself (IPv4, port 4173) and runs 86 Playwright
+`test:e2e` starts `vite preview` itself (IPv4, port 4173) and runs 90 Playwright
 specs on Chromium and Firefox. `test:e2e:all` adds WebKit; it needs the host
 libraries installed by `npx playwright install --with-deps` (the Ubuntu CI does
 this automatically).

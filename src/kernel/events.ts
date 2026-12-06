@@ -31,6 +31,8 @@ export interface KernelEventMap {
   "link:peers": { peers: number; linked: boolean };
   "recipes:change": { count: number; live: number };
   "rules:change": { count: number; enabled: number };
+  "lenses:change": { count: number };
+  "index:update": { path: string };
   "rule:fired": { id: string; name: string; at: number; path?: string };
   "audit:write": { entry: import("./audit").AuditEntry };
   "recipe:live": { id: string; name: string; preview: string; at: number; filtered: boolean };

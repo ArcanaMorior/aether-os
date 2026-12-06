@@ -20,9 +20,11 @@ import { PipeHub } from "./pipes";
 import { RecipeBook } from "./recipes";
 import { RuleBook, type Rule, type RuleContext } from "./rules";
 import { WorkspaceIndex } from "./query";
+import type { Lens } from "./lenses";
 import { AuditLog, type Cause } from "./audit";
 import { CapabilityBook } from "./capabilities";
 import { ModuleRegistry } from "./modules";
+import { LensBook } from "./lenses";
 import { ProcessManager } from "./processes";
 import { seedWorkspace } from "./seed";
 import { mediaOf, VirtualFileSystem, type VfsSnapshot } from "./vfs";
@@ -86,6 +88,8 @@ export class Kernel {
   readonly capabilities: CapabilityBook;
   /** Installed, third-party modules: the platform part. */
   readonly modules: ModuleRegistry;
+  /** Queries pinned to the stage: `tag:#oggi` kept in view. */
+  readonly lenses: LensBook;
   readonly link: SessionLink;
   readonly startedAt: number;
 
@@ -126,6 +130,9 @@ export class Kernel {
     this.index = new WorkspaceIndex(this.fs, this.now);
     this.capabilities = new CapabilityBook(this.fs);
     this.modules = new ModuleRegistry(this.fs);
+    this.lenses = new LensBook(this.fs, () => {
+      this.bus.emit("lenses:change", { count: this.lenses.list().length });
+    });
     this.rules = new RuleBook(this.fs, () => {
       this.bus.emit("rules:change", {
         count: this.rules.list().length,
@@ -203,6 +210,9 @@ export class Kernel {
     this.indexTimer = setTimeout(() => {
       this.indexTimer = undefined;
       this.index.touch(this.indexPath);
+      // Queries refresh on the index, not on the file: announce the update so a
+      // lens re-runs when its answers actually changed.
+      this.bus.emit("index:update", { path: this.indexPath });
     }, 500);
   }
 
@@ -225,6 +235,7 @@ export class Kernel {
     this.rules.load();
     this.capabilities.load();
     this.modules.load();
+    this.lenses.load();
     this.index.schedule();
     this.registerBuiltins();
     this.history.reset(t("Workspace ready"));
@@ -382,6 +393,11 @@ export class Kernel {
     }
   }
 
+  /** The answer a lens shows right now. */
+  lensResults(lens: Lens, limit = lens.limit): ReturnType<WorkspaceIndex["search"]> {
+    return this.index.search(lens.query, limit);
+  }
+
   /** Called by the rule runner: the workspace-wide record of a decision. */
   recordRuleFired(rule: Rule, context: RuleContext): void {
     this.bus.emit("rule:fired", {
@@ -474,6 +490,7 @@ export class Kernel {
     this.rules.load();
     this.capabilities.load();
     this.modules.load();
+    this.lenses.load();
     this.index.rebuild();
     this.bus.emit("kernel:reset", {});
 
@@ -552,6 +569,7 @@ export class Kernel {
     this.rules.load();
     this.capabilities.load();
     this.modules.load();
+    this.lenses.load();
     this.index.rebuild();
     this.bus.emit("kernel:reset", {});
     this.notify(t("Workspace reset. Seed content restored."), "success");

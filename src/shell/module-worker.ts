@@ -96,6 +96,8 @@ export function handleRpc(
 export interface WorkerHostOptions {
   manifest: ModuleManifest;
   code: string;
+  /** For `runtime: "wasm"`: the binary, base64-encoded, as it lives in the file. */
+  wasmBase64?: string;
   kernel: Kernel;
   onSurface: (node: SurfaceNode) => void;
   onTitle?: (title: string) => void;
@@ -136,6 +138,50 @@ const ctx = {
 };
 self.onmessage = async (event) => {
   const message = event.data;
+  if (message.t === "init" && message.wasm) {
+    // A WebAssembly module: the worker owns the memory, the module gets the
+    // host ABI, and every fs call still goes through the host's capability
+    // check. A trap or a spin is the watchdog's problem, as with JS.
+    try {
+      const binary = atob(String(message.wasm.base64 || ""));
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+      const pages = Math.max(1, Math.min(512, Number(message.wasm.memoryPages) || 16));
+      const memory = new WebAssembly.Memory({ initial: 1, maximum: pages });
+      const decode = (ptr, len) => new TextDecoder().decode(new Uint8Array(memory.buffer, ptr, len));
+      const module = new WebAssembly.Module(bytes);
+      const instance = new WebAssembly.Instance(module, {
+        env: {
+          memory,
+          fs_write: (pathPtr, pathLen, dataPtr, dataLen) => {
+            rpc("fs.write", [decode(pathPtr, pathLen), decode(dataPtr, dataLen)])
+              .then(() => post({ t: "wasm-log", message: "wrote " + decode(pathPtr, pathLen) }))
+              .catch((error) => post({ t: "wasm-log", message: String(error.message || error) }));
+            return 0;
+          },
+          log: (messagePtr, messageLen) => post({ t: "wasm-log", message: decode(messagePtr, messageLen) }),
+          render: (jsonPtr, jsonLen) => {
+            try {
+              post({ t: "surface", surface: JSON.parse(decode(jsonPtr, jsonLen)) });
+              return 0;
+            } catch (error) {
+              post({ t: "wasm-log", message: "render refused: " + String(error.message || error) });
+              return -1;
+            }
+          },
+          fs_read: () => -1,
+        },
+      });
+      const entry = String(message.wasm.entry || "run");
+      const fn = instance.exports[entry];
+      if (typeof fn !== "function") throw new Error('no "' + entry + '" export');
+      fn();
+      post({ t: "ready" });
+    } catch (error) {
+      post({ t: "error", message: String((error && error.message) || error) });
+    }
+    return;
+  }
   if (message.t === "init") {
     ctx.params = message.params || {};
     try {
@@ -196,6 +242,13 @@ export class WorkerModuleHost {
       t: "init",
       code: this.options.code,
       params: {},
+      wasm: this.options.wasmBase64
+        ? {
+            base64: this.options.wasmBase64,
+            entry: this.options.manifest.wasm?.entry,
+            memoryPages: this.options.manifest.wasm?.memoryPages,
+          }
+        : undefined,
     });
 
     this.startTimer = setTimeout(() => {
@@ -262,6 +315,9 @@ export class WorkerModuleHost {
       }
       case "error":
         this.fail(String(message.message ?? "Module error"));
+        return;
+      case "wasm-log":
+        if (typeof message.message === "string") this.options.onNotify?.(message.message, "info");
         return;
       case "rpc": {
         const id = typeof message.id === "number" ? message.id : 0;

@@ -25,12 +25,15 @@ const limits = {
   // Raised for installable modules: the registry parses and registers them at
   // boot because they are apps in the rail. Everything else (loader, panel,
   // capability helpers) is lazy.
-  entryJs: 46,
+  // 47: the lens registry is kernel state (a pinned query must survive the
+  // dock being closed), and it loads with the workspace.
+  entryJs: 47,
   entryCss: 14,
   // moduleJs / localeJs are lazy chunks: fetched when a surface is used, and
   // never on the first paint.
   moduleJs: 14,
-  localeJs: 15,
+  // Locales grow with UI copy and are fetched only for the resolved language.
+  localeJs: 18,
   moduleCss: 10,
   // totalJs is hygiene, not latency: it counts every chunk that exists. It was
   // historically kept near the real size, which turned it into a brake on

@@ -41,6 +41,10 @@ typographic pass: prose and data voices, one scale, titles and micro labels).
 Also closed, and not on the original list: **backfill into a branch** — a rule's
 verdict applied to the past on a new branch, duplicates skipped, main untouched.
 
-Still open: 1 module signatures, 2 catalogs/updates, 3 WASM, 4 multi-cursor /
-drag & drop / split stage, 6 co-editing, 7 per-module memory quota, 8 search
-ranking, 10 accessibility audit of the new surfaces.
+Still open: 1 module signatures, 2 catalogs/updates, 4 multi-cursor / drag & drop
+/ split stage, 6 co-editing, 8 search ranking, 10 accessibility audit of the new
+surfaces, plus idea 2 (a causal genealogy for `why`).
+
+Closed after the roadmap was written: 3 (WASM, with the memory quota that item 7
+asked for, enforced by the runtime instead of the host), lenses, multiverse,
+backfill.

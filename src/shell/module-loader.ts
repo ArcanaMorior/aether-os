@@ -160,9 +160,13 @@ function mountIsolated(kernel: Kernel, installed: InstalledModule, ctx: AppConte
 
   const source = kernel.fs.read(installed.path);
   const code = source.slice(Math.max(0, source.indexOf("*/") + 2));
+  // A wasm module carries its binary as base64 in the same file: the VFS is
+  // text, and one file keeps install, export and bundling identical.
+  const wasmMatch = /export const wasm = "([A-Za-z0-9+/=]+)"/.exec(code);
   const host = new WorkerModuleHost({
     manifest: installed.manifest,
     code,
+    wasmBase64: installed.manifest.runtime === "wasm" ? wasmMatch?.[1] : undefined,
     kernel,
     onSurface: (node) => renderSurface(body, node, { action: (action, value) => host.send(action, value) }),
     onTitle: (title) => ctx.setTitle(title),
@@ -182,7 +186,10 @@ function mountIsolated(kernel: Kernel, installed: InstalledModule, ctx: AppConte
 export function moduleApp(kernel: Kernel, installed: InstalledModule): { mount: AppModule["mount"] } {
   return {
     mount: (ctx) => {
-      if (installed.manifest.runtime === "worker") return mountIsolated(kernel, installed, ctx);
+      // `wasm` is the worker runtime with a different program inside.
+      if (installed.manifest.runtime === "worker" || installed.manifest.runtime === "wasm") {
+        return mountIsolated(kernel, installed, ctx);
+      }
       const source = kernel.fs.read(installed.path);
       const inner = {
         ctx: guardedContext(ctx, installed.manifest),

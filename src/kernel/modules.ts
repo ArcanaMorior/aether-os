@@ -41,7 +41,9 @@ export interface ModuleManifest {
    * `page` (default) draws its own DOM with a filtered filesystem; `worker` runs
    * in a separate thread, gets no DOM at all, and describes its surface as data.
    */
-  runtime?: "page" | "worker";
+  runtime?: "page" | "worker" | "wasm";
+  /** For `runtime: "wasm"`: which export to call and how many pages it may use. */
+  wasm?: { entry?: string; memoryPages?: number };
   capabilities?: ModuleCapabilities;
 }
 
@@ -104,7 +106,17 @@ export function parseModule(raw: string): ManifestParse {
     tagline: isText(candidate.tagline) ? candidate.tagline.slice(0, 120) : undefined,
     glyph: isText(candidate.glyph) ? candidate.glyph : "spark",
     version: isText(candidate.version) ? candidate.version : "0.0.1",
-    runtime: candidate.runtime === "worker" ? "worker" : "page",
+    runtime:
+      candidate.runtime === "worker" ? "worker" : candidate.runtime === "wasm" ? "wasm" : "page",
+    wasm:
+      candidate.wasm && Object.prototype.toString.call(candidate.wasm) === "[object Object]"
+        ? {
+            entry: isText((candidate.wasm as { entry?: unknown }).entry)
+              ? ((candidate.wasm as { entry?: string }).entry as string).slice(0, 40)
+              : undefined,
+            memoryPages: Number((candidate.wasm as { memoryPages?: unknown }).memoryPages) || undefined,
+          }
+        : undefined,
     capabilities,
   };
   return { ok: true, manifest, source: raw.slice(match[0].length) };

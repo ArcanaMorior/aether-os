@@ -44,8 +44,10 @@ export class Shell {
   private readonly root: HTMLElement;
   private readonly scrubHost: HTMLElement;
   private readonly flowsHost: HTMLElement;
+  private readonly lensHost: HTMLElement;
   private disposeScrubber: (() => void) | null = null;
   private disposeFlows: (() => void) | null = null;
+  private disposeLenses: (() => void) | null = null;
   private lastLinkPeers = 0;
 
   constructor(kernel: Kernel, mount: HTMLElement) {
@@ -110,11 +112,13 @@ export class Shell {
 
     this.scrubHost = el("div", { className: "scrubber-host" });
     this.flowsHost = el("div", { className: "flows-host" });
+    this.lensHost = el("div", { className: "lens-host" });
     this.root = el("div", { className: "aether" }, [
       this.chrome.header,
       this.chrome.workspace,
       this.scrubHost,
       this.flowsHost,
+      this.lensHost,
       this.commandBar.element,
       this.toasts.element,
     ]);
@@ -134,6 +138,10 @@ export class Shell {
         kernel,
         openPipeboard: () => void openPipeboardLazy(kernel),
       });
+    });
+    void import("./lens-dock").then(({ mountLensDock }) => {
+      if (!this.root.isConnected) return;
+      this.disposeLenses = mountLensDock(this.lensHost, kernel).dispose;
     });
     this.renderInspector();
 
@@ -158,6 +166,8 @@ export class Shell {
     this.disposeScrubber = null;
     this.disposeFlows?.();
     this.disposeFlows = null;
+    this.disposeLenses?.();
+    this.disposeLenses = null;
     for (const off of this.offs) off();
     for (const timer of this.timers) clearInterval(timer);
     this.commandBar.dispose();

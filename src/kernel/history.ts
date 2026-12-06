@@ -112,6 +112,12 @@ export class History {
     return this.branches.get(this.activeBranch)?.name ?? this.activeBranch;
   }
 
+  /** A branch's state, without switching to it. */
+  branchSnapshot(id: string): VfsSnapshot | null {
+    if (id === this.activeBranch) return this.current;
+    return this.branches.get(id)?.current ?? null;
+  }
+
   branchesSummary(): BranchSummary[] {
     const rows: BranchSummary[] = [
       {

@@ -449,6 +449,57 @@ export function registerIntents(wiring: CommandWiring): void {
     },
   });
   kernel.intents.register({
+    id: "system:multiverse",
+    title: t("Compare timelines"),
+    detail: t("multiverse <branch> — see what differs and adopt it"),
+    group: "Workspace",
+    glyph: "layers",
+    keywords: ["multiverse", "branches", "compare", "diff", "timeline", "adopt"],
+    prefix: "multiverse",
+    prefixAliases: ["rami"],
+    priority: 12,
+    run: (arg) => {
+      void import("./multiverse").then(({ openMultiverse }) => openMultiverse(kernel, arg.trim()));
+    },
+  });
+  kernel.intents.register({
+    id: "system:lens",
+    title: t("Pin a query as a lens"),
+    detail: t("lens tag:#oggi state:open — kept in view, refreshed live"),
+    group: "Workspace",
+    glyph: "eye",
+    keywords: ["lens", "pin", "query", "watch", "view", "saved"],
+    prefix: "lens",
+    prefixAliases: ["lente"],
+    priority: 14,
+    run: (arg) => {
+      const query = arg.trim();
+      if (!query) {
+        const lenses = kernel.lenses.list();
+        kernel.notify(
+          lenses.length === 0
+            ? t("No lenses yet. Try: lens tag:#oggi state:open")
+            : t("{count} lens(es): {names}", {
+                count: lenses.length,
+                names: lenses.map((lens) => lens.name).join(", "),
+              }),
+          "info",
+        );
+        return;
+      }
+      if (query === "clear" || query === "off") {
+        kernel.lenses.clear();
+        kernel.notify(t("Lenses cleared."), "info");
+        return;
+      }
+      const saved = kernel.lenses.save({ query });
+      kernel.notify(
+        typeof saved === "string" ? t("Lens refused: {error}", { error: saved }) : t("Lens pinned: {name}", { name: saved.name }),
+        typeof saved === "string" ? "warn" : "success",
+      );
+    },
+  });
+  kernel.intents.register({
     id: "system:whatif",
     title: t("What would this rule have done?"),
     detail: t("Replays the timeline through a rule: matches, writes, duplicates"),
