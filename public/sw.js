@@ -9,11 +9,22 @@
 
 const VERSION = "aether-v1";
 const SHELL = ["", "index.html", "manifest.webmanifest", "favicon.png", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"];
-const SCOPE = new URL(self.registration.scope);
-const SHELL_URLS = SHELL.map((entry) => new URL(entry, SCOPE).toString());
-const INDEX_URL = new URL("index.html", SCOPE).toString();
+// A worker whose scope cannot be parsed is useless, but it must fail by
+// doing nothing rather than by throwing on every event.
+function resolveScope() {
+  try {
+    return new URL(self.registration ? self.registration.scope : self.location.href);
+  } catch {
+    return null;
+  }
+}
+
+const SCOPE = resolveScope();
+const SHELL_URLS = SCOPE ? SHELL.map((entry) => new URL(entry, SCOPE).toString()) : [];
+const INDEX_URL = SCOPE ? new URL("index.html", SCOPE).toString() : "";
 
 self.addEventListener("install", (event) => {
+  if (!SCOPE) return;
   event.waitUntil(
     (async () => {
       const cache = await caches.open(VERSION);
@@ -37,12 +48,13 @@ self.addEventListener("activate", (event) => {
 });
 
 function isCacheableAsset(url, request) {
-  if (url.origin !== SCOPE.origin) return false;
+  if (!SCOPE || url.origin !== SCOPE.origin) return false;
   if (request.destination === "document") return false;
   return /\.(?:js|css|png|svg|webp|woff2?|json|webmanifest)$/.test(url.pathname);
 }
 
 async function networkFirst(request) {
+  if (!INDEX_URL) return fetch(request);
   const cache = await caches.open(VERSION);
   try {
     const response = await fetch(request);
@@ -69,8 +81,13 @@ async function staleWhileRevalidate(request) {
 
 self.addEventListener("fetch", (event) => {
   const { request } = event;
-  if (request.method !== "GET") return;
-  const url = new URL(request.url);
+  if (request.method !== "GET" || !SCOPE) return;
+  let url;
+  try {
+    url = new URL(request.url);
+  } catch {
+    return; // A request URL that cannot be parsed is not ours to intercept.
+  }
   if (url.origin !== SCOPE.origin) return;
 
   if (request.mode === "navigate") {
