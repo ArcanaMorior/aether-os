@@ -45,7 +45,7 @@ evergreen browsers (Safari 14.1+ / Chrome 80+ / Firefox 78+).
 | `npm run typecheck` | `tsc --noEmit` over `src` and `tests` |
 | `npm run build` | Typecheck + production bundle in `dist/` |
 | `npm run budget` | Gzip budget gate over `dist/assets` |
-| `npm run test:e2e` | 20 Playwright tests on Chromium + Firefox against the production build |
+| `npm run test:e2e` | 26 Playwright tests on Chromium + Firefox against the production build |
 | `npm run test:e2e:all` | The same suite on Chromium, Firefox and WebKit (Linux CI) |
 | `npm run test:e2e:ui` | Playwright interactive UI |
 | `npm run verify` | The full local gate: typecheck + unit tests + build + budget |
@@ -86,6 +86,7 @@ state persists in `localStorage` and is flushed on `pagehide`.
 | `Esc` | Dismiss results, halo or dialog |
 
 Inside Notes: `Cmd/Ctrl + S` saves, `Cmd/Ctrl + Enter` toggles preview.
+Inside Files: `↑/↓` move, `→/←` expand/collapse, `Home/End` jump, `F2` rename inline, `Enter` opens a file in Notes.
 Inside Terminal: `↑/↓` history, `Tab` completion.
 
 ### Intent grammar
@@ -95,6 +96,7 @@ open files                 launch or focus a module
 new note Field log         create /notes/Field log.md
 new folder drafts          create a directory
 find welcome               fuzzy file search, opens Files
+rename Field log           rename the selected filesystem node in place
 run ls /notes              open Terminal and run a command
 theme light                pin the light theme
 mode deep                  switch workspace posture
@@ -407,7 +409,7 @@ npx playwright install chromium
 3. `vite build` — production chunks.
 4. `node scripts/check-budget.mjs` — gzip limits, PASS/FAIL per asset.
 
-`test:e2e` starts `vite preview` itself (IPv4, port 4173) and runs 20 Playwright
+`test:e2e` starts `vite preview` itself (IPv4, port 4173) and runs 26 Playwright
 specs on Chromium and Firefox. `test:e2e:all` adds WebKit; it needs the host
 libraries installed by `npx playwright install --with-deps` (the Ubuntu CI does
 this automatically).
@@ -421,6 +423,7 @@ this automatically).
 | `modes-halo` | three modes, inspector visibility, caret halo, analyze, save |
 | `themes` | pack + light mode persist across reload |
 | `settings` | export → edit → import, refused malformed import, reset confirm, hover preview |
+| `files` | arrow/Home/End tree navigation, collapse, F2 rename, cancel, clash, Enter to Notes |
 | `responsive-fallback` | 390 px without overflow; dialog/clipboard fallbacks |
 | `a11y` | axe-core on boot, intent bar, pipeboard, Settings and Lab |
 

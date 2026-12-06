@@ -111,6 +111,24 @@ function mount(ctx: AppContext): () => void {
     },
   );
 
+  const stopRenameCommand = ctx.commands.register({
+    id: "rename",
+    title: "Files: rename selection",
+    prefix: "rename",
+    detail: "rename <name> renames the selected node in place",
+    keywords: ["files", "rename", "move", "name"],
+    glyph: "edit",
+    run: (arg) => {
+      if (!selectedPath) {
+        ctx.notify("Select a path in Files first.", "warn");
+        return;
+      }
+      const name = arg.trim();
+      if (name) renameTo(selectedPath, name);
+      else beginRename(selectedPath);
+    },
+  });
+
   const parentForCreate = (): string => {
     if (!selectedPath) return "/";
     const node = fs.stat(selectedPath);
@@ -118,9 +136,9 @@ function mount(ctx: AppContext): () => void {
     return dirname(selectedPath);
   };
 
-  const expandAncestors = (path: string): void => {
+  const expandAncestors = (path: string, includeSelf = true): void => {
     const node = fs.stat(path);
-    let current = node?.kind === "dir" ? path : dirname(path);
+    let current = includeSelf && node?.kind === "dir" ? path : dirname(path);
     while (current !== "/") {
       expanded.add(current);
       current = dirname(current);
@@ -134,11 +152,139 @@ function mount(ctx: AppContext): () => void {
     deleteTimer = undefined;
   };
 
-  const select = (path: string): void => {
+  const treeButtons = (): HTMLButtonElement[] =>
+    [...treeEl.querySelectorAll<HTMLButtonElement>(".tree-item[data-path]")];
+
+  const buttonFor = (path: string): HTMLButtonElement | null =>
+    treeButtons().find((button) => button.dataset.path === path) ?? null;
+
+  /** Focus must survive the tree rebuild that every selection triggers. */
+  const focusRow = (path: string): void => {
+    const button = buttonFor(path);
+    if (!button) return;
+    button.focus({ preventScroll: true });
+    button.scrollIntoView({ block: "nearest" });
+  };
+
+  const applyRovingTabindex = (): void => {
+    const buttons = treeButtons();
+    const target = buttons.find((button) => button.dataset.path === selectedPath) ?? buttons[0];
+    for (const button of buttons) button.tabIndex = button === target ? 0 : -1;
+  };
+
+  /** Rename a node in place: Arrow keys + F2 inside the tree, or the buttons. */
+  const beginRename = (path: string): void => {
+    if (path === "/") {
+      ctx.notify("The workspace root cannot be renamed.", "warn");
+      return;
+    }
+    const button = buttonFor(path);
+    const label = button?.querySelector<HTMLElement>(".tree-name");
+    if (!button || !label) {
+      ctx.notify("Reveal the node in the tree, then rename it.", "info");
+      return;
+    }
+    const original = basename(path);
+    const input = el("input", {
+      className: "tree-rename",
+      attrs: {
+        type: "text",
+        "aria-label": `New name for ${original}`,
+        autocomplete: "off",
+        spellcheck: "false",
+      },
+    });
+    input.value = original;
+    label.replaceWith(input);
+
+    let finished = false;
+    const restore = (focusPath: string): void => {
+      renderTree();
+      focusRow(focusPath);
+    };
+    const cancel = (): void => {
+      if (finished) return;
+      finished = true;
+      restore(path);
+    };
+    const commit = (): void => {
+      if (finished) return;
+      const raw = input.value.trim();
+      if (!raw) {
+        cancel();
+        return;
+      }
+      if (sanitizeFileName(raw) === original) {
+        finished = true;
+        restore(path);
+        return;
+      }
+      finished = true;
+      if (!renameTo(path, raw)) {
+        finished = false;
+        input.focus();
+        input.select();
+      }
+    };
+
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        commit();
+      } else if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        cancel();
+      }
+    });
+    input.addEventListener("blur", () => {
+      if (!finished) commit();
+    });
+    input.focus();
+    const dot = original.lastIndexOf(".");
+    input.setSelectionRange(0, dot > 0 ? dot : original.length);
+  };
+
+  /** Shared by inline rename and the `rename <name>` intent. */
+  const renameTo = (path: string, rawName: string): boolean => {
+    if (path === "/") {
+      ctx.notify("The workspace root cannot be renamed.", "warn");
+      return false;
+    }
+    const nextName = sanitizeFileName(rawName);
+    const parent = dirname(path);
+    const target = parent === "/" ? `/${nextName}` : `${parent}/${nextName}`;
+    if (target === path) return true;
+    if (fs.exists(target)) {
+      ctx.notify(`“${nextName}” already exists in ${parent}.`, "warn");
+      return false;
+    }
+    try {
+      const prefix = `${path}/`;
+      for (const openPath of [...expanded]) {
+        if (openPath === path || openPath.startsWith(prefix)) {
+          expanded.delete(openPath);
+          expanded.add(target + openPath.slice(path.length));
+        }
+      }
+      fs.move(path, target);
+      ctx.notify(`Renamed ${basename(path)} → ${basename(target)}`, "success");
+      select(target);
+      focusRow(target);
+      return true;
+    } catch (error) {
+      ctx.notify(`Rename failed: ${(error as Error).message}`, "error");
+      return false;
+    }
+  };
+
+  const select = (path: string, options: { expandSelf?: boolean } = {}): void => {
+    const hadTreeFocus = treeEl.contains(document.activeElement);
     selectedPath = normalizePath(path);
-    expandAncestors(selectedPath);
+    expandAncestors(selectedPath, options.expandSelf !== false);
     resetDeleteArm();
     renderTree();
+    if (hadTreeFocus) focusRow(selectedPath);
     renderPreview();
     updateWidgets();
     emitPath(selectedPath);
@@ -167,6 +313,14 @@ function mount(ctx: AppContext): () => void {
         ctx.notify(ok ? `Copied ${path}` : "Clipboard is unavailable.", ok ? "success" : "warn");
       },
     });
+    if (path !== "/") {
+      actions.push({
+        id: "rename",
+        label: "Rename",
+        glyph: "edit",
+        run: () => beginRename(path),
+      });
+    }
     actions.push({
       id: "pipe",
       label: "Pipe path",
@@ -223,6 +377,7 @@ function mount(ctx: AppContext): () => void {
     const button = el("button", {
       className: "tree-item",
       attrs: { type: "button", role: "treeitem", "aria-expanded": isDir ? String(isOpen) : null },
+      dataset: { path },
       title: path,
     });
     if (isDir) {
@@ -252,10 +407,12 @@ function mount(ctx: AppContext): () => void {
       );
     }
     button.addEventListener("click", () => {
-      if (isDir) {
-        if (expanded.has(path)) expanded.delete(path);
-        else expanded.add(path);
+      if (isDir && expanded.has(path)) {
+        expanded.delete(path);
+        select(path, { expandSelf: false });
+        return;
       }
+      if (isDir) expanded.add(path);
       select(path);
     });
     button.addEventListener("contextmenu", (event) => {
@@ -284,6 +441,7 @@ function mount(ctx: AppContext): () => void {
         treeEl.append(
           el("div", { className: "files-tree-empty faint", text: `No path matches “${query}”.` }),
         );
+        applyRovingTabindex();
         return;
       }
       for (const match of matches) {
@@ -294,6 +452,7 @@ function mount(ctx: AppContext): () => void {
         const button = el("button", {
           className: "tree-item tree-item--flat",
           attrs: { type: "button" },
+          dataset: { path: match.path },
           title: match.path,
         });
         button.append(
@@ -312,12 +471,17 @@ function mount(ctx: AppContext): () => void {
         row.append(button);
         treeEl.append(row);
       }
+      applyRovingTabindex();
       return;
     }
 
     const rootNode = fs.stat("/");
-    if (!rootNode) return;
+    if (!rootNode) {
+      applyRovingTabindex();
+      return;
+    }
     renderRow(treeEl, rootNode, "/", 0);
+    applyRovingTabindex();
   };
 
   const countDirs = (path: string): number => {
@@ -415,6 +579,21 @@ function mount(ctx: AppContext): () => void {
       showNodeActions(selectedPath, { x: rect.x + rect.width / 2, y: rect.y });
     });
     actions.append(haloBtn);
+
+    const renameBtn = el("button", {
+      className: "btn btn--sm",
+      html: `${icon("edit", 13)}<span>Rename</span>`,
+      attrs: {
+        type: "button",
+        "aria-label": "Rename selected node",
+        disabled: selectedPath === "/",
+        title: selectedPath === "/" ? "The workspace root cannot be renamed" : "Rename (F2 in the tree)",
+      },
+    });
+    renameBtn.addEventListener("click", () => {
+      if (selectedPath) beginRename(selectedPath);
+    });
+    actions.append(renameBtn);
 
     const deleteBtn = el("button", {
       className: "btn btn--sm",
@@ -552,6 +731,97 @@ function mount(ctx: AppContext): () => void {
     filter = filterInput.value;
     renderTree();
   });
+
+  // Roving focus over the visible rows: arrows move selection, F2 renames.
+  treeEl.addEventListener("keydown", (event) => {
+    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+    const buttons = treeButtons();
+    if (buttons.length === 0) return;
+    const focused =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement.closest<HTMLButtonElement>(".tree-item[data-path]")
+        : null;
+    const index = focused ? buttons.indexOf(focused) : -1;
+    const currentPath = focused?.dataset.path ?? selectedPath;
+    if (!currentPath) return;
+
+    const moveTo = (path: string): void => {
+      if (path !== selectedPath) select(path, { expandSelf: false });
+      focusRow(path);
+    };
+    const toggleDir = (path: string): void => {
+      if (expanded.has(path)) {
+        expanded.delete(path);
+        select(path, { expandSelf: false });
+      } else {
+        expanded.add(path);
+        select(path);
+      }
+      focusRow(path);
+    };
+    const firstChild = (path: string): string | null => {
+      const child = fs.list(path)[0];
+      if (!child) return null;
+      return path === "/" ? `/${child.name}` : `${path}/${child.name}`;
+    };
+
+    switch (event.key) {
+      case "ArrowDown": {
+        event.preventDefault();
+        const next = buttons[index < 0 ? 0 : Math.min(index + 1, buttons.length - 1)];
+        if (next?.dataset.path) moveTo(next.dataset.path);
+        break;
+      }
+      case "ArrowUp": {
+        event.preventDefault();
+        const previous = buttons[Math.max(index - 1, 0)];
+        if (previous?.dataset.path) moveTo(previous.dataset.path);
+        break;
+      }
+      case "ArrowRight": {
+        const node = fs.stat(currentPath);
+        if (node?.kind !== "dir") break;
+        event.preventDefault();
+        if (!expanded.has(currentPath)) toggleDir(currentPath);
+        else {
+          const child = firstChild(currentPath);
+          if (child) moveTo(child);
+        }
+        break;
+      }
+      case "ArrowLeft": {
+        event.preventDefault();
+        const node = fs.stat(currentPath);
+        if (node?.kind === "dir" && expanded.has(currentPath)) toggleDir(currentPath);
+        else if (currentPath !== "/") moveTo(dirname(currentPath));
+        break;
+      }
+      case "Home": {
+        event.preventDefault();
+        if (buttons[0]?.dataset.path) moveTo(buttons[0].dataset.path);
+        break;
+      }
+      case "End": {
+        event.preventDefault();
+        const last = buttons[buttons.length - 1];
+        if (last?.dataset.path) moveTo(last.dataset.path);
+        break;
+      }
+      case "Enter": {
+        const node = fs.stat(currentPath);
+        if (node?.kind === "file" && !event.repeat) {
+          event.preventDefault();
+          kernel.launch("notes", { path: currentPath });
+        }
+        break;
+      }
+      case "F2": {
+        event.preventDefault();
+        beginRename(currentPath);
+        break;
+      }
+    }
+  });
   newFileBtn.addEventListener("click", () => beginCreate("file"));
   newFolderBtn.addEventListener("click", () => beginCreate("dir"));
   createBar.addEventListener("submit", (event) => {
@@ -618,6 +888,7 @@ function mount(ctx: AppContext): () => void {
     offPipeChange();
     offFs();
     offParams();
+    stopRenameCommand();
     if (deleteTimer !== undefined) clearTimeout(deleteTimer);
     updateWidgets.cancel();
   };
