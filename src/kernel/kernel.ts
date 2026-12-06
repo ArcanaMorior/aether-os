@@ -5,7 +5,7 @@ import type {
   Settings,
   ToastTone,
 } from "@/shared/types";
-import { DEFAULT_SETTINGS } from "@/shared/types";
+import { DEFAULT_SETTINGS, WORKSPACE_MODES } from "@/shared/types";
 import { formatRelative, uid } from "@/shared/util";
 import type { AppDefinition } from "./apps";
 import { EventBus } from "./event-bus";
@@ -436,6 +436,31 @@ export class Kernel {
           this.toggleTheme();
         } else {
           this.notify('Use "theme dark", "theme light" or "theme system".', "warn");
+        }
+      },
+    });
+
+    this.intents.register({
+      id: "appearance:mode",
+      title: "Switch intent mode",
+      detail: "mode deep · mode command · mode canvas",
+      group: "Workspace",
+      glyph: "mode",
+      prefix: "mode",
+      keywords: ["deep", "work", "command", "lab", "canvas", "density", "posture"],
+      priority: 45,
+      run: (arg) => {
+        const value = arg.trim().toLowerCase();
+        if (value === "deep" || value === "command" || value === "canvas") {
+          this.setSettings({ mode: value });
+          this.notify(`Mode set to ${value}.`, "success");
+        } else if (!value) {
+          const index = WORKSPACE_MODES.indexOf(this.settingsState.mode);
+          const next = WORKSPACE_MODES[(index + 1) % WORKSPACE_MODES.length] ?? "deep";
+          this.setSettings({ mode: next });
+          this.notify(`Mode set to ${next}.`, "success");
+        } else {
+          this.notify('Use "mode deep", "mode command" or "mode canvas".', "warn");
         }
       },
     });

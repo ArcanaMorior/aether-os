@@ -1,6 +1,7 @@
 import type { AppContext, AppDefinition } from "@/kernel/apps";
 import type { Kernel } from "@/kernel/kernel";
 import type { ProcessRecord, Settings, Widget } from "@/shared/types";
+import { WORKSPACE_MODES } from "@/shared/types";
 import { clear, el, setText } from "@/design/dom";
 import { icon } from "@/design/icons";
 import { ShortcutManager } from "@/kernel/shortcuts";
@@ -771,10 +772,10 @@ export class Shell {
     this.kernel.notify(`Theme: ${next}`, "success");
   }
 
-  private cycleMode(): void {
-    const order: Settings["mode"][] = ["deep", "command", "canvas"];
+  private cycleMode(direction: 1 | -1 = 1): void {
+    const order = WORKSPACE_MODES;
     const current = order.indexOf(this.kernel.settings.mode);
-    const next = order[(current + 1) % order.length] ?? "deep";
+    const next = order[(current + direction + order.length) % order.length] ?? "deep";
     this.setMode(next);
   }
 

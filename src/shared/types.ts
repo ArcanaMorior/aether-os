@@ -9,6 +9,7 @@ export type Accent = "signal" | "cobalt" | "moss" | "amber";
 export type Density = "comfortable" | "compact";
 export type ToastTone = "info" | "success" | "warn" | "error";
 export type WorkspaceMode = "deep" | "command" | "canvas";
+export const WORKSPACE_MODES: readonly WorkspaceMode[] = ["deep", "command", "canvas"];
 
 export interface Settings {
   theme: ThemeMode;
