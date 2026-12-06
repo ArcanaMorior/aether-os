@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { errorGuard } from "./helpers";
+import { errorGuard, gotoApp } from "./helpers";
 
 test("a burst of notifications keeps the last three and never blocks", async ({ page }) => {
   const assertNoErrors = errorGuard(page);
-  await page.goto("/");
+  await gotoApp(page);
   await expect(page.locator(".notes-app")).toBeVisible();
 
   // Five synchronous notifications used to spin forever in the eviction loop.

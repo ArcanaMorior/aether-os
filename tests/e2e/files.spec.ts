@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { errorGuard, openModule, runIntent } from "./helpers";
+import { errorGuard, gotoApp, openModule, runIntent } from "./helpers";
 
 test("the tree is navigable with arrows, Home and End", async ({ page }) => {
   const assertNoErrors = errorGuard(page);
-  await page.goto("/");
+  await gotoApp(page);
   await openModule(page, 2, "files");
 
   const root = page.locator('.tree-item[data-path="/"]');
@@ -50,7 +50,7 @@ test("the tree is navigable with arrows, Home and End", async ({ page }) => {
 
 test("a directory collapses by click and stays collapsed", async ({ page }) => {
   const assertNoErrors = errorGuard(page);
-  await page.goto("/");
+  await gotoApp(page);
   await openModule(page, 2, "files");
 
   const notes = page.locator('.tree-item[data-path="/notes"]');
@@ -70,7 +70,7 @@ test("a directory collapses by click and stays collapsed", async ({ page }) => {
 
 test("F2 renames a node in place and keeps the tree in sync", async ({ page }) => {
   const assertNoErrors = errorGuard(page);
-  await page.goto("/");
+  await gotoApp(page);
   await page.evaluate(() =>
     (window as unknown as { aether: { kernel: { fs: { write(path: string, text: string): void } } } })
       .aether.kernel.fs.write("/notes/Rename me.md", "# Rename me"),
@@ -108,7 +108,7 @@ test("F2 renames a node in place and keeps the tree in sync", async ({ page }) =
 
 test("Escape cancels a rename and a name clash is refused", async ({ page }) => {
   const assertNoErrors = errorGuard(page);
-  await page.goto("/");
+  await gotoApp(page);
   await page.evaluate(() =>
     (window as unknown as { aether: { kernel: { fs: { write(path: string, text: string): void } } } })
       .aether.kernel.fs.write("/notes/Rename me.md", "# Rename me"),
@@ -141,7 +141,7 @@ test("Escape cancels a rename and a name clash is refused", async ({ page }) => 
 
 test("Enter on a file opens it in Notes", async ({ page }) => {
   const assertNoErrors = errorGuard(page);
-  await page.goto("/");
+  await gotoApp(page);
   await openModule(page, 2, "files");
 
   await page.locator('.tree-item[data-path="/notes"]').click();
@@ -159,7 +159,7 @@ test("Enter on a file opens it in Notes", async ({ page }) => {
 
 test("rename is also reachable from the intent bar", async ({ page }) => {
   const assertNoErrors = errorGuard(page);
-  await page.goto("/");
+  await gotoApp(page);
   await openModule(page, 2, "files");
 
   await page.locator('.tree-item[data-path="/notes"]').click();

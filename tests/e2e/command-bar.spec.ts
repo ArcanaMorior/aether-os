@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { errorGuard, runIntent } from "./helpers";
+import { errorGuard, gotoApp, runIntent } from "./helpers";
 
 test("a run intent becomes a recent that is recalled, not re-run", async ({ page }) => {
   const assertNoErrors = errorGuard(page);
-  await page.goto("/");
+  await gotoApp(page);
 
   await runIntent(page, "theme light");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
@@ -27,7 +27,7 @@ test("a run intent becomes a recent that is recalled, not re-run", async ({ page
 
 test("recents survive a reload and can be cleared", async ({ page }) => {
   const assertNoErrors = errorGuard(page);
-  await page.goto("/");
+  await gotoApp(page);
   await runIntent(page, "open files");
   await expect(page.locator(".files-app")).toBeVisible();
 
@@ -46,7 +46,7 @@ test("recents survive a reload and can be cleared", async ({ page }) => {
 
 test("an unmatched query explains itself and offers fallbacks", async ({ page }) => {
   const assertNoErrors = errorGuard(page);
-  await page.goto("/");
+  await gotoApp(page);
   await page.keyboard.press("Control+k");
 
   await page.locator(".intent-input").fill("zzqqxx nonsense");
@@ -62,7 +62,7 @@ test("an unmatched query explains itself and offers fallbacks", async ({ page })
 
 test("recent entries are capped and deduplicated", async ({ page }) => {
   const assertNoErrors = errorGuard(page);
-  await page.goto("/");
+  await gotoApp(page);
   for (const query of ["open notes", "open files", "open notes"]) {
     await page.keyboard.press("Control+k");
     await page.locator(".intent-input").fill(query);

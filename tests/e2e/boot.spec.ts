@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { errorGuard } from "./helpers";
+import { MODULE_COUNT, errorGuard, gotoApp } from "./helpers";
 
 test("boots one module quickly and loads other modules lazily", async ({ page }) => {
   const assertNoErrors = errorGuard(page);
@@ -10,7 +10,7 @@ test("boots one module quickly and loads other modules lazily", async ({ page })
     }
   });
 
-  await page.goto("/");
+  await gotoApp(page);
 
   await expect(page.locator(".aether")).toBeVisible();
   await expect(page.locator(".notes-app")).toBeVisible();
@@ -19,7 +19,7 @@ test("boots one module quickly and loads other modules lazily", async ({ page })
     "data-state",
     "active",
   );
-  await expect(page.locator(".rail-item")).toHaveCount(6);
+  await expect(page.locator(".rail-item")).toHaveCount(MODULE_COUNT);
   await expect(page.locator("html")).toHaveAttribute("data-mode", "command");
 
   expect(scripts.some((url) => /\/notes-[\w-]+\.js$/.test(url))).toBe(true);
@@ -35,7 +35,7 @@ test("boots one module quickly and loads other modules lazily", async ({ page })
 
 test("restores the last module and note after a reload", async ({ page }) => {
   const assertNoErrors = errorGuard(page);
-  await page.goto("/");
+  await gotoApp(page);
 
   const marker = `E2E-PERSIST-${Date.now()}`;
   const textarea = page.locator(".notes-textarea");

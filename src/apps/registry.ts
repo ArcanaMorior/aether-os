@@ -52,6 +52,14 @@ const MODULES: AppDefinition[] = [
     keywords: ["extension", "sdk", "example", "plugin", "develop", "template", "lab", "estensione"],
     load: () => import("@/apps/lab").then((module) => module.module),
   },
+  {
+    id: "digest",
+    name: "Digest",
+    tagline: "Every task in the workspace, ticked where it is read.",
+    glyph: "check",
+    keywords: ["todo", "tasks", "checklist", "digest", "review", "open items"],
+    load: () => import("@/apps/digest").then((m) => m.module),
+  },
 ];
 
 export const APP_DEFINITIONS: AppDefinition[] = MODULES.map(defineApp);

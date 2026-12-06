@@ -74,7 +74,7 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - name: Keystroke latency, frame time, scrub, boot
-        run: npm run perf
+        run: npm run perf -- --workers=1
       - name: Upload failure artifacts
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

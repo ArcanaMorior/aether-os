@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { errorGuard, openModule, runIntent, selectTail } from "./helpers";
+import { errorGuard, gotoApp, openModule, runIntent, selectTail } from "./helpers";
 
 test("intent modes reconfigure the shell", async ({ page }) => {
   const assertNoErrors = errorGuard(page);
-  await page.goto("/");
+  await gotoApp(page);
   await expect(page.locator("html")).toHaveAttribute("data-mode", "command");
 
   await page.keyboard.press("Alt+m");
@@ -23,7 +23,7 @@ test("intent modes reconfigure the shell", async ({ page }) => {
 
 test("selection halo appears at the caret and analyzes text", async ({ page }) => {
   const assertNoErrors = errorGuard(page);
-  await page.goto("/");
+  await gotoApp(page);
 
   await selectTail(page, 12);
   const halo = page.locator(".halo");
@@ -41,7 +41,7 @@ test("selection halo appears at the caret and analyzes text", async ({ page }) =
 
 test("the halo can save a selection to the VFS", async ({ page }) => {
   const assertNoErrors = errorGuard(page);
-  await page.goto("/");
+  await gotoApp(page);
   await selectTail(page, 10);
 
   await page.locator(".halo-action").filter({ hasText: "Save to VFS" }).click();
@@ -53,7 +53,7 @@ test("the halo can save a selection to the VFS", async ({ page }) => {
 
 test("the halo is navigable with the keyboard and runs the active action", async ({ page }) => {
   const assertNoErrors = errorGuard(page);
-  await page.goto("/");
+  await gotoApp(page);
   await openModule(page, 2, "files");
   await page.locator('.tree-item[data-path="/notes"]').click();
   await page.locator('.tree-item[data-path="/notes/Welcome.md"]').click({ button: "right" });
@@ -84,7 +84,7 @@ test("the halo is navigable with the keyboard and runs the active action", async
 
 test("the halo does not steal arrows from a focused text field", async ({ page }) => {
   const assertNoErrors = errorGuard(page);
-  await page.goto("/");
+  await gotoApp(page);
   await selectTail(page, 8);
   await expect(page.locator(".halo")).toBeVisible();
 

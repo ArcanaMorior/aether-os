@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { errorGuard, runIntent } from "./helpers";
+import { errorGuard, gotoApp, runIntent } from "./helpers";
 
 test("switching to Italian reloads and translates the shell", async ({ page }) => {
   const assertNoErrors = errorGuard(page);
-  await page.goto("/");
+  await gotoApp(page);
   await runIntent(page, "open settings");
 
   await page.locator(".segment").filter({ hasText: "Italiano" }).click();
@@ -26,7 +26,7 @@ test("switching to Italian reloads and translates the shell", async ({ page }) =
 
 test("the language choice is stored and can go back to English", async ({ page }) => {
   const assertNoErrors = errorGuard(page);
-  await page.goto("/");
+  await gotoApp(page);
   await runIntent(page, "open settings");
   await page.locator(".segment").filter({ hasText: "Italiano" }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "it");

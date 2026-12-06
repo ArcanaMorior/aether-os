@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { waitForShell } from "./helpers";
+import { gotoApp, waitForShell } from "./helpers";
 
 /**
  * The performance contract.
@@ -39,7 +39,7 @@ function percentile(values: number[], p: number): number {
 test.skip(({ browserName }) => browserName !== "chromium", "performance gate runs on Chromium");
 
 test("the machine answers within a frame", async ({ page }) => {
-  await page.goto("/");
+  await gotoApp(page);
   await waitForShell(page);
 
   const measured = await page.evaluate(async () => {
@@ -117,7 +117,7 @@ test("the machine answers within a frame", async ({ page }) => {
 });
 
 test("scrubbing the timeline stays interactive", async ({ page }) => {
-  await page.goto("/");
+  await gotoApp(page);
   await waitForShell(page);
 
   // Produce states to scrub through.

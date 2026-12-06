@@ -1,12 +1,12 @@
 import { expect, test } from "@playwright/test";
-import { errorGuard, selectTail } from "./helpers";
+import { errorGuard, gotoApp, selectTail } from "./helpers";
 
 test.describe("responsive shell", () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
   test("fits a phone without horizontal overflow", async ({ page }) => {
     const assertNoErrors = errorGuard(page);
-    await page.goto("/");
+    await gotoApp(page);
 
     const fits = async (): Promise<number> =>
       page.evaluate(
@@ -38,7 +38,7 @@ test.describe("platform fallbacks", () => {
         writable: true,
       });
     });
-    await page.goto("/");
+    await gotoApp(page);
 
     await page.keyboard.press("Alt+p");
     const dialog = page.locator(".pipeboard-dialog");

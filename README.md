@@ -52,6 +52,9 @@ Screenshots come from the production build. Regenerate them with
   you keep both timelines, switchable, sharing history by pointer.
 - **Recipes.** A chain (source → operators → sink) can be saved as a named tool
   in the workspace, then run tomorrow from the intent bar.
+- **One digest.** Every `- [ ]` in the workspace, in one list, ticked in place.
+  A tick is a normal file write — which means it lands on disk when the folder is
+  mounted, and in the timeline like any other edit.
 - **Markup goes through one sink.** `el({ html })` and the note preview are
   parsed in an inert document, filtered against tag/attribute allowlists and
   given safe link schemes. No `innerHTML` in the render path; a note cannot
@@ -82,16 +85,16 @@ Screenshots come from the production build. Regenerate them with
 | Script | What it does |
 | --- | --- |
 | `npm run dev` | Vite dev server with HMR |
-| `npm test` | 200 unit tests (kernel, VFS, pipes and operators, history, links, merge, mount, disk, store, crypto, bundles, identity, counters, SDK, themes, markdown, fuzzy, WCAG contrast) |
+| `npm test` | 209 unit tests (kernel, VFS, pipes and operators, history, links, merge, mount, disk, store, crypto, bundles, identity, counters, SDK, themes, markdown, fuzzy, WCAG contrast) |
 | `npm run typecheck` | `tsc --noEmit` over `src` and `tests` |
 | `npm run build` | Typecheck + production bundle in `dist/` |
 | `npm run budget` | Gzip budget gate over `dist/assets` |
-| `npm run test:e2e` | 60 Playwright tests on Chromium + Firefox against the production build |
+| `npm run test:e2e` | 63 Playwright tests on Chromium + Firefox against the production build |
 | `npm run test:e2e:all` | The same suite on Chromium, Firefox and WebKit (Linux CI) |
 | `npm run test:e2e:ui` | Playwright interactive UI |
 | `npm run verify` | The full local gate: typecheck + unit tests + build + budget |
 | `npm run verify:all` | `verify` plus the browser suite |
-| `npm run perf` | The performance contract: keystroke latency, frame time, scrubbing, boot (Chromium) |
+| `npm run perf` | The performance contract: keystroke latency, frame time, scrubbing, boot (Chromium, one worker) |
 | `npm run new:app <name>` | Scaffold a working module from `templates/app` |
 | `npm run docs:shots` | Rebuild `docs/screenshots/*.png` and `demo.gif` from `dist/` |
 
@@ -292,7 +295,26 @@ trusting anything, reports the origin and the counts, and only replaces your
 workspace if you run the command again within 30 seconds. A truncated download
 or a hand-edited file is refused with a reason.
 
-### 10. The time axis
+### 10. One list of everything to do
+
+**Digest** exists for a sentence you cannot say on a normal desktop: *show me
+every task in the workspace, live, and let me tick them from here*.
+
+It scans for `- [ ]` / `- [x]` (bullets and numbered lists) across every file,
+groups the results by path, and gives each one a checkbox. A tick rewrites **that
+line of that file** — marker only, byte-for-byte elsewhere — through the normal
+VFS, so:
+
+- the open Notes window, the Files tree and the timeline all see a real edit;
+- if the folder is mounted, the change reaches the disk through the same
+  write-through as any other save (tested end to end);
+- `Digest: collect text` or a pipe into its `pattern` port changes what it
+  collects, and `selection` publishes the file whose task you last touched.
+
+Prose that merely mentions a word is listed but not tickable: a digest that
+silently rewrote prose would be a bug with a nice UI.
+
+### 11. The time axis
 
 The timeline is not a dialog you open; a dialog is a place you go, and going
 somewhere costs a context switch. It is an 18px rail between the stage and the
@@ -307,7 +329,7 @@ intent console:
 - The rail reports the live distance: `3 node(s) differ` is the diff between
   where you are and where you are looking.
 
-### 11. Recipes, not macros
+### 12. Recipes, not macros
 
 A link is a wire; a recipe is a **tool**. Connect two ports, give the chain its
 operators, press save: the composition lands in `/system/recipes.json`, which
@@ -315,7 +337,7 @@ means it travels with the workspace, exports in a bundle, and appears in the
 timeline like any other state. `recipe <name>` from the intent bar wires and
 applies it — no app to open, no settings to re-find.
 
-### 12. Installable, offline, intent-aware
+### 13. Installable, offline, intent-aware
 
 `public/sw.js` is a hand-written worker with no build plugin: the shell is
 precached at install, hashed chunks are cached stale-while-revalidate, and a
@@ -342,6 +364,7 @@ src/
 │   ├── pipes.ts            typed ports, links, cache, cascade guard
 │   ├── history.ts          diff snapshots, restore, branching
 │   ├── link.ts             linked sessions: BroadcastChannel mirror + presence
+│   ├── digest.ts           workspace task scan + in-place toggle
 │   ├── merge.ts            three-way line merge: ancestors, markers, convergence
 │   └── pipe-ops.ts         the operator language a link can run
 │   ├── persistence.ts      envelope version, schema migration
@@ -376,7 +399,7 @@ src/
 │   ├── icons.ts            inline 24px stroke icons
 │   └── selection.ts        textarea caret geometry
 ├── apps/
-│   ├── notes/ files/ monitor/ terminal/ settings/ lab/
+│   ├── notes/ files/ monitor/ terminal/ settings/ lab/ digest/
 │   └── registry.ts         one lazy entry per module
 ├── sdk/index.ts            defineApp, defineCommand, defineTheme
 ├── shared/                 pure types, utilities, fuzzy, markdown, storage
@@ -626,10 +649,11 @@ npx playwright install chromium
 `verify` runs:
 
 1. `tsc --noEmit` — strict, `noUncheckedIndexedAccess`, no unused symbols.
-2. `vitest run` — 200 unit tests across event bus, VFS, pipes and their
+2. `vitest run` — 209 unit tests across event bus, VFS, pipes and their
    operators, history, linked sessions and their three-way merge, folder-mount
    rules, disk import, the IndexedDB store, at-rest encryption, signed bundles,
-   device identity, recipes, event tallies, kernel, persistence and migrations,
+   device identity, recipes, the digest scanner, event tallies, kernel,
+   persistence and migrations,
    markdown,
    fuzzy matching, SDK contracts, theme packs, WCAG contrast and stress sizes
    (1 MB note, 1,000 files, 50 states).
@@ -647,11 +671,13 @@ gate:
 | Boot to a usable shell (in-page measure) | < 2500 ms | ~60 ms |
 | Long-task time during interaction | < 400 ms | 0 ms |
 
-The gate runs on Chromium, where a headless measure is reproducible. WebKit is
+The gate runs on Chromium, in its own Playwright project with a single worker:
+latency measured next to three browser engines measures the runner, not the
+interface. WebKit is
 run for correctness, not for this contract: the same code reports ~4x the frame
 time there on Linux, which says more about the build than about the interface.
 
-`test:e2e` starts `vite preview` itself (IPv4, port 4173) and runs 60 Playwright
+`test:e2e` starts `vite preview` itself (IPv4, port 4173) and runs 63 Playwright
 specs on Chromium and Firefox. `test:e2e:all` adds WebKit; it needs the host
 libraries installed by `npx playwright install --with-deps` (the Ubuntu CI does
 this automatically).

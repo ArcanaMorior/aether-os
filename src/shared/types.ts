@@ -73,7 +73,8 @@ export type Glyph =
   | "monitor"
   | "terminal"
   | "settings"
-  | "spark";
+  | "spark"
+  | "check";
 
 export interface Widget {
   id: string;

@@ -9,6 +9,8 @@ import { expect, test } from "@playwright/test";
  * The manifest is ours, so every icon must stay inside our own static tree.
  * The allowlist is what makes fetching a path from the parsed document safe.
  */
+import { MODULE_COUNT, gotoApp } from "./helpers";
+
 const ALLOWED_ASSET = /^\/icons\/[\w.-]+\.(png|svg)$/;
 
 function staticAssetPath(candidate: string): string {
@@ -41,7 +43,7 @@ test("serves a manifest a browser can install", async ({ request }) => {
 test("boots from cache when the network is gone", async ({ browser, baseURL }) => {
   const context = await browser.newContext({ serviceWorkers: "allow", baseURL });
   const page = await context.newPage();
-  await page.goto("/");
+  await gotoApp(page);
   await expect(page.locator(".masthead")).toBeVisible();
 
   // The worker must be controlling the page before anything can be cached.
@@ -57,7 +59,7 @@ test("boots from cache when the network is gone", async ({ browser, baseURL }) =
   await expect(page.locator(".masthead")).toBeVisible();
   await expect(page.locator(".notes-textarea")).toBeVisible();
   // Offline does not mean degraded: the kernel booted from persisted state.
-  await expect(page.locator(".rail-item")).toHaveCount(6);
+  await expect(page.locator(".rail-item")).toHaveCount(MODULE_COUNT);
 
   await context.setOffline(false);
   await context.close();

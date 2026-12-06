@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { errorGuard, openModule } from "./helpers";
+import { errorGuard, gotoApp, openModule } from "./helpers";
 
 const TAGS = ["wcag2a", "wcag2aa"];
 
@@ -19,7 +19,7 @@ async function violations(page: Page) {
 
 test("the boot workspace has no serious accessibility violations", async ({ page }) => {
   const assertNoErrors = errorGuard(page);
-  await page.goto("/");
+  await gotoApp(page);
   await expect(page.locator(".notes-app")).toBeVisible();
   const found = await violations(page);
   expect(found, JSON.stringify(found, null, 2)).toEqual([]);
@@ -28,7 +28,7 @@ test("the boot workspace has no serious accessibility violations", async ({ page
 
 test("the intent bar and pipeboard are accessible", async ({ page }) => {
   const assertNoErrors = errorGuard(page);
-  await page.goto("/");
+  await gotoApp(page);
 
   await page.keyboard.press("Control+k");
   const palette = await violations(page);
@@ -44,7 +44,7 @@ test("the intent bar and pipeboard are accessible", async ({ page }) => {
 
 test("settings and the lab stay accessible", async ({ page }) => {
   const assertNoErrors = errorGuard(page);
-  await page.goto("/");
+  await gotoApp(page);
 
   await openModule(page, 5, "settings");
   const settings = await violations(page);

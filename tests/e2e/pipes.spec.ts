@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { errorGuard, openModule } from "./helpers";
+import { errorGuard, gotoApp, openModule } from "./helpers";
 
 test("a live pipe carries Lab output to the terminal in real time", async ({ page }) => {
   const assertNoErrors = errorGuard(page);
-  await page.goto("/");
+  await gotoApp(page);
 
   await openModule(page, 4, "terminal");
   await openModule(page, 6, "lab");
@@ -42,7 +42,7 @@ test("a live pipe carries Lab output to the terminal in real time", async ({ pag
 
 test("operators rewrite what crosses the link", async ({ page }) => {
   const assertNoErrors = errorGuard(page);
-  await page.goto("/");
+  await gotoApp(page);
 
   await openModule(page, 4, "terminal");
   await openModule(page, 6, "lab");
@@ -78,7 +78,7 @@ test("operators rewrite what crosses the link", async ({ page }) => {
 
 test("a filter that matches nothing sends nothing", async ({ page }) => {
   const assertNoErrors = errorGuard(page);
-  await page.goto("/");
+  await gotoApp(page);
 
   await openModule(page, 4, "terminal");
   await openModule(page, 6, "lab");

@@ -17,8 +17,20 @@ export function errorGuard(page: Page): () => void {
  * so a key pressed too early goes nowhere. Wait for the kernel, not for a
  * timeout.
  */
+/** Modules registered in src/apps/registry.ts, in Alt+N order. */
+export const MODULE_COUNT = 7;
+
 export async function waitForShell(page: Page): Promise<void> {
   await page.waitForFunction(() => Boolean(window.aether?.shell), undefined, { timeout: 15_000 });
+}
+
+/**
+ * Opens the app and waits for the shell. A key pressed during boot goes to a
+ * page with no keymap yet, which is a real race in headless runs under load.
+ */
+export async function gotoApp(page: Page, path = "/"): Promise<void> {
+  await page.goto(path);
+  await waitForShell(page);
 }
 
 export async function openModule(page: Page, index: number, app: string): Promise<void> {

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { errorGuard, openModule, runIntent } from "./helpers";
+import { errorGuard, gotoApp, openModule, runIntent } from "./helpers";
 
 const MODULES = [
   { index: 1, app: "notes", root: ".notes-app" },
@@ -12,7 +12,7 @@ const MODULES = [
 
 test("every module opens, keeps one active layer and closes cleanly", async ({ page }) => {
   const assertNoErrors = errorGuard(page);
-  await page.goto("/");
+  await gotoApp(page);
 
   for (const module of MODULES) {
     await openModule(page, module.index, module.app);
@@ -32,7 +32,7 @@ test("every module opens, keeps one active layer and closes cleanly", async ({ p
 
 test("the terminal runs real commands against the VFS", async ({ page }) => {
   const assertNoErrors = errorGuard(page);
-  await page.goto("/");
+  await gotoApp(page);
 
   await openModule(page, 4, "terminal");
   const input = page.locator(".terminal-input");
@@ -48,7 +48,7 @@ test("the terminal runs real commands against the VFS", async ({ page }) => {
 
 test("commands are namespaced to their module and disappear on close", async ({ page }) => {
   const assertNoErrors = errorGuard(page);
-  await page.goto("/");
+  await gotoApp(page);
 
   await runIntent(page, "open lab");
   await expect(page.locator(".lab-app")).toBeVisible();

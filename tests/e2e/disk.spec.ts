@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { errorGuard, openModule } from "./helpers";
+import { errorGuard, gotoApp, openModule } from "./helpers";
 
 /**
  * Real files on disk. The File System Access API is stubbed where it exists so
@@ -25,7 +25,7 @@ test("imports picked files into the current folder", async ({ page }) => {
       },
     ];
   });
-  await page.goto("/");
+  await gotoApp(page);
   await openModule(page, 2, "files");
 
   await page.locator('[data-role="disk-import"]').click();
@@ -53,7 +53,7 @@ test("saves the selected file through the native save dialog", async ({ page }) 
       }),
     });
   });
-  await page.goto("/");
+  await gotoApp(page);
   await openModule(page, 2, "files");
   await page.locator(".files-filter").fill("Welcome");
   await page.locator('.files-tree-body [data-path="/notes/Welcome.md"]').click();
@@ -73,7 +73,7 @@ test("falls back to a file input and a download without the File System Access A
     delete w.showOpenFilePicker;
     delete w.showSaveFilePicker;
   });
-  await page.goto("/");
+  await gotoApp(page);
   await openModule(page, 2, "files");
 
   const chooserPromise = page.waitForEvent("filechooser");

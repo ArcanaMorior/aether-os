@@ -29,14 +29,26 @@ export default defineConfig({
     {
       name: "chromium",
       use: { ...devices["Desktop Chrome"] },
+      testIgnore: ["**/perf.spec.ts"],
     },
     {
       name: "firefox",
       use: { ...devices["Desktop Firefox"] },
+      testIgnore: ["**/perf.spec.ts"],
     },
     {
       name: "webkit",
       use: { ...devices["Desktop Safari"] },
+      testIgnore: ["**/perf.spec.ts"],
+    },
+    {
+      // The performance contract is measured on a quiet machine: one browser,
+      // one worker, nothing else running. Numbers under contention measure the
+      // runner, not the interface.
+      name: "perf",
+      testMatch: ["**/perf.spec.ts"],
+      fullyParallel: false,
+      use: { ...devices["Desktop Chrome"] },
     },
   ],
   webServer: {

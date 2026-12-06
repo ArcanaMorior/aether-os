@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { errorGuard, runIntent } from "./helpers";
+import { errorGuard, gotoApp, runIntent } from "./helpers";
 
 test("theme packs and light mode persist across reloads", async ({ page }) => {
   const assertNoErrors = errorGuard(page);
-  await page.goto("/");
+  await gotoApp(page);
 
   await runIntent(page, "open settings");
   await expect(page.locator(".settings-app")).toBeVisible();

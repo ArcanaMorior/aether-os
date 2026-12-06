@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { errorGuard, openModule } from "./helpers";
+import { errorGuard, gotoApp, openModule } from "./helpers";
 
 /**
  * The two modules that used to be demos: Monitor counts and reports, Lab has a
@@ -13,7 +13,7 @@ test("monitor counts channels, pauses the stream and exports a report", async ({
   await page.addInitScript(() => {
     delete (window as unknown as Record<string, unknown>).showSaveFilePicker;
   });
-  await page.goto("/");
+  await gotoApp(page);
   await openModule(page, 3, "monitor");
 
   // Any interaction produces bus events; the tally must show them.
@@ -36,7 +36,7 @@ test("monitor counts channels, pauses the stream and exports a report", async ({
 
 test("lab bench runs the same operator chain the pipeboard runs", async ({ page }) => {
   const assertNoErrors = errorGuard(page);
-  await page.goto("/");
+  await gotoApp(page);
   await openModule(page, 6, "lab");
 
   const ops = page.locator('[data-role="pad-ops"]');

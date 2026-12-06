@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { appendToNote, errorGuard, runIntent } from "./helpers";
+import { appendToNote, errorGuard, gotoApp, runIntent } from "./helpers";
 
 test("export, modify and import a workspace back", async ({ page }) => {
   const assertNoErrors = errorGuard(page);
-  await page.goto("/");
+  await gotoApp(page);
 
   const kept = `E2E-KEEP-${Date.now()}`;
   await appendToNote(page, kept);
@@ -36,7 +36,7 @@ test("export, modify and import a workspace back", async ({ page }) => {
 
 test("a malformed import is refused and keeps the workspace", async ({ page }) => {
   const assertNoErrors = errorGuard(page);
-  await page.goto("/");
+  await gotoApp(page);
 
   const marker = `E2E-SAFE-${Date.now()}`;
   await appendToNote(page, marker);
@@ -61,7 +61,7 @@ test("a malformed import is refused and keeps the workspace", async ({ page }) =
 
 test("reset needs a second confirmation", async ({ page }) => {
   const assertNoErrors = errorGuard(page);
-  await page.goto("/");
+  await gotoApp(page);
   await appendToNote(page, `E2E-RESET-${Date.now()}`);
   await runIntent(page, "open settings");
 
@@ -78,7 +78,7 @@ test("reset needs a second confirmation", async ({ page }) => {
 
 test("theme packs preview on hover and commit on click", async ({ page }) => {
   const assertNoErrors = errorGuard(page);
-  await page.goto("/");
+  await gotoApp(page);
   await runIntent(page, "open settings");
 
   await page.locator(".theme-pack-button").filter({ hasText: "Contrast" }).hover();

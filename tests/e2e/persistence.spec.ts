@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { appendToNote, errorGuard, runIntent } from "./helpers";
+import { appendToNote, errorGuard, gotoApp, runIntent } from "./helpers";
 
 const STATE_KEY = "aether.state.v1";
 
@@ -13,7 +13,7 @@ test("a full storage is reported once and the workspace keeps working", async ({
     };
   }, STATE_KEY);
 
-  await page.goto("/");
+  await gotoApp(page);
   await appendToNote(page, `QUOTA-${Date.now()}`);
   await expect(
     page.locator(".toast-message").filter({ hasText: "Storage is full" }),
@@ -38,7 +38,7 @@ test("state from a newer schema is left untouched and saving pauses", async ({ p
     [STATE_KEY, future] as const,
   );
 
-  await page.goto("/");
+  await gotoApp(page);
   await runIntent(page, "open files");
   await expect(
     page.locator(".toast-message").filter({ hasText: "newer AETHER" }),

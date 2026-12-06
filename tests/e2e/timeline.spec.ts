@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { appendToNote, errorGuard } from "./helpers";
+import { appendToNote, errorGuard, gotoApp } from "./helpers";
 
 test("time travel restores a previous VFS state and branches from it", async ({ page }) => {
   const assertNoErrors = errorGuard(page);
-  await page.goto("/");
+  await gotoApp(page);
 
   const marker = `E2E-HISTORY-${Date.now()}`;
   await appendToNote(page, marker);

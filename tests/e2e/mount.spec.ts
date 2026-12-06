@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { errorGuard, openModule } from "./helpers";
+import { errorGuard, gotoApp, openModule } from "./helpers";
 
 /**
  * A mounted folder is the difference between importing a copy and editing the
@@ -78,7 +78,7 @@ const stub = () => {
 test("mounts a folder, mirrors it and writes back to disk", async ({ page }) => {
   const assertNoErrors = errorGuard(page);
   await page.addInitScript(stub);
-  await page.goto("/");
+  await gotoApp(page);
   await openModule(page, 2, "files");
 
   await page.locator('[data-role="mount"]').click();
@@ -122,7 +122,7 @@ test("a browser without the folder picker says so instead of breaking", async ({
   await page.addInitScript(() => {
     delete (window as unknown as Record<string, unknown>).showDirectoryPicker;
   });
-  await page.goto("/");
+  await gotoApp(page);
   await openModule(page, 2, "files");
   await page.locator('[data-role="mount"]').click();
   await expect(page.locator(".toast-message").filter({ hasText: "cannot mount folders" })).toBeVisible();

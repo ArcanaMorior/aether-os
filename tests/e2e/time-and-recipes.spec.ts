@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { errorGuard, openModule, runIntent, waitForShell } from "./helpers";
+import { errorGuard, gotoApp, openModule, runIntent, waitForShell } from "./helpers";
 
 /**
  * The two things that do not exist elsewhere on a desktop: a timeline you drag
@@ -8,7 +8,7 @@ import { errorGuard, openModule, runIntent, waitForShell } from "./helpers";
 
 test("scrubbing the rail moves the workspace in time", async ({ page }) => {
   const assertNoErrors = errorGuard(page);
-  await page.goto("/");
+  await gotoApp(page);
   await waitForShell(page);
 
   // Four distinct states, committed immediately.
@@ -46,7 +46,7 @@ test("scrubbing the rail moves the workspace in time", async ({ page }) => {
 
 test("a fork keeps both timelines and lets you switch", async ({ page }) => {
   const assertNoErrors = errorGuard(page);
-  await page.goto("/");
+  await gotoApp(page);
   await waitForShell(page);
 
   await page.evaluate(() => {
@@ -89,7 +89,7 @@ test("a fork keeps both timelines and lets you switch", async ({ page }) => {
 
 test("a chain saved as a recipe survives a reload and runs from the intent bar", async ({ page }) => {
   const assertNoErrors = errorGuard(page);
-  await page.goto("/");
+  await gotoApp(page);
   await openModule(page, 4, "terminal");
   await openModule(page, 6, "lab");
 

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { errorGuard } from "./helpers";
+import { errorGuard, gotoApp } from "./helpers";
 
 const MODULES = [
   { index: 1, app: "notes", root: ".notes-app" },
@@ -12,7 +12,7 @@ const MODULES = [
 
 test("opening and closing every module repeatedly leaks nothing", async ({ page }) => {
   const assertNoErrors = errorGuard(page);
-  await page.goto("/");
+  await gotoApp(page);
   await expect(page.locator(".notes-app")).toBeVisible();
   // Start from an empty stage: the boot module contributes module-scoped
   // commands, and the baseline must not depend on which module is open.
@@ -56,7 +56,7 @@ test("the terminal survives 10,000 output lines with a bounded DOM", async ({ pa
   // WebKit takes ~20 s for five thousand synchronous commands; allow headroom.
   test.slow();
   const assertNoErrors = errorGuard(page);
-  await page.goto("/");
+  await gotoApp(page);
   await page.keyboard.press("Alt+4");
   await expect(page.locator(".terminal-app")).toBeVisible();
 
