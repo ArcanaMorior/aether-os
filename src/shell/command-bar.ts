@@ -3,7 +3,19 @@ import type { IntentResult } from "@/kernel/intents";
 import { el } from "@/design/dom";
 import { icon } from "@/design/icons";
 import { formatCombo } from "@/kernel/shortcuts";
+import type { KeyValueStore } from "@/shared/storage";
+import { browserStore } from "@/shared/storage";
 import { modLabel } from "@/shared/util";
+import {
+  forgetRecents,
+  loadRecents,
+  rememberIntent,
+  type RecentIntent,
+} from "./recents";
+
+type BarRow =
+  | { kind: "result"; result: IntentResult }
+  | { kind: "recent"; recent: RecentIntent };
 
 /**
  * The intent bar is the OS's primary control: a persistent input that expands
@@ -13,17 +25,19 @@ export class CommandBar {
   readonly element: HTMLElement;
 
   private readonly kernel: Kernel;
+  private readonly store: KeyValueStore | null;
   private readonly input: HTMLInputElement;
   private readonly resultsEl: HTMLElement;
   private readonly statsEl: HTMLElement;
   private readonly markEl: HTMLElement;
-  private results: IntentResult[] = [];
+  private rows: BarRow[] = [];
   private selectedIndex = 0;
   private open = false;
   private readonly detachPointer: () => void;
 
   constructor(kernel: Kernel) {
     this.kernel = kernel;
+    this.store = browserStore();
 
     this.markEl = el("span", { className: "intent-mark", html: icon("command", 16) });
     this.input = el("input", {
@@ -111,8 +125,8 @@ export class CommandBar {
         this.render(true);
         return;
       }
-      if (this.results.length === 0) return;
-      this.selectedIndex = (this.selectedIndex + 1) % this.results.length;
+      if (this.rows.length === 0) return;
+      this.selectedIndex = (this.selectedIndex + 1) % this.rows.length;
       this.syncSelection();
       return;
     }
@@ -122,8 +136,8 @@ export class CommandBar {
         this.render(true);
         return;
       }
-      if (this.results.length === 0) return;
-      this.selectedIndex = (this.selectedIndex - 1 + this.results.length) % this.results.length;
+      if (this.rows.length === 0) return;
+      this.selectedIndex = (this.selectedIndex - 1 + this.rows.length) % this.rows.length;
       this.syncSelection();
       return;
     }
@@ -133,8 +147,8 @@ export class CommandBar {
         this.render(true);
         return;
       }
-      const result = this.results[this.selectedIndex];
-      if (result) this.run(result);
+      const row = this.rows[this.selectedIndex];
+      if (row) this.choose(row);
       return;
     }
     if (event.key === "Escape") {
@@ -148,35 +162,42 @@ export class CommandBar {
   }
 
   private render(resetSelection: boolean): void {
-    this.results = this.kernel.intents.search(this.input.value, 9);
+    const query = this.input.value;
+    const isBlank = query.trim().length === 0;
+    const recents = isBlank ? loadRecents(this.store) : [];
+    const results = this.kernel.intents.search(query, 9);
+
+    this.rows = [];
     if (resetSelection) this.selectedIndex = 0;
-    if (this.selectedIndex >= this.results.length) {
-      this.selectedIndex = Math.max(0, this.results.length - 1);
-    }
     this.resultsEl.replaceChildren();
 
-    if (this.results.length === 0) {
+    if (isBlank && recents.length > 0) {
+      this.appendGroup(
+        "Recent",
+        recents.map((recent) => ({ kind: "recent", recent })),
+        { label: "clear", run: () => { forgetRecents(this.store); this.render(true); } },
+      );
+      const known = new Set(recents.map((recent) => recent.id));
+      this.appendResults(results, known);
+    } else if (results.length === 0) {
       this.resultsEl.append(
         el("div", { className: "intent-empty" }, [
           el("span", { className: "micro", text: "No intent" }),
           el("p", {
-            text: "Try “open notes”, “new note Field log”, “theme light” or “find welcome”.",
+            text: `Nothing matches “${query.trim()}”. Try “find welcome”, “new note Field log” or “theme light”.`,
           }),
         ]),
       );
+      this.appendGroup(
+        "Try",
+        this.suggestions().map((result) => ({ kind: "result", result })),
+      );
     } else {
-      let currentGroup = "";
-      this.results.forEach((result, index) => {
-        if (result.command.group !== currentGroup) {
-          currentGroup = result.command.group;
-          this.resultsEl.append(
-            el("div", { className: "intent-group", attrs: { role: "presentation" } }, [
-              el("span", { className: "micro", text: currentGroup }),
-            ]),
-          );
-        }
-        this.resultsEl.append(this.renderRow(result, index));
-      });
+      this.appendResults(results);
+    }
+
+    if (this.selectedIndex >= this.rows.length) {
+      this.selectedIndex = Math.max(0, this.rows.length - 1);
     }
 
     this.resultsEl.append(
@@ -185,7 +206,7 @@ export class CommandBar {
         el("span", { text: "↵ run" }),
         el("span", { text: "esc dismiss" }),
         el("span", { className: "spacer" }),
-        el("span", { className: "mono", text: `${this.results.length} results` }),
+        el("span", { className: "mono", text: `${this.rows.length} results` }),
       ]),
     );
 
@@ -195,47 +216,127 @@ export class CommandBar {
     this.syncSelection();
   }
 
-  private renderRow(result: IntentResult, index: number): HTMLElement {
-    const row = el("div", {
+  private appendGroup(
+    label: string,
+    rows: BarRow[],
+    action?: { label: string; run: () => void },
+  ): void {
+    if (rows.length === 0) return;
+    const head = el("div", { className: "intent-group", attrs: { role: "presentation" } }, [
+      el("span", { className: "micro", text: label }),
+    ]);
+    if (action) {
+      const button = el("button", {
+        className: "intent-group-action mono",
+        attrs: { type: "button" },
+        text: action.label,
+      });
+      button.addEventListener("mousedown", (event) => event.preventDefault());
+      button.addEventListener("click", action.run);
+      head.append(button);
+    }
+    this.resultsEl.append(head);
+    for (const row of rows) {
+      const index = this.rows.length;
+      this.rows.push(row);
+      this.resultsEl.append(this.renderRow(row, index));
+    }
+  }
+
+  private appendResults(results: IntentResult[], skip?: Set<string>): void {
+    let group = "";
+    let bucket: BarRow[] = [];
+    const flush = (): void => {
+      if (bucket.length > 0) this.appendGroup(group, bucket);
+      bucket = [];
+    };
+    for (const result of results) {
+      if (skip?.has(result.command.id)) continue;
+      if (result.command.group !== group) {
+        flush();
+        group = result.command.group;
+      }
+      bucket.push({ kind: "result", result });
+    }
+    flush();
+  }
+
+  private suggestions(): IntentResult[] {
+    const ids = ["open:files", "workspace:find", "appearance:theme", "workspace:new-note"];
+    const out: IntentResult[] = [];
+    for (const id of ids) {
+      const command = this.kernel.intents.get(id);
+      if (command) out.push({ command, score: 0, indices: [] });
+      if (out.length === 3) break;
+    }
+    return out;
+  }
+
+  private renderRow(row: BarRow, index: number): HTMLElement {
+    const command = row.kind === "result" ? row.result.command : null;
+    const recent = row.kind === "recent" ? row.recent : null;
+    const element = el("div", {
       className: "intent-result",
       attrs: {
         id: `aether-intent-option-${index}`,
         role: "option",
         "aria-selected": "false",
       },
-      dataset: { index: String(index) },
+      dataset: { index: String(index), kind: row.kind },
     });
-    const glyph = el("span", {
-      className: "intent-result-glyph",
-      html: icon(result.command.glyph ?? "dot", 16),
-    });
+    element.append(
+      el("span", {
+        className: "intent-result-glyph",
+        html: icon(command ? (command.glyph ?? "dot") : "clock", 16),
+      }),
+    );
     const bodyChildren: Array<Node | string> = [
       el("span", { className: "intent-result-title" }),
     ];
-    if (result.command.detail) {
+    const detail = command ? command.detail : recent ? `Recall · ${recent.input}` : undefined;
+    if (detail) {
       bodyChildren.push(
-        el("span", { className: "intent-result-detail truncate", text: result.command.detail }),
+        el("span", { className: "intent-result-detail truncate", text: detail }),
       );
     }
     const body = el("span", { className: "intent-result-body" }, bodyChildren);
     const titleEl = body.querySelector<HTMLElement>(".intent-result-title");
     if (titleEl) {
-      titleEl.replaceChildren(...highlightNodes(result.command.title, result.indices));
-      if (result.arg) {
-        titleEl.append(el("span", { className: "intent-arg mono", text: result.arg }));
+      if (command && row.kind === "result") {
+        titleEl.replaceChildren(...highlightNodes(command.title, row.result.indices));
+        if (row.result.arg) {
+          titleEl.append(el("span", { className: "intent-arg mono", text: row.result.arg }));
+        }
+      } else if (recent) {
+        titleEl.textContent = recent.title;
       }
     }
-    row.append(glyph, body);
-    if (result.command.shortcut) {
-      row.append(el("kbd", { className: "kbd intent-shortcut", text: formatCombo(result.command.shortcut) }));
+    element.append(body);
+    if (command?.shortcut) {
+      element.append(
+        el("kbd", { className: "kbd intent-shortcut", text: formatCombo(command.shortcut) }),
+      );
     }
-    row.addEventListener("pointermove", () => {
+    element.addEventListener("pointermove", () => {
       if (this.selectedIndex === index) return;
       this.selectedIndex = index;
       this.syncSelection();
     });
-    row.addEventListener("click", () => this.run(result));
-    return row;
+    element.addEventListener("click", () => this.choose(row));
+    return element;
+  }
+
+  private choose(row: BarRow): void {
+    if (row.kind === "recent") this.refill(row.recent.input);
+    else this.run(row.result);
+  }
+
+  /** Recents are recalled, never re-run: a replay must not create duplicates. */
+  private refill(input: string): void {
+    this.input.value = input;
+    this.input.focus();
+    this.render(true);
+    this.input.setSelectionRange(input.length, input.length);
   }
 
   private syncSelection(): void {
@@ -256,6 +357,15 @@ export class CommandBar {
 
   private run(result: IntentResult): void {
     const query = this.input.value;
+    const replay =
+      result.arg !== undefined && result.command.prefix
+        ? `${result.command.prefix} ${result.arg}`.trim()
+        : (result.command.prefix ?? result.command.title);
+    rememberIntent(this.store, {
+      id: result.command.id,
+      input: replay,
+      title: result.command.title,
+    });
     this.input.value = "";
     this.input.blur();
     this.close();

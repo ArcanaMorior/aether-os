@@ -11,7 +11,7 @@ runtime dependencies**.
 ```bash
 npm install
 npm run dev        # http://localhost:5173
-npm run verify     # typecheck + 85 tests + production build + gzip budget
+npm run verify     # typecheck + 90 tests + production build + gzip budget
 ```
 
 Node 22.12+ is required by Vite 8. The app targets ES2019 output and modern
@@ -41,11 +41,11 @@ evergreen browsers (Safari 14.1+ / Chrome 80+ / Firefox 78+).
 | Script | What it does |
 | --- | --- |
 | `npm run dev` | Vite dev server with HMR |
-| `npm test` | 85 unit tests (kernel, VFS, pipes, history, SDK, themes, markdown, fuzzy, WCAG contrast) |
+| `npm test` | 90 unit tests (kernel, VFS, pipes, history, SDK, themes, markdown, fuzzy, WCAG contrast) |
 | `npm run typecheck` | `tsc --noEmit` over `src` and `tests` |
 | `npm run build` | Typecheck + production bundle in `dist/` |
 | `npm run budget` | Gzip budget gate over `dist/assets` |
-| `npm run test:e2e` | 26 Playwright tests on Chromium + Firefox against the production build |
+| `npm run test:e2e` | 30 Playwright tests on Chromium + Firefox against the production build |
 | `npm run test:e2e:all` | The same suite on Chromium, Firefox and WebKit (Linux CI) |
 | `npm run test:e2e:ui` | Playwright interactive UI |
 | `npm run verify` | The full local gate: typecheck + unit tests + build + budget |
@@ -88,6 +88,11 @@ state persists in `localStorage` and is flushed on `pagehide`.
 Inside Notes: `Cmd/Ctrl + S` saves, `Cmd/Ctrl + Enter` toggles preview.
 Inside Files: `↑/↓` move, `→/←` expand/collapse, `Home/End` jump, `F2` rename inline, `Enter` opens a file in Notes.
 Inside Terminal: `↑/↓` history, `Tab` completion.
+
+The intent bar remembers the last six intents in a **Recent** group. Selecting
+one recalls its text into the input instead of replaying it, so a command with
+side effects (like `new note`) cannot fire twice by accident. An unmatched query
+keeps its text and offers three safe fallbacks instead of an empty panel.
 
 ### Intent grammar
 
@@ -404,12 +409,12 @@ npx playwright install chromium
 `verify` runs:
 
 1. `tsc --noEmit` — strict, `noUncheckedIndexedAccess`, no unused symbols.
-2. `vitest run` — 85 unit tests across event bus, VFS, pipes, history, kernel,
+2. `vitest run` — 90 unit tests across event bus, VFS, pipes, history, kernel,
    markdown, fuzzy matching, SDK contracts, theme packs and WCAG contrast.
 3. `vite build` — production chunks.
 4. `node scripts/check-budget.mjs` — gzip limits, PASS/FAIL per asset.
 
-`test:e2e` starts `vite preview` itself (IPv4, port 4173) and runs 26 Playwright
+`test:e2e` starts `vite preview` itself (IPv4, port 4173) and runs 30 Playwright
 specs on Chromium and Firefox. `test:e2e:all` adds WebKit; it needs the host
 libraries installed by `npx playwright install --with-deps` (the Ubuntu CI does
 this automatically).
@@ -424,6 +429,7 @@ this automatically).
 | `themes` | pack + light mode persist across reload |
 | `settings` | export → edit → import, refused malformed import, reset confirm, hover preview |
 | `files` | arrow/Home/End tree navigation, collapse, F2 rename, cancel, clash, Enter to Notes |
+| `command-bar` | recents across reload, recall vs replay, clear, no-match fallbacks |
 | `responsive-fallback` | 390 px without overflow; dialog/clipboard fallbacks |
 | `a11y` | axe-core on boot, intent bar, pipeboard, Settings and Lab |
 
