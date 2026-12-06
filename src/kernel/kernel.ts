@@ -26,6 +26,7 @@ import { ProcessManager } from "./processes";
 import { seedWorkspace } from "./seed";
 import { mediaOf, VirtualFileSystem, type VfsSnapshot } from "./vfs";
 import { t } from "@/shared/i18n";
+import { logError, logWarn } from "@/shared/log";
 
 export { STATE_SCHEMA, STATE_KEY };
 export const AETHER_VERSION = "0.1.0";
@@ -147,7 +148,7 @@ export class Kernel {
         this.settingsState = sanitizeSettings(restored.settings);
         this.pendingSession = sanitizeSession(restored.session);
       } catch (error) {
-        console.warn("[aether] persisted state is invalid; seeding a fresh workspace", error);
+        logWarn("[aether] persisted state is invalid; seeding a fresh workspace", error);
         this.seedFresh();
       }
     } else {
@@ -302,6 +303,9 @@ export class Kernel {
       return { ok: false, error: t("Workspace is missing its filesystem or settings.") };
     }
 
+    // SAFETY: `isRecord` above proves the value is an object, and the probe
+    // filesystem below is what actually validates its shape — a wrong shape
+    // throws there, before anything is replaced.
     const vfs = parsed.vfs as unknown as VfsSnapshot;
     const settings = sanitizeSettings(parsed.settings);
     const session = sanitizeSession(parsed.session);
@@ -361,8 +365,8 @@ export class Kernel {
       });
     } catch (error) {
       const quota = isQuotaError(error);
-      if (quota) console.warn("[aether] storage is full; workspace not saved", error);
-      else console.error("[aether] could not persist workspace", error);
+      if (quota) logWarn("[aether] storage is full; workspace not saved", error);
+      else logError("[aether] could not persist workspace", error);
       this.reportPersistProblem(
         quota ? "quota" : "unknown",
         quota
@@ -391,7 +395,7 @@ export class Kernel {
     try {
       this.storage?.remove(STATE_KEY);
     } catch (error) {
-      console.warn("[aether] could not clear persisted state", error);
+      logWarn("[aether] could not clear persisted state", error);
     }
     this.bus.emit("settings:change", { ...this.settingsState });
     this.history.reset(t("Workspace reset"));
@@ -653,7 +657,7 @@ export class Kernel {
 
   private toggleTheme(): void {
     const current = this.settingsState.theme;
-    const next = current === "dark" ? "light" : current === "light" ? "dark" : "light";
+    const next = current === "light" ? "dark" : "light";
     this.setSettings({ theme: next });
     this.notify(t("Theme set to {theme}.", { theme: t(next) }), "success");
   }
@@ -665,11 +669,9 @@ export class Kernel {
       if (!result.ok) {
         if (result.reason === "future") {
           this.persistBlocked = "future";
-          console.warn(
-            "[aether] persisted state uses a newer schema; saving is paused to protect it",
-          );
+          logWarn("[aether] persisted state uses a newer schema; saving is paused to protect it");
         } else if (result.reason !== "json") {
-          console.warn(`[aether] persisted state rejected (${result.reason})`);
+          logWarn(`[aether] persisted state rejected (${result.reason})`);
         }
         return null;
       }
@@ -678,7 +680,7 @@ export class Kernel {
       }
       return result.state;
     } catch (error) {
-      console.warn("[aether] could not read persisted state", error);
+      logWarn("[aether] could not read persisted state", error);
       return null;
     }
   }
@@ -761,6 +763,8 @@ function describeFsChange(
         label: t("Moved {from} → {to}", { from: change.from ?? "?", to: change.path }),
         kind: "move",
       };
+    default:
+      return null;
   }
 }
 

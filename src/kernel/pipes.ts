@@ -296,6 +296,11 @@ export function pipeKindLabel(kind: PipeKind): string {
       return "PATH";
     case "log":
       return "LOG";
+    default: {
+      // Exhaustive by construction: a new kind must be labelled here.
+      const unreachable: never = kind;
+      return String(unreachable).toUpperCase();
+    }
   }
 }
 

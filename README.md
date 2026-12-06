@@ -49,6 +49,10 @@ Screenshots come from the production build. Regenerate them with
   terminal mirrors the note as you type — synchronously, through the kernel.
 - **Time travel.** The kernel keeps diff-based snapshots of the VFS and settings.
   Restore any state in one click; new edits branch from there.
+- **Markup goes through one sink.** `el({ html })` and the note preview are
+  parsed in an inert document, filtered against tag/attribute allowlists and
+  given safe link schemes. No `innerHTML` in the render path; a note cannot
+  become executable markup.
 - **Installable and offline.** A hand-written service worker precaches the shell
   and keeps hashed chunks fresh; add it to your dock or home screen and it boots
   with the network unplugged.
@@ -75,7 +79,7 @@ Screenshots come from the production build. Regenerate them with
 | `npm run typecheck` | `tsc --noEmit` over `src` and `tests` |
 | `npm run build` | Typecheck + production bundle in `dist/` |
 | `npm run budget` | Gzip budget gate over `dist/assets` |
-| `npm run test:e2e` | 54 Playwright tests on Chromium + Firefox against the production build |
+| `npm run test:e2e` | 55 Playwright tests on Chromium + Firefox against the production build |
 | `npm run test:e2e:all` | The same suite on Chromium, Firefox and WebKit (Linux CI) |
 | `npm run test:e2e:ui` | Playwright interactive UI |
 | `npm run verify` | The full local gate: typecheck + unit tests + build + budget |
@@ -563,7 +567,7 @@ npx playwright install chromium
 3. `vite build` — production chunks.
 4. `node scripts/check-budget.mjs` — gzip limits, PASS/FAIL per asset.
 
-`test:e2e` starts `vite preview` itself (IPv4, port 4173) and runs 54 Playwright
+`test:e2e` starts `vite preview` itself (IPv4, port 4173) and runs 55 Playwright
 specs on Chromium and Firefox. `test:e2e:all` adds WebKit; it needs the host
 libraries installed by `npx playwright install --with-deps` (the Ubuntu CI does
 this automatically).

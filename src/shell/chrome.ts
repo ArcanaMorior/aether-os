@@ -1,5 +1,5 @@
 import type { AppDefinition } from "@/kernel/apps";
-import type { Settings } from "@/shared/types";
+import type { Glyph, Settings } from "@/shared/types";
 import { el } from "@/design/dom";
 import { icon } from "@/design/icons";
 import { modLabel } from "@/shared/util";
@@ -295,13 +295,18 @@ function sessionRow(label: string, value: HTMLElement): HTMLElement {
   ]);
 }
 
+const EMPTY_STAGE_GLYPHS: Record<string, Glyph> = { notes: "notes", files: "files" };
+
 function buildEmptyStage(actions: ChromeActions): HTMLElement {
-  const open = (appId: string) =>
-    el("button", {
+  const open = (appId: string) => {
+    const glyph = EMPTY_STAGE_GLYPHS[appId] ?? "terminal";
+    const label = `${appId.slice(0, 1).toUpperCase()}${appId.slice(1)}`;
+    return el("button", {
       className: "btn",
-      html: `${icon(appId === "notes" ? "notes" : appId === "files" ? "files" : "terminal", 14)}<span>${appId[0]?.toUpperCase()}${appId.slice(1)}</span>`,
+      html: `${icon(glyph, 14)}<span>${label}</span>`,
       attrs: { type: "button" },
     });
+  };
 
   const notes = open("notes");
   notes.dataset.variant = "accent";

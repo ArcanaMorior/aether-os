@@ -1,0 +1,7 @@
+{
+  "rules": {
+    "find-import-file-without-extension": {
+      "disable": true
+    }
+  }
+}

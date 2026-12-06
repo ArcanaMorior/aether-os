@@ -16,6 +16,7 @@ interface Sparkline {
 }
 
 function createSparkline(): Sparkline {
+  // pi-lens-ignore: hardcoded-url -- an XML namespace identifier, never fetched
   const ns = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(ns, "svg");
   svg.setAttribute("viewBox", "0 0 100 34");

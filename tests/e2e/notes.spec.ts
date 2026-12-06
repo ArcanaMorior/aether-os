@@ -75,3 +75,30 @@ test("deleting the last note leaves a clean empty state", async ({ page }) => {
   await expect(page.locator(".notes-textarea")).toHaveValue("");
   assertNoErrors();
 });
+
+test("the preview cannot execute markup from a note", async ({ page }) => {
+  const assertNoErrors = errorGuard(page);
+  await page.goto("/");
+  await expect(page.locator(".notes-textarea")).toBeVisible();
+
+  const attack = [
+    "# Safe",
+    "",
+    "<script>window.__aetherXss = 1</script>",
+    '<img src=x onerror="window.__aetherXss = 2">',
+    '<a href="javascript:window.__aetherXss = 3">click</a>',
+  ].join("\n");
+
+  const textarea = page.locator(".notes-textarea");
+  await textarea.fill(attack);
+  await page.keyboard.press("Control+Enter");
+  await expect(page.locator(".notes-preview")).toBeVisible();
+
+  const preview = page.locator(".notes-preview");
+  await expect(preview).toContainText("Safe");
+  await expect(preview.locator("script")).toHaveCount(0);
+  await expect(preview.locator("img")).toHaveCount(0);
+  await expect(preview.locator('a[href^="javascript"]')).toHaveCount(0);
+  expect(await page.evaluate(() => (window as { __aetherXss?: number }).__aetherXss)).toBeUndefined();
+  assertNoErrors();
+});

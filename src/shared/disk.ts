@@ -45,10 +45,12 @@ const TEXT_EXTENSIONS = [
 /** The `accept` attribute the fallback picker offers. */
 export const DISK_ACCEPT = TEXT_EXTENSIONS.map((ext) => `.${ext}`).join(",");
 
+const TEXT_EXTENSION_SET: ReadonlySet<string> = new Set<string>(TEXT_EXTENSIONS);
+
 export function isTextName(name: string): boolean {
   const match = /\.([a-z0-9]+)$/i.exec(name.trim());
-  if (!match) return false;
-  return TEXT_EXTENSIONS.includes(match[1]!.toLowerCase() as (typeof TEXT_EXTENSIONS)[number]);
+  const extension = match?.[1]?.toLowerCase();
+  return extension !== undefined && TEXT_EXTENSION_SET.has(extension);
 }
 
 /** A VFS-safe name for a file picked from disk; never empty, never a path. */

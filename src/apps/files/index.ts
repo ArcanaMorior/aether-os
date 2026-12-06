@@ -2,7 +2,7 @@ import type { AppContext, AppModule } from "@/kernel/apps";
 import type { HaloAction } from "@/shared/types";
 import type { VfsNode } from "@/kernel/vfs";
 import { basename, dirname, mediaOf, normalizePath } from "@/kernel/vfs";
-import { clear, el, setText } from "@/design/dom";
+import { clear, el, setIconLabel, setText } from "@/design/dom";
 import { icon } from "@/design/icons";
 import { copyText } from "@/design/platform";
 import { hasNativeDisk, pickTextFiles, saveTextToDisk } from "@/design/disk";
@@ -724,12 +724,12 @@ function mount(ctx: AppContext): () => void {
       if (!deleteArmed) {
         deleteArmed = true;
         deleteBtn.dataset.variant = "danger";
-        deleteBtn.innerHTML = `${icon("alert", 13)}<span>${t("Confirm delete")}</span>`;
+        setIconLabel(deleteBtn, icon("alert", 13), t("Confirm delete"));
         if (deleteTimer !== undefined) clearTimeout(deleteTimer);
         deleteTimer = setTimeout(() => {
           resetDeleteArm();
           deleteBtn.removeAttribute("data-variant");
-          deleteBtn.innerHTML = `${icon("trash", 13)}<span>${t("Delete")}</span>`;
+          setIconLabel(deleteBtn, icon("trash", 13), t("Delete"));
         }, 3200);
         return;
       }

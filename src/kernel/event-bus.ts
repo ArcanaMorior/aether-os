@@ -8,8 +8,12 @@ export interface TapEvent<Map> {
  * Synchronous, dependency-free event bus. Handlers are isolated: one throwing
  * listener cannot stop delivery to the others or break the caller.
  */
+type Handler = (payload: unknown) => void;
+
 export class EventBus<Map extends object> {
-  private handlers = new Map<keyof Map, Set<(payload: unknown) => void>>();
+  private handlers = new Map<keyof Map, Set<Handler>>();
+  /** Handlers removed after their first delivery, keyed by the same set membership. */
+  private readonly oneShot = new WeakSet<Handler>();
   private taps = new Set<(event: TapEvent<Map>) => void>();
   private emitted = 0;
 
@@ -18,25 +22,31 @@ export class EventBus<Map extends object> {
   }
 
   on<K extends keyof Map>(name: K, handler: (payload: Map[K]) => void): () => void {
+    return this.subscribe(name, handler, false);
+  }
+
+  /** A handler that runs at most once. The bus detaches it, not the closure. */
+  once<K extends keyof Map>(name: K, handler: (payload: Map[K]) => void): () => void {
+    return this.subscribe(name, handler, true);
+  }
+
+  private subscribe<K extends keyof Map>(
+    name: K,
+    handler: (payload: Map[K]) => void,
+    once: boolean,
+  ): () => void {
     let set = this.handlers.get(name);
     if (!set) {
       set = new Set();
       this.handlers.set(name, set);
     }
-    const wrapped = handler as (payload: unknown) => void;
+    const wrapped: Handler = (payload) => handler(payload as Map[K]);
+    if (once) this.oneShot.add(wrapped);
     set.add(wrapped);
     return () => {
       set?.delete(wrapped);
       if (set?.size === 0) this.handlers.delete(name);
     };
-  }
-
-  once<K extends keyof Map>(name: K, handler: (payload: Map[K]) => void): () => void {
-    const off = this.on(name, (payload) => {
-      off();
-      handler(payload);
-    });
-    return off;
   }
 
   /** Observability hook used by the Monitor app. Returns an unsubscribe fn. */
@@ -50,6 +60,7 @@ export class EventBus<Map extends object> {
     const set = this.handlers.get(name);
     if (set) {
       for (const handler of [...set]) {
+        if (this.oneShot.delete(handler)) set.delete(handler);
         try {
           handler(payload);
         } catch (error) {

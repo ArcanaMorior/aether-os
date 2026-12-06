@@ -1,6 +1,6 @@
 import type { AppContext, AppModule } from "@/kernel/apps";
 import type { Widget } from "@/shared/types";
-import { clear, el, setText } from "@/design/dom";
+import { clear, el, setIcon, setIconLabel, setMarkup, setText } from "@/design/dom";
 import { icon } from "@/design/icons";
 import { textareaCaretRect } from "@/design/selection";
 import { countWords, renderMarkdown } from "@/shared/markdown";
@@ -117,7 +117,8 @@ function mount(ctx: AppContext): () => void {
   ]);
   ctx.root.append(root);
 
-  const save = (announce = false): boolean => {
+  /** Writes the editor back to the VFS. Returns false when there is nowhere to write. */
+  const save = (): boolean => {
     if (!selectedPath) return false;
     try {
       kernel.fs.write(selectedPath, textarea.value);
@@ -126,7 +127,6 @@ function mount(ctx: AppContext): () => void {
       updateSavedLabel();
       renderList();
       updateStats();
-      if (announce) ctx.notify(t("Saved {name}", { name: basename(selectedPath) }), "success");
       return true;
     } catch (error) {
       console.error(error);
@@ -135,7 +135,16 @@ function mount(ctx: AppContext): () => void {
     }
   };
 
-  const saveSoon = debounce(() => save(false), 450);
+  /** The explicit Save action: same write, but the user asked for the receipt. */
+  const saveAndAnnounce = (): boolean => {
+    const saved = save();
+    if (saved && selectedPath) {
+      ctx.notify(t("Saved {name}", { name: basename(selectedPath) }), "success");
+    }
+    return saved;
+  };
+
+  const saveSoon = debounce(() => save(), 450);
 
   const emitNote = ctx.pipes.output({
     id: "note",
@@ -254,10 +263,11 @@ function mount(ctx: AppContext): () => void {
   let armedPath: string | null = null;
   let armTimer: ReturnType<typeof setTimeout> | undefined;
 
+  // pi-lens-ignore: no-flag-argument -- the argument selects the painted state, not a branch of behaviour
   const paintDelete = (button: HTMLButtonElement, title: string, armed: boolean): void => {
     button.dataset.armed = String(armed);
     button.classList.toggle("note-delete--armed", armed);
-    button.innerHTML = icon(armed ? "alert" : "trash", 14);
+    setIcon(button, icon(armed ? "alert" : "trash", 14));
     button.title = armed
       ? t("Click again to delete {title}", { title })
       : t("Delete {title}", { title });
@@ -352,7 +362,7 @@ function mount(ctx: AppContext): () => void {
       button.addEventListener("click", () => {
         disarmDelete();
         if (note.path === selectedPath) return;
-        if (dirty) save(false);
+        if (dirty) save();
         openNote(note.path);
       });
       const deleteBtn = el("button", {
@@ -376,14 +386,14 @@ function mount(ctx: AppContext): () => void {
   const setEditor = (content: string): void => {
     textarea.value = content;
     dirty = false;
-    previewEl.innerHTML = "";
+    clear(previewEl);
     if (preview) renderPreview();
     updateStats();
     publishNote(content);
   };
 
   const renderPreview = (): void => {
-    previewEl.innerHTML = renderMarkdown(textarea.value);
+    setMarkup(previewEl, renderMarkdown(textarea.value));
   };
 
   const openNote = (path: string): void => {
@@ -420,7 +430,7 @@ function mount(ctx: AppContext): () => void {
   };
 
   const createNote = (title = ""): void => {
-    if (dirty) save(false);
+    if (dirty) save();
     const path = uniquePath(title || "Untitled");
     const name = fileTitle(basename(path));
     try {
@@ -449,7 +459,7 @@ function mount(ctx: AppContext): () => void {
       return;
     }
     try {
-      if (dirty) save(false);
+      if (dirty) save();
       kernel.fs.move(selectedPath, nextPath);
       selectedPath = normalizePath(nextPath);
       setText(pathEl, selectedPath);
@@ -473,7 +483,7 @@ function mount(ctx: AppContext): () => void {
       textarea.focus();
     }
     previewBtn.setAttribute("aria-pressed", String(preview));
-    previewBtn.innerHTML = `${icon(preview ? "edit" : "eye", 14)}<span>${preview ? t("Write") : t("Preview")}</span>`;
+    setIconLabel(previewBtn, icon(preview ? "edit" : "eye", 14), preview ? t("Write") : t("Preview"));
   };
 
   textarea.addEventListener("input", () => {
@@ -516,7 +526,7 @@ function mount(ctx: AppContext): () => void {
   });
   titleInput.addEventListener("blur", rename);
 
-  saveBtn.addEventListener("click", () => save(true));
+  saveBtn.addEventListener("click", () => saveAndAnnounce());
   newBtn.addEventListener("click", () => createNote());
   previewBtn.addEventListener("click", togglePreview);
 
@@ -549,7 +559,7 @@ function mount(ctx: AppContext): () => void {
     if (mod && event.key.toLowerCase() === "s") {
       event.preventDefault();
       saveSoon.cancel();
-      save(true);
+      saveAndAnnounce();
     }
     if (mod && event.key === "Enter") {
       event.preventDefault();

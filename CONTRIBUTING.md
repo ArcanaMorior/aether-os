@@ -145,3 +145,15 @@ translated keywords, so `apri files` and `modalità tavolo` keep working.
 
 By contributing you agree that your work is released under the MIT licence in
 [`LICENSE`](LICENSE).
+
+### Lint conventions for this repository
+
+Two rules from the shared lint configuration do not fit this codebase, and both
+are recorded here instead of being argued in every diff:
+
+- `find-import-file-without-extension` is disabled in `.pi-lens.json`. The build
+  uses `moduleResolution: "Bundler"` (see `tsconfig.json`), where extensionless
+  relative imports are correct and Vite resolves them; adding `.ts` everywhere
+  would be noise, not correctness.
+- `console.*` lives only in `src/shared/log.ts`. Everything else calls
+  `logWarn` / `logError`, so output has one door and one place to silence it.

@@ -296,11 +296,9 @@ export class CommandBar {
     const bodyChildren: Array<Node | string> = [
       el("span", { className: "intent-result-title" }),
     ];
-    const detail = command
-      ? command.detail
-      : recent
-        ? t("Recall · {input}", { input: recent.input })
-        : undefined;
+    let detail: string | undefined;
+    if (command) detail = command.detail;
+    else if (recent) detail = t("Recall · {input}", { input: recent.input });
     if (detail) {
       bodyChildren.push(
         el("span", { className: "intent-result-detail truncate", text: detail }),
@@ -357,7 +355,7 @@ export class CommandBar {
         this.input.setAttribute("aria-activedescendant", row.id);
         row.scrollIntoView({ block: "nearest" });
       } else {
-        delete row.dataset.selected;
+        row.removeAttribute("data-selected");
       }
     });
   }

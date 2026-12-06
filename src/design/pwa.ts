@@ -1,3 +1,5 @@
+import { logWarn } from "@/shared/log";
+
 /**
  * Installability and offline plumbing.
  *
@@ -63,7 +65,7 @@ export async function registerServiceWorker(): Promise<boolean> {
     await navigator.serviceWorker.register(`${base}sw.js`, { scope });
     return true;
   } catch (error) {
-    console.warn("[aether] offline support unavailable", error);
+    logWarn("[aether] offline support unavailable", error);
     return false;
   }
 }

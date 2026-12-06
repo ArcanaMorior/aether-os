@@ -1,7 +1,7 @@
 import type { AppContext, AppModule } from "@/kernel/apps";
 import type { Accent, Density, ThemeMode, WorkspaceMode } from "@/shared/types";
 import { applyThemePack, getSavedThemePack, saveThemePack, THEME_PACKS } from "@/design/theme";
-import { clear, el } from "@/design/dom";
+import { clear, el, setIconLabel } from "@/design/dom";
 import { icon } from "@/design/icons";
 import { AETHER_VERSION } from "@/kernel/kernel";
 import { formatBytes, formatDuration } from "@/shared/util";
@@ -259,7 +259,7 @@ function mount(ctx: AppContext): () => void {
     if (importTimer !== undefined) clearTimeout(importTimer);
     importTimer = undefined;
     importBtn.removeAttribute("data-variant");
-    importBtn.innerHTML = `${icon("upload", 14)}<span>${t("Import JSON…")}</span>`;
+    setIconLabel(importBtn, icon("upload", 14), t("Import JSON…"));
     importStatus.textContent = "";
   };
 
@@ -290,7 +290,7 @@ function mount(ctx: AppContext): () => void {
       const text = await readTextFile(file);
       pendingImport = { name: file.name, text };
       importBtn.dataset.variant = "danger";
-      importBtn.innerHTML = `${icon("alert", 14)}<span>${t("Replace with {name}?", { name: file.name })}</span>`;
+      setIconLabel(importBtn, icon("alert", 14), t("Replace with {name}?", { name: file.name }));
       importStatus.textContent =
         "Click again to replace the current workspace. Export a backup first if it matters.";
       if (importTimer !== undefined) clearTimeout(importTimer);
@@ -305,12 +305,12 @@ function mount(ctx: AppContext): () => void {
     if (!resetArmed) {
       resetArmed = true;
       resetBtn.dataset.variant = "danger";
-      resetBtn.innerHTML = `${icon("alert", 14)}<span>${t("Confirm reset: erase everything")}</span>`;
+      setIconLabel(resetBtn, icon("alert", 14), t("Confirm reset: erase everything"));
       if (resetTimer !== undefined) clearTimeout(resetTimer);
       resetTimer = setTimeout(() => {
         resetArmed = false;
         resetBtn.removeAttribute("data-variant");
-        resetBtn.innerHTML = `${icon("trash", 14)}<span>${t("Reset workspace…")}</span>`;
+        setIconLabel(resetBtn, icon("trash", 14), t("Reset workspace…"));
       }, 4000);
       return;
     }

@@ -1,5 +1,6 @@
 import type { IntentGroup } from "@/shared/types";
 import { fuzzyBest } from "@/shared/fuzzy";
+import { logWarn } from "@/shared/log";
 
 export interface IntentCommand {
   id: string;
@@ -44,7 +45,7 @@ export class IntentRegistry {
   register(command: IntentCommand): () => void {
     // A silent overwrite loses a command; say it out loud instead.
     if (this.commands.has(command.id)) {
-      console.warn(`[aether] intent "${command.id}" is registered twice; the last one wins`);
+      logWarn(`[aether] intent "${command.id}" is registered twice; the last one wins`);
     }
     this.commands.set(command.id, command);
     return () => {

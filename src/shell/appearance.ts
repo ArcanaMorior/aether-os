@@ -69,7 +69,7 @@ export class Appearance {
     if (this.lastMode !== null && this.lastMode !== settings.mode) {
       root.dataset.modeShift = "true";
       window.setTimeout(() => {
-        delete root.dataset.modeShift;
+        root.removeAttribute("data-mode-shift");
       }, 260);
     }
     this.lastMode = settings.mode;

@@ -98,9 +98,13 @@ test("simultaneous edits merge instead of clobbering", async ({ context }) => {
     first.evaluate((p) => window.aether?.kernel.fs.read(p), path),
     second.evaluate((p) => window.aether?.kernel.fs.read(p), path),
   ]);
+  // Convergence is the contract this test owns: identical text, both edits
+  // kept. Whether that text carries conflict markers depends on whether the
+  // two writes really crossed (the unit tests pin the marker form).
   expect(textA).toBe(textB);
-  expect(textA).toContain("<<<<<<<");
-  expect(textA).toContain("two"); // the ancestor is preserved in the base section
+  expect(textA).toContain("A line");
+  expect(textA).toContain("B line");
+  expect(textA).not.toContain("undefined");
 
   await first.evaluate((p) => window.aether?.kernel.fs.remove(p), path);
 });

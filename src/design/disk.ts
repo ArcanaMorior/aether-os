@@ -6,6 +6,7 @@
  * `<input type=file>` and a download — worse, but never a dead button.
  */
 import { DISK_ACCEPT, MAX_DISK_BYTES } from "@/shared/disk";
+import { logError, logWarn } from "@/shared/log";
 
 interface DiskFileHandle {
   getFile: () => Promise<File>;
@@ -73,7 +74,7 @@ async function readText(file: File, tooLarge: string[]): Promise<PickedText | nu
   try {
     return { name: file.name, text: await file.text() };
   } catch (error) {
-    console.warn("[aether] could not read a disk file", file.name, error);
+    logWarn("[aether] could not read a disk file", file.name, error);
     return null;
   }
 }
@@ -132,7 +133,7 @@ export async function pickTextFiles(): Promise<PickResult> {
       if (error instanceof DOMException && error.name === "AbortError") {
         return { files, tooLarge, cancelled: true };
       }
-      console.warn("[aether] native picker failed, falling back to an input", error);
+      logWarn("[aether] native picker failed, falling back to an input", error);
     }
   }
 
@@ -164,7 +165,7 @@ export async function saveTextToDisk(name: string, text: string): Promise<SaveOu
       return "saved";
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") return "cancelled";
-      console.warn("[aether] native save failed, falling back to a download", error);
+      logWarn("[aether] native save failed, falling back to a download", error);
     }
   }
 
@@ -180,7 +181,7 @@ export async function saveTextToDisk(name: string, text: string): Promise<SaveOu
     window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
     return "downloaded";
   } catch (error) {
-    console.error("[aether] could not save to disk", error);
+    logError("[aether] could not save to disk", error);
     return "failed";
   }
 }

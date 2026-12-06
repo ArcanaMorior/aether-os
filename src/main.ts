@@ -5,7 +5,7 @@ import { registerApps } from "@/apps/registry";
 import { Shell } from "@/shell/shell";
 import { browserStore } from "@/shared/storage";
 import { applyDocumentLocale, loadTranslations } from "@/shared/i18n";
-import { registerServiceWorker, watchInstallPrompt } from "@/design/pwa";
+
 
 declare global {
   interface Window {
@@ -37,8 +37,11 @@ async function start(): Promise<void> {
   window.addEventListener("pagehide", () => kernel.persistNow());
   window.aether = { kernel, shell };
 
-  watchInstallPrompt();
-  if (import.meta.env.PROD) void registerServiceWorker();
+  // Installability is not needed for the first paint: load it after the shell.
+  void import("@/design/pwa").then((pwa) => {
+    pwa.watchInstallPrompt();
+    if (import.meta.env.PROD) void pwa.registerServiceWorker();
+  });
 }
 
 /**

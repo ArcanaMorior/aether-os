@@ -5,6 +5,7 @@ import type { KernelEventMap } from "./events";
 import { merge3, orderSides } from "./merge";
 import type { VirtualFileSystem } from "./vfs";
 import { t } from "@/shared/i18n";
+import { logWarn } from "@/shared/log";
 
 /**
  * Sessions: one workspace, many windows.
@@ -119,7 +120,7 @@ export class SessionLink {
     try {
       this.channel = new BroadcastChannel(this.channelName);
     } catch (error) {
-      console.warn("[aether] linked sessions unavailable", error);
+      logWarn("[aether] linked sessions unavailable", error);
       return;
     }
     this.channel.addEventListener("message", (event) => this.receive(event.data));
@@ -210,7 +211,7 @@ export class SessionLink {
     try {
       this.channel.postMessage(message);
     } catch (error) {
-      console.warn("[aether] failed to mirror a change", error);
+      logWarn("[aether] failed to mirror a change", error);
     }
   }
 
@@ -243,7 +244,7 @@ export class SessionLink {
           this.applyOp(op, message.id);
           this.mirrored += 1;
         } catch (error) {
-          console.warn("[aether] could not mirror a remote change", op, error);
+          logWarn("[aether] could not mirror a remote change", op, error);
         }
       }
     } finally {

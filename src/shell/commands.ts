@@ -5,7 +5,7 @@ import { t } from "@/shared/i18n";
 import { MODE_ALIASES, MODE_HINTS, MODE_LABELS } from "./appearance";
 import type { CommandBar } from "./command-bar";
 import { openKeymapLazy, openPipeboardLazy, openTimelineLazy } from "./overlays";
-import { canInstall, isStandalone, promptInstall } from "@/design/pwa";
+
 
 /** Shell capabilities the keymap and the intent registry are allowed to call. */
 export interface ShellActions {
@@ -173,6 +173,7 @@ export function registerIntents(wiring: CommandWiring): void {
     priority: 8,
     run: () => {
       void (async () => {
+        const { canInstall, isStandalone, promptInstall } = await import("@/design/pwa");
         if (isStandalone()) {
           kernel.notify(t("AETHER is already installed."), "info");
           return;

@@ -58,6 +58,9 @@ export function parsePersisted(raw: string | null): ParseResult {
   }
   if (storedSchema > STATE_SCHEMA) return { ok: false, reason: "future" };
 
+  // SAFETY: the shape checks above (isRecord on vfs/settings/session and a
+  // schema in range) are the only fields this code reads; migrations below
+  // replace the payload wholesale, so nothing outside that shape is trusted.
   let state = parsed as unknown as PersistedState;
   let schema = storedSchema;
   while (schema < STATE_SCHEMA) {

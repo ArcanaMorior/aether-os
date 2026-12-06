@@ -162,7 +162,11 @@ export const THEME_PACKS: ThemePack[] = [
 ];
 
 export function getThemePack(id: string): ThemePack {
-  return THEME_PACKS.find((pack) => pack.id === id) ?? THEME_PACKS[0]!;
+  const found = THEME_PACKS.find((pack) => pack.id === id);
+  if (found) return found;
+  const fallback = THEME_PACKS[0];
+  if (!fallback) throw new Error("AETHER: no theme packs are registered");
+  return fallback;
 }
 
 /** Pure: the exact token values a pack applies for an appearance. */
