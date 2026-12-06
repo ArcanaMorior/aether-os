@@ -27,9 +27,17 @@ export class ToastStack {
 
   push(message: string, tone: ToastTone): void {
     while (this.element.childElementCount >= 3) {
-      const first = this.element.firstElementChild;
-      if (first instanceof HTMLElement) this.dismiss(first);
-      else first?.remove();
+      const oldest = this.element.firstElementChild;
+      if (!(oldest instanceof HTMLElement)) {
+        oldest?.remove();
+        continue;
+      }
+      // Evict synchronously. dismiss() only removes after its leave animation,
+      // so using it here would leave the count unchanged and loop forever.
+      const timer = this.timers.get(oldest);
+      if (timer !== undefined) clearTimeout(timer);
+      this.timers.delete(oldest);
+      oldest.remove();
     }
 
     const close = el("button", {
