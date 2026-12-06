@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en" data-theme="dark" data-accent="signal">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0a0a0b" />
+    <meta
+      name="description"
+      content="AETHER OS — a spatial, intent-driven workspace. One stage, one intent line, zero clutter."
+    />
+    <title>AETHER OS</title>
+    <script>
+      // Apply persisted appearance before first paint (values are whitelisted).
+      (() => {
+        try {
+          const raw = localStorage.getItem("aether.state.v1");
+          const state = raw ? JSON.parse(raw) : null;
+          const settings = (state && state.settings) || {};
+          const root = document.documentElement;
+          const dark =
+            settings.theme === "system"
+              ? matchMedia("(prefers-color-scheme: dark)").matches
+              : settings.theme !== "light";
+          root.dataset.theme = dark ? "dark" : "light";
+          root.dataset.accent = ["signal", "cobalt", "moss", "amber"].includes(settings.accent)
+            ? settings.accent
+            : "signal";
+          if (settings.density === "compact") root.dataset.density = "compact";
+          if (settings.reduceMotion === true) root.dataset.motion = "reduced";
+          if (settings.mode === "deep" || settings.mode === "command" || settings.mode === "canvas") {
+            root.dataset.mode = settings.mode;
+          }
+        } catch {
+          /* Fall back to the defaults declared on <html>. */
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <noscript>
+      <p style="padding: 24px; font-family: system-ui">
+        AETHER OS requires JavaScript. The kernel, workspace and modules run locally in your
+        browser.
+      </p>
+    </noscript>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

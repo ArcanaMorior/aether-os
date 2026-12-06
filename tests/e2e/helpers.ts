@@ -1,0 +1,50 @@
+import { expect, type Page } from "@playwright/test";
+
+/** Collects console errors and uncaught exceptions for one page. */
+export function errorGuard(page: Page): () => void {
+  const errors: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(`console: ${message.text()}`);
+  });
+  page.on("pageerror", (error) => errors.push(`pageerror: ${error.message}`));
+  return () => {
+    expect(errors, "browser errors").toEqual([]);
+  };
+}
+
+export async function openModule(page: Page, index: number, app: string): Promise<void> {
+  await page.keyboard.press(`Alt+${index}`);
+  await expect(page.locator(`.stage-layer[data-app="${app}"]`)).toHaveAttribute(
+    "data-state",
+    "active",
+  );
+}
+
+export async function runIntent(page: Page, query: string): Promise<void> {
+  await page.keyboard.press("Control+k");
+  const input = page.locator(".intent-input");
+  await expect(input).toBeFocused();
+  await input.fill(query);
+  await expect(page.locator(".intent-result").first()).toBeVisible();
+  await page.keyboard.press("Enter");
+}
+
+/** Appends to the open note through a real input event (autosave + history). */
+export async function appendToNote(page: Page, text: string): Promise<string> {
+  const textarea = page.locator(".notes-textarea");
+  const current = await textarea.inputValue();
+  await textarea.fill(`${current}\n${text}`);
+  await page.waitForTimeout(900);
+  return `${current}\n${text}`;
+}
+
+/** Selects the last N characters in the note editor. */
+export async function selectTail(page: Page, count: number): Promise<void> {
+  const textarea = page.locator(".notes-textarea");
+  await textarea.click();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.down("Shift");
+  for (let i = 0; i < count; i += 1) await page.keyboard.press("ArrowLeft");
+  await page.keyboard.up("Shift");
+  await page.waitForTimeout(450);
+}

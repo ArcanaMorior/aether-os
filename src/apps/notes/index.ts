@@ -1,0 +1,522 @@
+import type { AppContext, AppModule } from "@/kernel/apps";
+import type { Widget } from "@/shared/types";
+import { clear, el, setText } from "@/design/dom";
+import { icon } from "@/design/icons";
+import { textareaCaretRect } from "@/design/selection";
+import { countWords, renderMarkdown } from "@/shared/markdown";
+import {
+  debounce,
+  fileTitle,
+  formatRelative,
+  sanitizeFileName,
+} from "@/shared/util";
+import { basename, dirname, normalizePath } from "@/kernel/vfs";
+import "./notes.css";
+
+const DIR = "/notes";
+
+function mount(ctx: AppContext): () => void {
+  const { kernel } = ctx;
+  if (!kernel.fs.exists(DIR)) kernel.fs.mkdir(DIR, { recursive: true });
+
+  let selectedPath = "";
+  let dirty = false;
+  let preview = false;
+  let savedAt = 0;
+  let lastPipedText = "";
+
+  const listEl = el("div", {
+    className: "notes-items",
+    attrs: { role: "group", "aria-label": "Notes" },
+  });
+  const countEl = el("span", { className: "notes-count mono", text: "0" });
+  const titleInput = el("input", {
+    className: "notes-title",
+    attrs: {
+      "aria-label": "Note title",
+      spellcheck: "false",
+      autocomplete: "off",
+    },
+  });
+  const pathEl = el("span", { className: "notes-path mono truncate" });
+  const savedEl = el("span", { className: "notes-saved mono" });
+  const textarea = el("textarea", {
+    className: "notes-textarea",
+    attrs: {
+      "aria-label": "Note content",
+      spellcheck: "true",
+      placeholder: "Begin writing. Markdown is welcome.",
+    },
+  });
+  const previewEl = el("article", { className: "notes-preview", attrs: { "aria-live": "off" } });
+  previewEl.hidden = true;
+  const bodyEl = el("div", { className: "notes-body" }, [textarea, previewEl]);
+  const wordsEl = el("span", { className: "mono" });
+  const charsEl = el("span", { className: "mono" });
+  const readingEl = el("span", { className: "mono" });
+  const footerEl = el("footer", { className: "notes-footer" }, [
+    wordsEl,
+    el("span", { className: "notes-dot", text: "·" }),
+    charsEl,
+    el("span", { className: "notes-dot", text: "·" }),
+    readingEl,
+  ]);
+  const previewBtn = el("button", {
+    className: "btn btn--sm",
+    html: `${icon("eye", 14)}<span>Preview</span>`,
+    attrs: { type: "button", "aria-pressed": "false", title: "Toggle preview (Ctrl/Cmd + Enter)" },
+  });
+  const saveBtn = el("button", {
+    className: "icon-btn",
+    html: icon("save", 16),
+    attrs: { type: "button", title: "Save now (Ctrl/Cmd + S)", "aria-label": "Save note" },
+  });
+  const haloBtn = el("button", {
+    className: "icon-btn",
+    html: icon("copy", 15),
+    attrs: {
+      type: "button",
+      title: "Actions for the selected text",
+      "aria-label": "Show actions for selected text",
+    },
+  });
+  const newBtn = el("button", {
+    className: "icon-btn notes-new",
+    html: icon("plus", 16),
+    attrs: { type: "button", title: "New note", "aria-label": "Create a new note" },
+  });
+
+  const root = el("div", { className: "app notes-app" }, [
+    el("aside", { className: "notes-side" }, [
+      el("div", { className: "notes-side-head" }, [
+        el("span", { className: "micro", text: "Notes" }),
+        countEl,
+        el("span", { className: "spacer" }),
+        newBtn,
+      ]),
+      listEl,
+      el("div", { className: "notes-side-foot" }, [
+        el("span", { className: "micro", text: "Vault" }),
+        el("span", { className: "mono faint", text: DIR }),
+      ]),
+    ]),
+    el("section", { className: "notes-main" }, [
+      el("header", { className: "notes-head" }, [
+        el("div", { className: "notes-heading" }, [
+          titleInput,
+          el("div", { className: "notes-sub" }, [pathEl, savedEl]),
+        ]),
+        previewBtn,
+        haloBtn,
+        saveBtn,
+      ]),
+      bodyEl,
+      footerEl,
+    ]),
+  ]);
+  ctx.root.append(root);
+
+  const save = (announce = false): boolean => {
+    if (!selectedPath) return false;
+    try {
+      kernel.fs.write(selectedPath, textarea.value);
+      dirty = false;
+      savedAt = Date.now();
+      updateSavedLabel();
+      renderList();
+      updateStats();
+      if (announce) ctx.notify(`Saved ${basename(selectedPath)}`, "success");
+      return true;
+    } catch (error) {
+      console.error(error);
+      ctx.notify(`Could not save: ${(error as Error).message}`, "error");
+      return false;
+    }
+  };
+
+  const saveSoon = debounce(() => save(false), 450);
+
+  const emitNote = ctx.pipes.output({
+    id: "note",
+    name: "Note content",
+    kind: "text",
+    description: "The full text of the open note",
+  });
+  const emitSelection = ctx.pipes.output({
+    id: "selection",
+    name: "Selection",
+    kind: "text",
+    description: "Text selected in the editor or preview",
+  });
+  const publishNote = debounce((value: string) => emitNote(value), 120);
+  const publishSelection = debounce((value: string) => emitSelection(value), 140);
+
+  const offPipeIn = ctx.pipes.input(
+    {
+      id: "insert",
+      name: "Insert text",
+      kind: "text",
+      description: "Append incoming text to the open note",
+    },
+    (envelope) => {
+      if (!selectedPath) return;
+      const text = typeof envelope.value === "string" ? envelope.value : envelope.preview;
+      if (!text || text === lastPipedText) return;
+      lastPipedText = text;
+      const prefix = textarea.value.length > 0 && !textarea.value.endsWith("\n") ? "\n\n" : "";
+      const start = textarea.selectionStart;
+      const end = textarea.selectionEnd;
+      textarea.setRangeText(`${prefix}${text}`, start, end, "end");
+      dirty = true;
+      updateSavedLabel();
+      updateStats();
+      publishNote(textarea.value);
+      saveSoon();
+      ctx.notify(`Piped from ${envelope.fromApp} · ${envelope.fromPort}`, "info");
+    },
+  );
+
+  const updateSavedLabel = (): void => {
+    if (!savedAt) {
+      setText(savedEl, "unsaved");
+      return;
+    }
+    setText(savedEl, `saved ${formatRelative(savedAt)}`);
+  };
+
+  const pushWidgets = debounce(() => {
+    if (!selectedPath) {
+      ctx.setWidgets([]);
+      return;
+    }
+    const words = countWords(textarea.value);
+    const ownLinks = kernel.pipes
+      .getState()
+      .links.filter((link) => link.from.startsWith("notes::") || link.to.startsWith("notes::")).length;
+    const widgets: Widget[] = [
+      { id: "words", label: "Words", value: String(words) },
+      { id: "chars", label: "Characters", value: String(textarea.value.length) },
+      {
+        id: "state",
+        label: "State",
+        value: dirty ? "Modified" : "Saved",
+        tone: dirty ? "warn" : "accent",
+        hint: basename(selectedPath),
+      },
+      {
+        id: "pipes",
+        label: "Pipes",
+        value: String(ownLinks),
+        hint: ownLinks > 0 ? "live routing" : "Alt+P to connect",
+      },
+    ];
+    ctx.setWidgets(widgets);
+  }, 200);
+
+  const updateStats = (): void => {
+    const words = countWords(textarea.value);
+    setText(wordsEl, `${words} words`);
+    setText(charsEl, `${textarea.value.length} chars`);
+    const minutes = Math.max(1, Math.ceil(words / 220));
+    setText(readingEl, `${minutes} min read`);
+    pushWidgets();
+  };
+
+  const listNotes = (): Array<{ path: string; title: string; excerpt: string; updatedAt: number }> => {
+    return kernel.fs
+      .list(DIR)
+      .filter((node) => node.kind === "file" && /\.(md|txt)$/i.test(node.name))
+      .map((node) => {
+        const path = normalizePath(`${DIR}/${node.name}`);
+        const content = node.kind === "file" ? node.content : "";
+        const excerpt =
+          content
+            .split("\n")
+            .map((line) => line.trim())
+            .filter((line) => line.length > 0 && !/^#{1,6}\s/.test(line))
+            .map((line) => line.replace(/^[-*+>]\s*/, ""))
+            .find((line) => line.length > 0) ?? "Empty note";
+        return {
+          path,
+          title: fileTitle(node.name),
+          excerpt: excerpt.slice(0, 90),
+          updatedAt: node.updatedAt,
+        };
+      })
+      .sort((a, b) => b.updatedAt - a.updatedAt);
+  };
+
+  const renderList = (): void => {
+    const notes = listNotes();
+    setText(countEl, String(notes.length));
+    clear(listEl);
+    if (notes.length === 0) {
+      listEl.append(
+        el("div", { className: "notes-empty" }, [
+          el("p", { className: "muted", text: "No notes yet." }),
+          el("p", { className: "faint", text: "Press + or type “new note”." }),
+        ]),
+      );
+      return;
+    }
+    for (const note of notes) {
+      const button = el("button", {
+        className: "note-item",
+        attrs: { type: "button" },
+        dataset: { active: String(note.path === selectedPath) },
+      }, [
+        el("span", { className: "note-item-title truncate", text: note.title }),
+        el("span", { className: "note-item-excerpt truncate", text: note.excerpt }),
+        el("span", { className: "note-item-meta mono", text: formatRelative(note.updatedAt) }),
+      ]);
+      button.addEventListener("click", () => {
+        if (note.path === selectedPath) return;
+        if (dirty) save(false);
+        openNote(note.path);
+      });
+      listEl.append(button);
+    }
+  };
+
+  const setEditor = (content: string): void => {
+    textarea.value = content;
+    dirty = false;
+    previewEl.innerHTML = "";
+    if (preview) renderPreview();
+    updateStats();
+    publishNote(content);
+  };
+
+  const renderPreview = (): void => {
+    previewEl.innerHTML = renderMarkdown(textarea.value);
+  };
+
+  const openNote = (path: string): void => {
+    const normalized = normalizePath(path);
+    try {
+      const content = kernel.fs.read(normalized);
+      selectedPath = normalized;
+      setEditor(content);
+      titleInput.value = fileTitle(basename(normalized));
+      setText(pathEl, normalized);
+      savedAt = kernel.fs.stat(normalized)?.updatedAt ?? 0;
+      updateSavedLabel();
+      textarea.scrollTop = 0;
+      renderList();
+      updateStats();
+    } catch (error) {
+      ctx.notify(`Cannot open ${normalized}: ${(error as Error).message}`, "error");
+    }
+  };
+
+  const uniquePath = (name: string): string => {
+    const safe = sanitizeFileName(name);
+    let candidate = `${DIR}/${safe}.md`;
+    let index = 2;
+    while (kernel.fs.exists(candidate)) {
+      candidate = `${DIR}/${safe} ${index}.md`;
+      index += 1;
+    }
+    return candidate;
+  };
+
+  const createNote = (title = ""): void => {
+    if (dirty) save(false);
+    const path = uniquePath(title || "Untitled");
+    const name = fileTitle(basename(path));
+    try {
+      kernel.fs.write(path, `# ${name}\n\n`);
+      openNote(path);
+      titleInput.focus();
+      titleInput.select();
+      ctx.notify(`Created ${basename(path)}`, "success");
+    } catch (error) {
+      ctx.notify(`Could not create note: ${(error as Error).message}`, "error");
+    }
+  };
+
+  const rename = (): void => {
+    if (!selectedPath) return;
+    const clean = sanitizeFileName(titleInput.value);
+    const extension = selectedPath.endsWith(".txt") ? ".txt" : ".md";
+    const nextPath = `${dirname(selectedPath)}/${clean}${extension}`;
+    if (normalizePath(nextPath) === selectedPath) {
+      titleInput.value = fileTitle(basename(selectedPath));
+      return;
+    }
+    if (kernel.fs.exists(nextPath)) {
+      ctx.notify(`A file named “${clean}${extension}” already exists.`, "warn");
+      titleInput.value = fileTitle(basename(selectedPath));
+      return;
+    }
+    try {
+      if (dirty) save(false);
+      kernel.fs.move(selectedPath, nextPath);
+      selectedPath = normalizePath(nextPath);
+      setText(pathEl, selectedPath);
+      renderList();
+      ctx.notify(`Renamed to ${clean}${extension}`, "success");
+    } catch (error) {
+      ctx.notify(`Rename failed: ${(error as Error).message}`, "error");
+      titleInput.value = fileTitle(basename(selectedPath));
+    }
+  };
+
+  const togglePreview = (): void => {
+    preview = !preview;
+    if (preview) {
+      renderPreview();
+      previewEl.hidden = false;
+      textarea.hidden = true;
+    } else {
+      previewEl.hidden = true;
+      textarea.hidden = false;
+      textarea.focus();
+    }
+    previewBtn.setAttribute("aria-pressed", String(preview));
+    previewBtn.innerHTML = `${icon(preview ? "edit" : "eye", 14)}<span>${preview ? "Write" : "Preview"}</span>`;
+  };
+
+  textarea.addEventListener("input", () => {
+    dirty = true;
+    updateSavedLabel();
+    updateStats();
+    publishNote(textarea.value);
+    saveSoon();
+  });
+
+  const showSelectionHalo = (announce: boolean): void => {
+    const start = textarea.selectionStart;
+    const end = textarea.selectionEnd;
+    const text = textarea.value.slice(start, end).trim();
+    if (!text) {
+      if (announce) ctx.notify("Select some text first.", "info");
+      return;
+    }
+    publishSelection(text);
+    const caret = textareaCaretRect(textarea, end);
+    ctx.halo.show({
+      text,
+      kind: "text",
+      anchor: caret,
+    });
+  };
+  const scheduleSelectionHalo = debounce(() => showSelectionHalo(false), 260);
+  textarea.addEventListener("select", scheduleSelectionHalo);
+  haloBtn.addEventListener("click", () => showSelectionHalo(true));
+
+  titleInput.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      titleInput.blur();
+    }
+    if (event.key === "Escape") {
+      titleInput.value = fileTitle(basename(selectedPath));
+      titleInput.blur();
+    }
+  });
+  titleInput.addEventListener("blur", rename);
+
+  saveBtn.addEventListener("click", () => save(true));
+  newBtn.addEventListener("click", () => createNote());
+  previewBtn.addEventListener("click", togglePreview);
+
+  const onKeydown = (event: KeyboardEvent): void => {
+    const mod = event.metaKey || event.ctrlKey;
+    if (mod && event.key.toLowerCase() === "s") {
+      event.preventDefault();
+      saveSoon.cancel();
+      save(true);
+    }
+    if (mod && event.key === "Enter") {
+      event.preventDefault();
+      togglePreview();
+    }
+  };
+  root.addEventListener("keydown", onKeydown);
+
+  const offFs = kernel.bus.on("fs:change", (change) => {
+    if (change.path === selectedPath && change.type === "delete") {
+      selectedPath = "";
+      textarea.value = "";
+      titleInput.value = "";
+      setText(pathEl, "file removed");
+      clear(previewEl);
+      dirty = false;
+      updateStats();
+      ctx.setTitle("Notes");
+      const next = listNotes()[0];
+      if (next) openNote(next.path);
+      else renderList();
+      return;
+    }
+    if (change.path === selectedPath && change.type === "update" && !dirty) {
+      try {
+        const content = kernel.fs.read(selectedPath);
+        if (content !== textarea.value) {
+          const scroll = textarea.scrollTop;
+          setEditor(content);
+          textarea.scrollTop = scroll;
+        }
+      } catch {
+        // The file may have moved; the next focus or event will settle it.
+      }
+    }
+    if (change.path.startsWith(`${DIR}/`) || change.path === DIR) renderList();
+  });
+
+  const offPipeChange = kernel.bus.on("pipe:change", () => pushWidgets());
+  const offHistory = kernel.bus.on("history:restore", () => {
+    dirty = false;
+    const target = selectedPath && kernel.fs.exists(selectedPath) ? selectedPath : listNotes()[0]?.path;
+    if (target) {
+      openNote(target);
+    } else {
+      selectedPath = "";
+      textarea.value = "";
+      titleInput.value = "";
+      clear(previewEl);
+      renderList();
+      updateStats();
+    }
+    pushWidgets();
+  });
+
+  const offParams = ctx.onParams((params) => {
+    if (params.new === "1") {
+      createNote(params.title ?? "");
+      return;
+    }
+    if (params.path) openNote(params.path);
+  });
+
+  if (ctx.params.new === "1") createNote(ctx.params.title ?? "");
+  else if (ctx.params.path) openNote(ctx.params.path);
+  else {
+    const first = listNotes()[0];
+    if (first) openNote(first.path);
+    else {
+      renderList();
+      createNote("Welcome");
+    }
+  }
+
+  updateStats();
+  renderList();
+
+  return () => {
+    saveSoon.flush();
+    saveSoon.cancel();
+    publishNote.cancel();
+    publishSelection.cancel();
+    scheduleSelectionHalo.cancel();
+    offPipeIn();
+    offPipeChange();
+    offHistory();
+    offFs();
+    offParams();
+    root.removeEventListener("keydown", onKeydown);
+  };
+}
+
+export const module: AppModule = { mount };

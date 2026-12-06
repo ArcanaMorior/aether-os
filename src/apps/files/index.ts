@@ -1,0 +1,626 @@
+import type { AppContext, AppModule } from "@/kernel/apps";
+import type { HaloAction } from "@/shared/types";
+import type { VfsNode } from "@/kernel/vfs";
+import { basename, dirname, mediaOf, normalizePath } from "@/kernel/vfs";
+import { clear, el, setText } from "@/design/dom";
+import { icon } from "@/design/icons";
+import { copyText } from "@/design/platform";
+import { renderMarkdown } from "@/shared/markdown";
+import {
+  debounce,
+  formatBytes,
+  formatRelative,
+  sanitizeFileName,
+} from "@/shared/util";
+import "./files.css";
+
+function mount(ctx: AppContext): () => void {
+  const { kernel } = ctx;
+  const fs = kernel.fs;
+
+  let selectedPath: string | null = null;
+  let filter = "";
+  let createKind: "file" | "dir" | null = null;
+  let deleteArmed = false;
+  let deleteTimer: ReturnType<typeof setTimeout> | undefined;
+
+  const expanded = new Set<string>(["/"]);
+  const treeEl = el("div", { className: "files-tree-body", attrs: { role: "tree" } });
+  const treeCount = el("span", { className: "files-count mono", text: "0" });
+  const filterInput = el("input", {
+    className: "input files-filter",
+    attrs: {
+      type: "search",
+      placeholder: "Filter paths…",
+      "aria-label": "Filter paths",
+      autocomplete: "off",
+      spellcheck: "false",
+    },
+  });
+  const createBar = el("form", { className: "files-create", attrs: { hidden: true } });
+  const createInput = el("input", {
+    className: "input",
+    attrs: { placeholder: "name.md", "aria-label": "New item name", autocomplete: "off" },
+  });
+  createBar.append(createInput);
+  const createHint = el("span", { className: "files-create-hint mono" });
+  createBar.append(createHint);
+
+  const newFileBtn = el("button", {
+    className: "icon-btn",
+    html: icon("plus", 15),
+    attrs: { type: "button", title: "New file", "aria-label": "New file" },
+  });
+  const newFolderBtn = el("button", {
+    className: "icon-btn",
+    html: icon("folder", 15),
+    attrs: { type: "button", title: "New folder", "aria-label": "New folder" },
+  });
+
+  const breadcrumbEl = el("nav", { className: "files-crumbs", attrs: { "aria-label": "Path" } });
+  const metaEl = el("div", { className: "files-meta" });
+  const previewEl = el("div", { className: "files-preview" });
+  const statusEl = el("div", { className: "files-status" });
+
+  const root = el("div", { className: "app files-app" }, [
+    el("aside", { className: "files-side" }, [
+      el("div", { className: "files-side-head" }, [
+        el("span", { className: "micro", text: "Files" }),
+        treeCount,
+        el("span", { className: "spacer" }),
+        newFileBtn,
+        newFolderBtn,
+      ]),
+      el("div", { className: "files-filter-wrap" }, [filterInput]),
+      createBar,
+      treeEl,
+      el("div", { className: "files-side-foot" }, [
+        el("span", { className: "micro", text: "VFS" }),
+        el("span", { className: "mono faint", text: "memory · persisted" }),
+      ]),
+    ]),
+    el("section", { className: "files-main" }, [
+      el("header", { className: "files-head" }, [breadcrumbEl]),
+      el("div", { className: "files-content" }, [metaEl, previewEl]),
+      statusEl,
+    ]),
+  ]);
+  ctx.root.append(root);
+
+  const emitPath = ctx.pipes.output({
+    id: "path",
+    name: "Selected path",
+    kind: "path",
+    description: "The absolute path currently in focus",
+  });
+
+  const offPipeIn = ctx.pipes.input(
+    {
+      id: "path",
+      name: "Reveal path",
+      kind: "path",
+      description: "Select an existing file or directory",
+    },
+    (envelope) => {
+      const raw = typeof envelope.value === "string" ? envelope.value : envelope.preview;
+      const value = raw.trim();
+      if (!value) return;
+      const path = normalizePath(value);
+      if (fs.exists(path)) select(path);
+      else ctx.notify(`Pipe: path not found — ${path}`, "warn");
+    },
+  );
+
+  const parentForCreate = (): string => {
+    if (!selectedPath) return "/";
+    const node = fs.stat(selectedPath);
+    if (node?.kind === "dir") return selectedPath;
+    return dirname(selectedPath);
+  };
+
+  const expandAncestors = (path: string): void => {
+    const node = fs.stat(path);
+    let current = node?.kind === "dir" ? path : dirname(path);
+    while (current !== "/") {
+      expanded.add(current);
+      current = dirname(current);
+    }
+    expanded.add("/");
+  };
+
+  const resetDeleteArm = (): void => {
+    deleteArmed = false;
+    if (deleteTimer !== undefined) clearTimeout(deleteTimer);
+    deleteTimer = undefined;
+  };
+
+  const select = (path: string): void => {
+    selectedPath = normalizePath(path);
+    expandAncestors(selectedPath);
+    resetDeleteArm();
+    renderTree();
+    renderPreview();
+    updateWidgets();
+    emitPath(selectedPath);
+  };
+
+  const showNodeActions = (path: string, anchor: { x: number; y: number }): void => {
+    const node = fs.stat(path);
+    if (!node) return;
+    const actions: HaloAction[] = [];
+    if (node.kind === "file") {
+      actions.push({
+        id: "open-notes",
+        label: "Open in Notes",
+        glyph: "notes",
+        run: () => {
+          ctx.kernel.launch("notes", { path });
+        },
+      });
+    }
+    actions.push({
+      id: "copy-path",
+      label: "Copy path",
+      glyph: "copy",
+      run: async () => {
+        const ok = await copyText(path);
+        ctx.notify(ok ? `Copied ${path}` : "Clipboard is unavailable.", ok ? "success" : "warn");
+      },
+    });
+    actions.push({
+      id: "pipe",
+      label: "Pipe path",
+      glyph: "link",
+      run: () => ctx.notify("Open Pipes (Alt+P) to route this path into another module.", "info"),
+    });
+    ctx.halo.show({ text: path, kind: "path", anchor: { ...anchor, width: 0, height: 0 }, actions });
+  };
+
+  const pushWidgets = (): void => {
+    let files = 0;
+    let dirs = 0;
+    let bytes = 0;
+    const walk = (path: string): void => {
+      for (const node of fs.list(path)) {
+        const childPath = path === "/" ? `/${node.name}` : `${path}/${node.name}`;
+        if (node.kind === "dir") {
+          dirs += 1;
+          walk(childPath);
+        } else {
+          files += 1;
+          bytes += new TextEncoder().encode(node.content).length;
+        }
+      }
+    };
+    walk("/");
+    const selected = selectedPath ? basename(selectedPath) : "—";
+    const ownLinks = kernel.pipes
+      .getState()
+      .links.filter((link) => link.from.startsWith("files::") || link.to.startsWith("files::")).length;
+    ctx.setWidgets([
+      { id: "files", label: "Files", value: String(files) },
+      { id: "dirs", label: "Directories", value: String(dirs) },
+      { id: "size", label: "On disk", value: formatBytes(bytes) },
+      { id: "selected", label: "Selected", value: selected, hint: selectedPath ?? undefined },
+      { id: "pipes", label: "Pipes", value: String(ownLinks), hint: ownLinks ? "live routing" : "Alt+P to connect" },
+    ]);
+  };
+  const updateWidgets = debounce(pushWidgets, 120);
+
+  const renderRow = (
+    parent: HTMLElement,
+    node: VfsNode,
+    path: string,
+    depth: number,
+  ): void => {
+    const isDir = node.kind === "dir";
+    const isOpen = isDir && expanded.has(path);
+    const row = el("div", {
+      className: "tree-row",
+      dataset: { active: String(path === selectedPath) },
+    });
+    row.style.setProperty("--depth", String(depth));
+    const button = el("button", {
+      className: "tree-item",
+      attrs: { type: "button", role: "treeitem", "aria-expanded": isDir ? String(isOpen) : null },
+      title: path,
+    });
+    if (isDir) {
+      button.append(
+        el("span", {
+          className: "tree-chevron",
+          html: icon(isOpen ? "chevron-down" : "chevron-right", 12),
+          dataset: { open: String(isOpen) },
+        }),
+      );
+    } else {
+      button.append(el("span", { className: "tree-chevron" }));
+    }
+    button.append(
+      el("span", {
+        className: "tree-icon",
+        html: icon(isDir ? "folder" : "file", 14),
+      }),
+      el("span", { className: "tree-name truncate", text: node.name }),
+    );
+    if (!isDir) {
+      button.append(
+        el("span", {
+          className: "tree-size mono",
+          text: formatBytes(new TextEncoder().encode(node.content).length),
+        }),
+      );
+    }
+    button.addEventListener("click", () => {
+      if (isDir) {
+        if (expanded.has(path)) expanded.delete(path);
+        else expanded.add(path);
+      }
+      select(path);
+    });
+    button.addEventListener("contextmenu", (event) => {
+      event.preventDefault();
+      select(path);
+      showNodeActions(path, { x: event.clientX, y: event.clientY });
+    });
+    row.append(button);
+    parent.append(row);
+    if (isDir && isOpen) {
+      for (const child of fs.list(path)) {
+        const childPath = path === "/" ? `/${child.name}` : `${path}/${child.name}`;
+        renderRow(parent, child, childPath, depth + 1);
+      }
+    }
+  };
+
+  const renderTree = (): void => {
+    clear(treeEl);
+    const allDirs = countDirs("/");
+    setText(treeCount, String(allDirs));
+    const query = filter.trim();
+    if (query) {
+      const matches = fs.search(query, 60);
+      if (matches.length === 0) {
+        treeEl.append(
+          el("div", { className: "files-tree-empty faint", text: `No path matches “${query}”.` }),
+        );
+        return;
+      }
+      for (const match of matches) {
+        const row = el("div", {
+          className: "tree-row",
+          dataset: { active: String(match.path === selectedPath) },
+        });
+        const button = el("button", {
+          className: "tree-item tree-item--flat",
+          attrs: { type: "button" },
+          title: match.path,
+        });
+        button.append(
+          el("span", {
+            className: "tree-icon",
+            html: icon(match.node.kind === "dir" ? "folder" : "file", 14),
+          }),
+          el("span", { className: "tree-name truncate", text: match.path }),
+        );
+        button.addEventListener("click", () => select(match.path));
+        button.addEventListener("contextmenu", (event) => {
+          event.preventDefault();
+          select(match.path);
+          showNodeActions(match.path, { x: event.clientX, y: event.clientY });
+        });
+        row.append(button);
+        treeEl.append(row);
+      }
+      return;
+    }
+
+    const rootNode = fs.stat("/");
+    if (!rootNode) return;
+    renderRow(treeEl, rootNode, "/", 0);
+  };
+
+  const countDirs = (path: string): number => {
+    let count = 1;
+    for (const node of fs.list(path)) {
+      if (node.kind === "dir") {
+        count += countDirs(path === "/" ? `/${node.name}` : `${path}/${node.name}`);
+      }
+    }
+    return count;
+  };
+
+  const renderBreadcrumb = (path: string): void => {
+    clear(breadcrumbEl);
+    const rootButton = el("button", {
+      className: "crumb micro",
+      attrs: { type: "button" },
+      text: "/",
+    });
+    rootButton.addEventListener("click", () => select("/"));
+    breadcrumbEl.append(rootButton);
+    if (path === "/") return;
+    const parts = path.split("/").filter(Boolean);
+    let current = "";
+    parts.forEach((part, index) => {
+      current += `/${part}`;
+      const target = current;
+      const crumb = el("button", {
+        className: "crumb",
+        attrs: { type: "button" },
+        text: part,
+      });
+      crumb.dataset.last = String(index === parts.length - 1);
+      crumb.addEventListener("click", () => {
+        const node = fs.stat(target);
+        select(node?.kind === "dir" ? target : dirname(target));
+      });
+      breadcrumbEl.append(el("span", { className: "crumb-sep", text: "/" }), crumb);
+    });
+  };
+
+  const renderPreview = (): void => {
+    clear(metaEl);
+    clear(previewEl);
+    clear(statusEl);
+    if (!selectedPath) {
+      renderBreadcrumb("/");
+      previewEl.append(
+        el("div", { className: "empty files-empty" }, [
+          el("span", { html: icon("layers", 24) }),
+          el("strong", { text: "No path selected" }),
+          el("span", { text: "Choose a node in the tree, or type “find” in the intent bar." }),
+        ]),
+      );
+      return;
+    }
+
+    const node = fs.stat(selectedPath);
+    if (!node) {
+      selectedPath = null;
+      renderPreview();
+      return;
+    }
+    renderBreadcrumb(selectedPath);
+
+    metaEl.append(
+      el("div", { className: "files-meta-main" }, [
+        el("span", { className: "files-meta-kind micro", text: node.kind === "dir" ? "Directory" : "File" }),
+        el("h2", { className: "files-meta-name", text: basename(selectedPath) || "/" }),
+        el("span", { className: "files-meta-path mono truncate", text: selectedPath }),
+      ]),
+      el("div", { className: "files-meta-actions" }),
+    );
+    const actions = metaEl.querySelector<HTMLElement>(".files-meta-actions");
+    if (!actions) return;
+
+    if (node.kind === "file") {
+      const openBtn = el("button", {
+        className: "btn btn--sm",
+        html: `${icon("edit", 13)}<span>Open in Notes</span>`,
+        attrs: { type: "button" },
+      });
+      openBtn.addEventListener("click", () => kernel.launch("notes", { path: selectedPath ?? "/" }));
+      actions.append(openBtn);
+    }
+
+    const haloBtn = el("button", {
+      className: "btn btn--sm",
+      html: `${icon("copy", 13)}<span>Actions</span>`,
+      attrs: { type: "button", "aria-label": "Show contextual actions" },
+    });
+    haloBtn.addEventListener("click", () => {
+      if (!selectedPath) return;
+      const rect = haloBtn.getBoundingClientRect();
+      showNodeActions(selectedPath, { x: rect.x + rect.width / 2, y: rect.y });
+    });
+    actions.append(haloBtn);
+
+    const deleteBtn = el("button", {
+      className: "btn btn--sm",
+      html: `${icon("trash", 13)}<span>Delete</span>`,
+      attrs: {
+        type: "button",
+        "aria-label": "Delete selected node",
+        disabled: selectedPath === "/",
+        title: selectedPath === "/" ? "The workspace root cannot be deleted" : undefined,
+      },
+    });
+    deleteBtn.addEventListener("click", () => {
+      if (!selectedPath) return;
+      if (!deleteArmed) {
+        deleteArmed = true;
+        deleteBtn.dataset.variant = "danger";
+        deleteBtn.innerHTML = `${icon("trash", 13)}<span>Confirm delete</span>`;
+        if (deleteTimer !== undefined) clearTimeout(deleteTimer);
+        deleteTimer = setTimeout(() => {
+          resetDeleteArm();
+          deleteBtn.removeAttribute("data-variant");
+          deleteBtn.innerHTML = `${icon("trash", 13)}<span>Delete</span>`;
+        }, 3200);
+        return;
+      }
+      const target = selectedPath;
+      const parent = dirname(target);
+      try {
+        const removed = fs.remove(target, { recursive: true });
+        ctx.notify(`Deleted ${target} · ${removed} node${removed === 1 ? "" : "s"}`, "success");
+        resetDeleteArm();
+        select(fs.stat(parent) ? parent : "/");
+      } catch (error) {
+        ctx.notify(`Delete failed: ${(error as Error).message}`, "error");
+      }
+    });
+    actions.append(deleteBtn);
+
+    if (node.kind === "dir") {
+      const children = fs.list(selectedPath);
+      previewEl.append(
+        el("div", { className: "files-dir-summary" }, [
+          el("span", { className: "mono", text: `${children.length} entries` }),
+          el("span", { className: "faint", text: "Click a row to descend." }),
+        ]),
+      );
+      const table = el("div", { className: "files-table" });
+      for (const child of children) {
+        const childPath = selectedPath === "/" ? `/${child.name}` : `${selectedPath}/${child.name}`;
+        const row = el("button", { className: "files-table-row", attrs: { type: "button" } });
+        row.append(
+          el("span", {
+            className: "files-table-icon",
+            html: icon(child.kind === "dir" ? "folder" : "file", 15),
+          }),
+          el("span", { className: "files-table-name truncate", text: child.name }),
+          el("span", {
+            className: "files-table-meta mono",
+            text: child.kind === "dir" ? "dir" : formatBytes(new TextEncoder().encode(child.content).length),
+          }),
+          el("span", { className: "files-table-date mono", text: formatRelative(child.updatedAt) }),
+        );
+        row.addEventListener("click", () => select(childPath));
+        row.addEventListener("contextmenu", (event) => {
+          event.preventDefault();
+          select(childPath);
+          showNodeActions(childPath, { x: event.clientX, y: event.clientY });
+        });
+        table.append(row);
+      }
+      previewEl.append(table);
+      setText(statusEl, `${children.length} entries · ${selectedPath}`);
+      return;
+    }
+
+    const content = node.content;
+    const kind = mediaOf(node.name);
+    previewEl.append(
+      el("div", { className: "files-doc" }, [
+        kind === "markdown"
+          ? el("article", { className: "files-doc-md", html: renderMarkdown(content) })
+          : el("pre", { className: "files-code" }, [el("code", { text: content || "(empty file)" })]),
+      ]),
+    );
+    setText(
+      statusEl,
+      `${formatBytes(new TextEncoder().encode(content).length)} · updated ${formatRelative(node.updatedAt)} · ${kind}`,
+    );
+  };
+
+  const beginCreate = (kind: "file" | "dir"): void => {
+    createKind = kind;
+    const parent = parentForCreate();
+    expandAncestors(parent);
+    createBar.hidden = false;
+    createInput.value = "";
+    createInput.placeholder = kind === "file" ? "name.md" : "folder-name";
+    setText(createHint, `in ${parent}`);
+    createInput.focus();
+  };
+
+  const cancelCreate = (): void => {
+    createKind = null;
+    createBar.hidden = true;
+    createInput.value = "";
+  };
+
+  const commitCreate = (): void => {
+    if (!createKind) return;
+    const raw = createInput.value.trim();
+    if (!raw) {
+      cancelCreate();
+      return;
+    }
+    const parent = parentForCreate();
+    let name = sanitizeFileName(raw);
+    if (createKind === "file" && !/\.[a-z0-9]+$/i.test(name)) name = `${name}.md`;
+    const path = parent === "/" ? `/${name}` : `${parent}/${name}`;
+    try {
+      if (fs.exists(path)) {
+        ctx.notify(`“${name}” already exists.`, "warn");
+        return;
+      }
+      if (createKind === "file") fs.write(path, "");
+      else fs.mkdir(path);
+      ctx.notify(`Created ${path}`, "success");
+      cancelCreate();
+      select(path);
+    } catch (error) {
+      ctx.notify(`Could not create: ${(error as Error).message}`, "error");
+    }
+  };
+
+  filterInput.addEventListener("input", () => {
+    filter = filterInput.value;
+    renderTree();
+  });
+  newFileBtn.addEventListener("click", () => beginCreate("file"));
+  newFolderBtn.addEventListener("click", () => beginCreate("dir"));
+  createBar.addEventListener("submit", (event) => {
+    event.preventDefault();
+    commitCreate();
+  });
+  createInput.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      cancelCreate();
+    }
+  });
+
+  const offFs = kernel.bus.on("fs:change", (change) => {
+    if (selectedPath && !fs.exists(selectedPath)) {
+      const parent = dirname(selectedPath);
+      selectedPath = fs.stat(parent) ? parent : "/";
+    }
+    renderTree();
+    renderPreview();
+    updateWidgets();
+    if (change.type === "delete" && change.path === "/") {
+      cancelCreate();
+    }
+  });
+
+  const offPipeChange = kernel.bus.on("pipe:change", () => updateWidgets());
+
+  const offParams = ctx.onParams((params) => {
+    if (params.query !== undefined) {
+      filter = params.query;
+      filterInput.value = params.query;
+      renderTree();
+    }
+    if (params.path) {
+      if (fs.exists(params.path)) select(params.path);
+    }
+    if (params.create === "file" || params.create === "dir") beginCreate(params.create);
+    if (params.focusSearch === "1") {
+      filterInput.focus();
+      filterInput.select();
+    }
+  });
+
+  if (ctx.params.query) {
+    filter = ctx.params.query;
+    filterInput.value = ctx.params.query;
+  }
+  if (ctx.params.path && fs.exists(ctx.params.path)) {
+    select(ctx.params.path);
+  } else if (ctx.params.query) {
+    renderTree();
+    renderPreview();
+    updateWidgets();
+  } else {
+    select("/");
+  }
+  if (ctx.params.create === "file" || ctx.params.create === "dir") beginCreate(ctx.params.create);
+
+  pushWidgets();
+
+  return () => {
+    offPipeIn();
+    offPipeChange();
+    offFs();
+    offParams();
+    if (deleteTimer !== undefined) clearTimeout(deleteTimer);
+    updateWidgets.cancel();
+  };
+}
+
+export const module: AppModule = { mount };

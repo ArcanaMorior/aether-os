@@ -1,0 +1,281 @@
+/**
+ * Lab — the reference extension module.
+ *
+ * It demonstrates every public extension point in under 200 lines:
+ * - local state and granular DOM updates
+ * - lazy module registration (see apps/registry.ts)
+ * - typed pipe output + input
+ * - commands registered from the module namespace
+ * - VFS writes
+ * - custom halo actions
+ *
+ * Copy this file, run `npm run new:app <name>`, or read `templates/app/`.
+ * The kernel never needs to be edited.
+ */
+
+import type { AppContext, AppModule } from "@/kernel/apps";
+import { clear, el, setText } from "@/design/dom";
+import { icon } from "@/design/icons";
+import { copyText } from "@/design/platform";
+import { formatClock } from "@/shared/util";
+import "./lab.css";
+
+const DIR = "/notes";
+
+function mount(ctx: AppContext): () => void {
+  const { kernel } = ctx;
+  if (!kernel.fs.exists(DIR)) kernel.fs.mkdir(DIR, { recursive: true });
+
+  const log: Array<{ at: number; direction: "in" | "out" | "note"; text: string }> = [];
+  let payload = "Signal from the lab";
+  let received = 0;
+
+  const logEl = el("div", { className: "lab-log", attrs: { role: "log", "aria-live": "polite" } });
+  const payloadInput = el("textarea", {
+    className: "lab-input",
+    attrs: { rows: 3, "aria-label": "Payload to publish" },
+  });
+  payloadInput.value = payload;
+  const countEl = el("span", { className: "lab-count mono", text: "0" });
+  const statusEl = el("span", { className: "lab-status mono", text: "IDLE" });
+
+  const renderLog = (): void => {
+    clear(logEl);
+    if (log.length === 0) {
+      logEl.append(
+        el("p", { className: "lab-empty faint", text: "No traffic yet. Publish or connect a pipe." }),
+      );
+      return;
+    }
+    for (const entry of log.slice(-18).reverse()) {
+      logEl.append(
+        el("div", { className: "lab-log-row", dataset: { direction: entry.direction } }, [
+          el("span", { className: "lab-log-time mono", text: formatClock(new Date(entry.at)) }),
+          el("span", { className: "lab-log-dir mono", text: entry.direction.toUpperCase() }),
+          el("span", { className: "lab-log-text", text: entry.text }),
+        ]),
+      );
+    }
+  };
+
+  const pushWidgets = (): void => {
+    ctx.setWidgets([
+      { id: "channel", label: "Channel", value: String(payload.length), hint: "chars queued" },
+      { id: "received", label: "Received", value: String(received) },
+      { id: "traffic", label: "Traffic", value: String(log.length) },
+      {
+        id: "mode",
+        label: "Extension",
+        value: "reference",
+        hint: "kernel untouched",
+        tone: "accent",
+      },
+    ]);
+  };
+
+  const addEntry = (direction: "in" | "out" | "note", text: string): void => {
+    log.push({ at: Date.now(), direction, text });
+    if (log.length > 60) log.splice(0, log.length - 60);
+    setText(countEl, String(log.length));
+    renderLog();
+    pushWidgets();
+  };
+
+  // 1. Output port: any module can consume this as text.
+  const publishPayload = ctx.pipes.output({
+    id: "channel",
+    name: "Lab channel",
+    kind: "text",
+    description: "The current payload, published every time you send it",
+  });
+
+  const publish = (): void => {
+    payload = payloadInput.value;
+    publishPayload(payload);
+    addEntry("out", payload || "(empty payload)");
+    setText(statusEl, "PUBLISHED");
+    window.setTimeout(() => setText(statusEl, "IDLE"), 900);
+  };
+
+  // 2. Input port: pipes can write into the lab from any other module.
+  const stopInput = ctx.pipes.input(
+    {
+      id: "ingest",
+      name: "Ingest text",
+      kind: "text",
+      description: "Append incoming text to the lab log",
+    },
+    (envelope) => {
+      received += 1;
+      addEntry("in", `${envelope.fromApp} · ${stringify(envelope.value)}`);
+    },
+  );
+
+  // 3. Commands: available in the intent bar as "Lab: …" while the module lives.
+  const disposers = [
+    ctx.commands.register({
+      id: "publish",
+      title: "Lab: publish channel",
+      detail: "Broadcast the current payload to every connected pipe",
+      keywords: ["lab", "emit", "send", "pipe"],
+      glyph: "link",
+      run: () => publish(),
+    }),
+    ctx.commands.register({
+      id: "append",
+      title: "Lab: append log note",
+      prefix: "lab",
+      detail: "lab <text> adds a note to the lab transcript",
+      keywords: ["lab", "note", "transcript"],
+      run: (arg) => addEntry("note", arg.trim() || "empty note"),
+    }),
+    ctx.commands.register({
+      id: "save",
+      title: "Lab: save transcript",
+      detail: "Write the last entries to /notes/lab-session.md",
+      keywords: ["lab", "save", "vfs", "export"],
+      glyph: "save",
+      run: () => saveTranscript(),
+    }),
+  ];
+
+  const saveTranscript = (): void => {
+    const body = [
+      "# Lab session",
+      "",
+      `Saved ${new Date().toISOString()}`,
+      "",
+      ...log.map((entry) => `- ${entry.direction.toUpperCase()} · ${entry.text}`),
+    ].join("\n");
+    kernel.fs.write(`${DIR}/lab-session.md`, body, { createParents: true });
+    ctx.notify("Lab transcript saved to /notes/lab-session.md", "success");
+  };
+
+  const sendBtn = el("button", {
+    className: "btn btn--primary",
+    html: `${icon("play", 13)}<span>Publish</span>`,
+    attrs: { type: "button" },
+  });
+  sendBtn.addEventListener("click", publish);
+
+  const copyBtn = el("button", {
+    className: "btn",
+    html: `${icon("copy", 13)}<span>Copy payload</span>`,
+    attrs: { type: "button" },
+  });
+  copyBtn.addEventListener("click", async () => {
+    const ok = await copyText(payloadInput.value);
+    ctx.notify(ok ? "Payload copied." : "Clipboard is unavailable.", ok ? "success" : "warn");
+  });
+
+  const sampleBtn = el("button", {
+    className: "btn",
+    html: `${icon("spark", 13)}<span>Sample</span>`,
+    attrs: { type: "button" },
+  });
+  sampleBtn.addEventListener("click", () => {
+    payloadInput.value = `SELECT count(*) FROM events WHERE at > ${Date.now()};`;
+    setText(statusEl, "SAMPLED");
+    window.setTimeout(() => setText(statusEl, "IDLE"), 900);
+  });
+
+  const root = el("div", { className: "lab-app" }, [
+    el("div", { className: "lab-scroll" }, [
+      el("header", { className: "lab-head" }, [
+        el("span", { className: "micro", text: "Extension · reference module" }),
+        el("h1", { className: "lab-title", text: "Build on AETHER." }),
+        el("p", {
+          className: "lab-lede",
+          text: "This module is the contract. It owns its DOM, exposes a pipe, registers commands and writes to the VFS — without a single kernel change.",
+        }),
+      ]),
+      el("div", { className: "lab-grid" }, [
+        el("section", { className: "lab-card lab-card--wide" }, [
+          el("div", { className: "lab-card-head" }, [
+            el("span", { className: "micro", text: "Channel" }),
+            statusEl,
+          ]),
+          payloadInput,
+          el("div", { className: "lab-actions" }, [sendBtn, sampleBtn, copyBtn]),
+          el("p", {
+            className: "lab-hint",
+            text: "Publish pushes the payload through the “Lab channel” output. Open Pipes (Alt+P) and connect it to another module.",
+          }),
+        ]),
+        el("section", { className: "lab-card" }, [
+          el("div", { className: "lab-card-head" }, [
+            el("span", { className: "micro", text: "Traffic" }),
+            countEl,
+          ]),
+          logEl,
+        ]),
+        el("section", { className: "lab-card lab-card--code" }, [
+          el("div", { className: "lab-card-head" }, [
+            el("span", { className: "micro", text: "Contract" }),
+            el("span", { className: "lab-chip mono", text: "ctx" }),
+          ]),
+          el("pre", { className: "lab-pre" }, [
+            el("code", {
+              text: [
+                "defineApp({",
+                "  id: 'lab',",
+                "  name: 'Lab',",
+                "  glyph: 'spark',",
+                "  load: () => import('./lab').then(m => m.module),",
+                "});",
+                "",
+                "// inside mount(ctx)",
+                "const emit = ctx.pipes.output(port);",
+                "ctx.pipes.input(port, handler);",
+                "ctx.commands.register({ id, title, run });",
+                "ctx.halo.show({ text, kind, actions });",
+                "ctx.notify(message, tone);",
+              ].join("\n"),
+            }),
+          ]),
+        ]),
+      ]),
+      el("footer", { className: "lab-foot" }, [
+        el("span", {
+          className: "faint",
+          text: "Try: select text anywhere in this module, or run “Lab: save transcript” from the intent bar.",
+        }),
+        el("button", {
+          className: "btn btn--sm",
+          text: "Save transcript",
+          attrs: { type: "button" },
+        }),
+      ]),
+    ]),
+  ]);
+
+  const saveBtn = root.querySelector<HTMLButtonElement>(".lab-foot .btn");
+  saveBtn?.addEventListener("click", saveTranscript);
+
+  ctx.root.append(root);
+  ctx.setTitle("Lab");
+
+  renderLog();
+  pushWidgets();
+  addEntry("note", "Lab mounted. Registering ports and commands.");
+
+  return () => {
+    for (const dispose of disposers) dispose();
+    stopInput();
+    root.remove();
+  };
+}
+
+function stringify(value: unknown): string {
+  if (typeof value === "string") return value;
+  if (typeof value === "number" || typeof value === "boolean") return String(value);
+  try {
+    return JSON.stringify(value);
+  } catch {
+    return String(value);
+  }
+}
+
+export const module: AppModule = {
+  mount,
+};

@@ -1,0 +1,70 @@
+.demo-app {
+  height: 100%;
+  overflow-y: auto;
+  padding: var(--space-7) var(--space-5);
+  background: var(--surface);
+}
+
+.demo-head,
+.demo-card {
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.demo-head {
+  padding-bottom: var(--space-5);
+}
+
+.demo-title {
+  margin-top: var(--space-2);
+  font-size: var(--text-2xl);
+  font-weight: 600;
+  letter-spacing: var(--tracking-display);
+  line-height: var(--leading-tight);
+}
+
+.demo-lede {
+  max-width: 60ch;
+  margin-top: var(--space-2);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: 1.65;
+}
+
+.demo-card {
+  padding: var(--space-4);
+  border: var(--border) solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+
+.demo-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: var(--space-2);
+  border-bottom: var(--border) solid var(--line);
+}
+
+.demo-status {
+  color: var(--accent);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+}
+
+.demo-value {
+  padding: var(--space-5) 0;
+}
+
+.demo-readout {
+  color: var(--ink);
+  font-size: var(--text-2xl);
+  letter-spacing: var(--tracking-display);
+}
+
+.demo-hint {
+  margin-top: var(--space-3);
+  color: var(--ink-3);
+  font-size: 9px;
+  line-height: 1.65;
+}

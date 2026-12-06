@@ -1,0 +1,461 @@
+# AETHER OS
+
+**A spatial, intent-driven workspace.** No floating windows, no desktop icons, no
+taskbar graveyard. One stage, one intent line, and a context rail that appears
+only when it earns the space.
+
+Built as a real operating-system exercise: a typed kernel, a virtual filesystem,
+live module pipes, diff-based time travel, and six working modules — with **zero
+runtime dependencies**.
+
+```bash
+npm install
+npm run dev        # http://localhost:5173
+npm run verify     # typecheck + 82 tests + production build + gzip budget
+```
+
+Node 22.12+ is required by Vite 8. The app targets ES2019 output and modern
+evergreen browsers (Safari 14.1+ / Chrome 80+ / Firefox 78+).
+
+---
+
+## Why it is different
+
+- **Intent before chrome.** `Ctrl/Cmd + K` reaches every module, file, theme,
+  mode and shell command. The bar ranks fuzzy matches and parses verbs.
+- **One stage, contextual instruments.** Modules are full-surface layers; the
+  inspector changes with the active module instead of floating around.
+- **Live pipes.** Modules expose typed ports. Connect Notes to Terminal and the
+  terminal mirrors the note as you type — synchronously, through the kernel.
+- **Time travel.** The kernel keeps diff-based snapshots of the VFS and settings.
+  Restore any state in one click; new edits branch from there.
+- **Adaptive modes.** Deep work, Command / Lab and Canvas reconfigure density,
+  visible rails and navigation priority with a GPU-friendly transition.
+- **A real extension contract.** A module is a mount function, optional ports and
+  optional commands. The kernel never needs editing.
+
+---
+
+## Quick start
+
+| Script | What it does |
+| --- | --- |
+| `npm run dev` | Vite dev server with HMR |
+| `npm test` | 82 unit tests (kernel, VFS, pipes, history, SDK, themes, markdown, fuzzy, WCAG contrast) |
+| `npm run typecheck` | `tsc --noEmit` over `src` and `tests` |
+| `npm run build` | Typecheck + production bundle in `dist/` |
+| `npm run budget` | Gzip budget gate over `dist/assets` |
+| `npm run test:e2e` | 16 Playwright tests on Chromium + Firefox against the production build |
+| `npm run test:e2e:all` | The same suite on Chromium, Firefox and WebKit (Linux CI) |
+| `npm run test:e2e:ui` | Playwright interactive UI |
+| `npm run verify` | The full local gate: typecheck + unit tests + build + budget |
+| `npm run verify:all` | `verify` plus the browser suite |
+| `npm run new:app <name>` | Scaffold a working module from `templates/app` |
+
+First run seeds `/notes`, `/projects`, `/system` and `/data`. Everything is local;
+state persists in `localStorage` and is flushed on `pagehide`.
+
+---
+
+## The workspace
+
+### Modules
+
+| Module | Purpose |
+| --- | --- |
+| **Notes** | Markdown editor + preview, autosave, rename/create, VFS sync, selection output |
+| **Files** | Tree and fuzzy search, directory listing, Markdown/JSON preview, create/rename/copy/move/delete |
+| **Monitor** | Frame rate and frame time, event rate, process table, storage, heap, event stream, JSON frame output |
+| **Terminal** | Real shell over the VFS: `ls cd cat write mkdir rm mv find tree stat open theme clear help`, `echo … > file` |
+| **Settings** | Mode, theme, accent, density, motion, theme packs, workspace export/reset, live counters |
+| **Lab** | The commented reference extension: ports, commands, VFS, halo, local state |
+
+### Keyboard
+
+| Keys | Action |
+| --- | --- |
+| `Cmd/Ctrl + K` | Focus the intent bar |
+| `Alt + 1…6` | Open or focus a module |
+| `Alt + M` | Cycle intent mode |
+| `Alt + P` | Open the pipeboard |
+| `Alt + T` | Open time travel |
+| `Alt + ←/→` | Previous / next module |
+| `Cmd/Ctrl + Shift + T` | Toggle light/dark |
+| `Cmd/Ctrl + W` | Close the active module |
+| `?` | Keymap |
+| `Esc` | Dismiss results, halo or dialog |
+
+Inside Notes: `Cmd/Ctrl + S` saves, `Cmd/Ctrl + Enter` toggles preview.
+Inside Terminal: `↑/↓` history, `Tab` completion.
+
+### Intent grammar
+
+```text
+open files                 launch or focus a module
+new note Field log         create /notes/Field log.md
+new folder drafts          create a directory
+find welcome               fuzzy file search, opens Files
+run ls /notes              open Terminal and run a command
+theme light                pin the light theme
+mode deep                  switch workspace posture
+open pipes                 open the routing board
+open time travel           open the history timeline
+```
+
+---
+
+## The four core interactions
+
+### 1. Live module piping
+
+Open **Pipes** (`Alt+P`) and choose an output, then an input. Delivery is
+synchronous through `kernel.bus`; the latest value is cached, so a fresh link
+immediately receives current state.
+
+Examples:
+
+- Notes → **Note content** → Terminal → **Print stream**: mirrors edits live.
+- Notes → **Selection** → Terminal → **Run command**: select `pwd`, it executes.
+- Lab → **Lab channel** → any text input; Lab ingests text from other modules.
+- Terminal → **Last result** → Notes → **Insert text**.
+- Monitor → **Frame data** (JSON) → a JSON consumer.
+
+Guards: kind mismatches are rejected, a module cannot pipe into itself, previews
+are bounded to one line, and cascades stop after 8 hops. Links close with their
+module and are intentionally session-only.
+
+### 2. Workspace time travel
+
+The timeline stores a baseline VFS snapshot plus a node-level diff for each
+change (create/update/delete/move) and settings changes. Open **Time travel**
+(`Alt+T`); click a state to restore it. Restoring flushes pending debounced
+edits first. New edits after a restore discard the redo path; the timeline is
+capped at 50 states.
+
+### 3. Adaptive intent modes
+
+| Mode | Posture |
+| --- | --- |
+| **Deep work** | No inspector, borderless stage, softer chrome, maximum concentration |
+| **Command / Lab** | Every instrument visible: rail, inspector, intent bar |
+| **Canvas** | Narrow rail, no inspector, oversized headline, canvas posture |
+
+Switch from `Alt+M`, the header chip, `mode deep|command|canvas`, or Settings.
+The transition animates opacity and scale only; reduced motion disables it.
+
+### 4. Contextual action halo
+
+Select text in the stage, or right-click a file. A compact toolbar appears at
+the selection: **Copy**, **Save to VFS**, **Analyze** (words, chars, lines,
+numbers, sum, average), **Find**, **Run in shell**. Notes computes the exact
+caret rectangle with a hidden mirror, so the halo follows the selection after
+scrolling. Modules can add their own actions through `ctx.halo`.
+
+---
+
+## Architecture
+
+```text
+src/
+├── kernel/                 domain, no DOM
+│   ├── event-bus.ts        typed synchronous bus + tap for telemetry
+│   ├── events.ts           kernel event map
+│   ├── vfs.ts              tree filesystem, snapshots, fuzzy search
+│   ├── processes.ts        lifecycle, active module
+│   ├── intents.ts          command registry + fuzzy ranking + providers
+│   ├── pipes.ts            typed ports, links, cache, cascade guard
+│   ├── history.ts          diff snapshots, restore, branching
+│   ├── shortcuts.ts        combo parsing, input guards
+│   ├── apps.ts             module contract + lazy loader
+│   ├── seed.ts             initial workspace content
+│   └── kernel.ts           composition root, built-ins, persistence
+├── shell/                  presentation, no domain truth
+│   ├── shell.ts            stage, rails, layers, clock, modes, intents
+│   ├── command-bar.ts      ranked results
+│   ├── pipeboard.ts        visual routing board
+│   ├── timeline.ts         time-travel dialog
+│   ├── halo.ts             contextual action toolbar
+│   ├── help-dialog.ts      native dialog keymap
+│   └── toasts.ts           notification stack
+├── design/
+│   ├── tokens.css          colour, type, space, radius, motion
+│   ├── base.css            reset, primitives, focus, fallbacks
+│   ├── theme.ts            theme-pack registry and CSS-variable application
+│   ├── platform.ts         dialog + clipboard fallbacks
+│   ├── dom.ts              el/clear/setText/highlight
+│   ├── icons.ts            inline 24px stroke icons
+│   └── selection.ts        textarea caret geometry
+├── apps/
+│   ├── notes/ files/ monitor/ terminal/ settings/ lab/
+│   └── registry.ts         one lazy entry per module
+├── sdk/index.ts            defineApp, defineCommand, defineTheme
+└── shared/                 pure types, utilities, fuzzy, markdown, storage
+```
+
+Rules:
+
+1. The kernel never imports the shell or DOM.
+2. Modules never import other modules; they communicate through pipes/events.
+3. Tokens, not component colours. `design/tokens.css` is the only raw palette.
+4. One module visible at a time; state lives in the module or the kernel, never
+   in a global UI store.
+
+---
+
+## Build a module in a few minutes
+
+### Option A — scaffold
+
+```bash
+npm run new:app weather
+# copy the printed entry into src/apps/registry.ts
+npm run dev
+```
+
+The generated module is fully working: local state, a command, an output pipe,
+an input pipe, and a counter.
+
+### Option B — write it
+
+```ts
+// src/apps/weather/index.ts
+import type { AppContext, AppModule } from "@/sdk";
+import "./weather.css";
+
+function mount(ctx: AppContext): () => void {
+  const out = ctx.pipes.output({
+    id: "temperature",
+    name: "Temperature",
+    kind: "number",
+  });
+
+  const value = document.createElement("strong");
+  value.textContent = "21°";
+  const button = document.createElement("button");
+  button.className = "btn";
+  button.textContent = "Publish 21°";
+  button.addEventListener("click", () => out(21));
+
+  ctx.root.append(value, button);
+  ctx.setTitle("Weather");
+  ctx.setWidgets([{ id: "temp", label: "Temperature", value: "21°" }]);
+
+  const stopInput = ctx.pipes.input(
+    { id: "city", name: "City", kind: "text" },
+    (envelope) => ctx.notify(`Weather for ${String(envelope.value)}`, "info"),
+  );
+
+  ctx.commands.register({
+    id: "publish",
+    title: "Weather: publish 21°",
+    run: () => out(21),
+  });
+
+  return () => {
+    stopInput();
+    value.remove();
+    button.remove();
+  };
+}
+
+export const module: AppModule = { mount };
+
+// src/apps/registry.ts
+export const APP_DEFINITIONS = [
+  // ...
+  defineApp({
+    id: "weather",
+    name: "Weather",
+    tagline: "Publish a temperature",
+    glyph: "spark",
+    keywords: ["forecast"],
+    load: () => import("@/apps/weather").then((m) => m.module),
+  }),
+];
+```
+
+That is the whole contract. The shell derives:
+
+- the rail entry and `Alt+N` shortcut,
+- `Open Weather` in the intent bar,
+- pipe discovery from the declared ports,
+- lifecycle and cleanup,
+- accessibility labels and focus handling.
+
+### AppContext
+
+| Member | Contract |
+| --- | --- |
+| `kernel` | read-only kernel: events, VFS, pipes, history, settings |
+| `root` | the module's own surface; the shell never touches its internals |
+| `params` / `onParams` | launch parameters and later navigation |
+| `signal` | aborted on close; tie fetches/listeners to it |
+| `setTitle`, `setWidgets` | only the shell parts the module owns |
+| `pipes.output/input` | typed ports, cached last value |
+| `commands.register` | namespaced intent command, auto-disposed |
+| `halo.show/hide` | anchored contextual toolbar |
+| `notify` | toast with `info/success/warn/error` |
+| `isActive`, `onVisibility` | pause expensive work when backgrounded |
+
+A disposer returned from `commands.register` is optional; the shell disposes all
+module commands when the layer closes. The same is true for pipe inputs.
+
+### Add a command
+
+```ts
+ctx.commands.register({
+  id: "refresh",
+  title: "Weather: refresh",
+  prefix: "weather",
+  detail: "weather <city> fetches a city",
+  keywords: ["forecast", "update"],
+  run: async (arg) => {
+    const city = arg.trim() || "local";
+    ctx.notify(`Refreshing ${city}…`, "info");
+  },
+});
+```
+
+`id` is namespaced as `module:<app>:<id>`, so collisions are impossible. Do not
+put a colour or px value in a module: use the tokens.
+
+---
+
+## Themes and tokens
+
+`src/design/tokens.css` defines type, space, geometry, motion and the default
+palette. A **theme pack** is a small neutral overlay in
+`src/design/theme.ts`:
+
+```ts
+export const THEME_PACKS: ThemePack[] = [
+  {
+    id: "ocean",
+    label: "Ocean",
+    description: "Cool surfaces for night work",
+    dark: { "--bg": "#071014", "--surface": "#0d171c", "--ink": "#eaf2f5" },
+    light: { "--bg": "#f2f7f8", "--surface": "#ffffff", "--ink": "#0a1418" },
+  },
+];
+```
+
+Rules:
+
+- Only the public `THEME_TOKEN_KEYS` are accepted; `defineTheme` rejects others.
+- Packs change neutrals only. Accents and semantic colours remain token-driven
+  so contrast rules stay intact.
+- Selecting a pack applies CSS custom properties and persists locally; the shell
+  re-applies it on theme changes and boot.
+- To add a pack, append to `THEME_PACKS`. No kernel, shell or module change.
+
+See [`docs/THEMES.md`](docs/THEMES.md) for a worked example and contrast notes.
+
+---
+
+## Performance and compatibility
+
+- **Zero runtime dependencies.** Vite and Vitest are dev-only.
+- **Lazy modules.** Each app is a dynamic import with its own CSS chunk. Boot is
+  the shell plus the active module.
+- **No global re-render.** Modules own their DOM; the shell updates specific text
+  nodes. The clock is one 15 s interval; session counters update only on change.
+- **Compositor-only motion.** `transform` and `opacity`, one easing curve, tokens
+  for durations. `prefers-reduced-motion` and the user override zero them.
+- **No `backdrop-filter`,** no nested blur, no permanent `will-change`.
+- **Containment.** Stage layers use `contain: layout paint style`.
+- **Background discipline.** Monitor stops its rAF loop when hidden; Terminal
+  stops its clock; terminal output is capped at 360 lines; history at 50 states;
+  pipe previews are bounded.
+- **Budget gate.** `npm run budget` fails CI if gzip sizes exceed the contract:
+  entry JS 32 KB, entry CSS 12 KB, module JS 12 KB, module CSS 10 KB, totals
+  90 KB JS / 40 KB CSS.
+
+Current production output (gzip): shell **≈ 29 KB JS + 7 KB CSS**, modules
+**2–4 KB JS + 0.6–1.5 KB CSS**, total **≈ 49 KB JS + 14 KB CSS**.
+
+Fallbacks:
+
+- `<dialog>.showModal` missing → `design/platform.ts` opens a fixed, focus-trapped
+  overlay with Esc, Tab wrapping, backdrop click and scroll lock.
+- Async clipboard denied/missing → legacy `execCommand("copy")` with a hidden
+  helper, and an honest toast if both fail.
+- Build targets ES2019 output and Safari 14.1+ / Chrome 80+ / Firefox 78+.
+  Unknown CSS features (`color-mix`, `:focus-visible`) degrade gracefully.
+- Imported fonts are optional; the stack falls back to system UI and mono fonts.
+
+---
+
+## Verification
+
+```bash
+npm run verify       # typecheck + unit tests + build + budget
+npm run test:e2e     # browser suite against the production build
+npm run verify:all   # both
+```
+
+The first E2E run needs a browser binary:
+
+```bash
+npx playwright install chromium
+```
+
+`verify` runs:
+
+1. `tsc --noEmit` — strict, `noUncheckedIndexedAccess`, no unused symbols.
+2. `vitest run` — 82 unit tests across event bus, VFS, pipes, history, kernel,
+   markdown, fuzzy matching, SDK contracts, theme packs and WCAG contrast.
+3. `vite build` — production chunks.
+4. `node scripts/check-budget.mjs` — gzip limits, PASS/FAIL per asset.
+
+`test:e2e` starts `vite preview` itself (IPv4, port 4173) and runs 16 Playwright
+specs on Chromium and Firefox. `test:e2e:all` adds WebKit; it needs the host
+libraries installed by `npx playwright install --with-deps` (the Ubuntu CI does
+this automatically).
+
+| Spec | Asserts |
+| --- | --- |
+| `boot` | instant single-module boot, lazy chunks, persisted module + note |
+| `modules` | all six modules, one active layer, cleanup, terminal VFS commands |
+| `pipes` | live Lab → Terminal delivery, link cleanup on module close |
+| `timeline` | edit, restore, branch from the restored state |
+| `modes-halo` | three modes, inspector visibility, caret halo, analyze, save |
+| `themes` | pack + light mode persist across reload |
+| `responsive-fallback` | 390 px without overflow; dialog/clipboard fallbacks |
+| `a11y` | axe-core on boot, intent bar, pipeboard, Settings and Lab |
+
+Failures keep a trace, screenshot and error context under `test-results/`.
+
+### Continuous integration
+
+`.github/workflows/ci.yml` runs two stages on every push and pull request:
+
+1. `verify` — typecheck, unit tests, build, gzip budget.
+2. `e2e` — a matrix of Chromium, Firefox and WebKit on Ubuntu, each installing
+   only its own browser, with failure artifacts uploaded for 7 days.
+
+### Accessibility and contrast
+
+- `axe-core` scans the boot workspace, intent bar, pipeboard, Settings and Lab
+  with the WCAG 2.0/2.1 A+AA rules; any violation fails the suite.
+- `tests/contrast.test.ts` computes WCAG ratios directly from
+  `design/tokens.css` and fails if any of the 4 theme packs × 2 appearances ×
+  4 accents drops below 4.5:1 for body text or 7:1 for primary text.
+- `src/design/contrast.ts` is dependency-free and can be reused by design tools.
+
+---
+
+## License
+
+MIT. See [`LICENSE`](LICENSE). You can fork, rename, ship and sell derivative
+works; keep the copyright notice.
+
+---
+
+## Known limits
+
+- One module visible at a time (intentional; this is not a window manager).
+- Persistence is `localStorage`; export is JSON, import is not exposed in the UI.
+- Pipes are session-only by design; they close with their modules.
+- History covers VFS and settings, not process layout.
+- The custom halo uses native selection events, so exotic IME edge cases are not
+  covered.

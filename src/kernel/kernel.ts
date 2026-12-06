@@ -1,0 +1,557 @@
+import type { KeyValueStore } from "@/shared/storage";
+import type {
+  FsChange,
+  ProcessRecord,
+  Settings,
+  ToastTone,
+} from "@/shared/types";
+import { DEFAULT_SETTINGS } from "@/shared/types";
+import { formatRelative, uid } from "@/shared/util";
+import type { AppDefinition } from "./apps";
+import { EventBus } from "./event-bus";
+import type { KernelEventMap } from "./events";
+import { History } from "./history";
+import { IntentRegistry } from "./intents";
+import { PipeHub } from "./pipes";
+import { ProcessManager } from "./processes";
+import { seedWorkspace } from "./seed";
+import { mediaOf, VirtualFileSystem, type VfsSnapshot } from "./vfs";
+
+export const STATE_KEY = "aether.state.v1";
+export const AETHER_VERSION = "0.1.0";
+
+interface PersistedSession {
+  openApps: string[];
+  activeApp: string | null;
+}
+
+interface PersistedState {
+  version: 1;
+  settings: Settings;
+  vfs: VfsSnapshot;
+  session: PersistedSession;
+}
+
+export interface KernelOptions {
+  storage?: KeyValueStore | null;
+  now?: () => number;
+}
+
+const SAVE_DEBOUNCE_MS = 300;
+
+/**
+ * The kernel owns state and rules; it never touches the DOM. Apps are
+ * registered here, processes live here, and the shell merely renders events.
+ */
+export class Kernel {
+  readonly bus = new EventBus<KernelEventMap>();
+  readonly fs: VirtualFileSystem;
+  readonly processes: ProcessManager;
+  readonly intents = new IntentRegistry();
+  readonly pipes: PipeHub;
+  readonly history: History;
+  readonly startedAt: number;
+
+  private readonly now: () => number;
+  private readonly storage: KeyValueStore | null;
+  private readonly apps = new Map<string, AppDefinition>();
+  private settingsState: Settings = { ...DEFAULT_SETTINGS };
+  private saveTimer: ReturnType<typeof setTimeout> | undefined;
+  private booted = false;
+  private builtinsRegistered = false;
+  private pendingSession: PersistedSession | null = null;
+
+  constructor(options: KernelOptions = {}) {
+    this.now = options.now ?? Date.now;
+    this.startedAt = this.now();
+    this.storage = options.storage ?? null;
+    this.fs = new VirtualFileSystem(this.bus, { now: this.now });
+    this.processes = new ProcessManager(this.bus, this.now);
+    this.pipes = new PipeHub(this.bus, this.now);
+    this.history = new History({
+      fs: this.fs,
+      bus: this.bus,
+      now: this.now,
+      getSettings: () => this.settingsState,
+      applySettings: (settings) => this.setSettings(settings),
+    });
+
+    this.bus.on("fs:change", (change) => {
+      this.scheduleSave();
+      const described = describeFsChange(change);
+      if (described) this.history.schedule(described.label, described.kind);
+    });
+    this.bus.on("process:spawn", () => this.scheduleSave());
+    this.bus.on("process:focus", () => this.scheduleSave());
+    this.bus.on("process:state", () => this.scheduleSave());
+    this.bus.on("process:close", () => this.scheduleSave());
+    this.bus.on("settings:change", () => this.scheduleSave());
+  }
+
+  get settings(): Settings {
+    return this.settingsState;
+  }
+
+  get activeAppId(): string | null {
+    return this.processes.activeAppId;
+  }
+
+  get uptimeMs(): number {
+    return this.now() - this.startedAt;
+  }
+
+  /** Hydrate persisted state (or seed) and publish built-in intents. */
+  boot(): void {
+    const restored = this.readState();
+    if (restored) {
+      try {
+        this.fs.hydrate(restored.vfs);
+        this.settingsState = sanitizeSettings(restored.settings);
+        this.pendingSession = sanitizeSession(restored.session);
+      } catch (error) {
+        console.warn("[aether] persisted state is invalid; seeding a fresh workspace", error);
+        this.seedFresh();
+      }
+    } else {
+      this.seedFresh();
+    }
+
+    this.registerBuiltins();
+    this.history.reset("Workspace ready");
+    this.booted = true;
+    this.bus.emit("kernel:ready", {
+      nodes: this.fs.nodeCount,
+      apps: this.apps.size,
+    });
+  }
+
+  /** Re-open the previous session. Returns how many modules were restored. */
+  restoreSession(): number {
+    const session = this.pendingSession;
+    this.pendingSession = null;
+    if (!session) return 0;
+    let restored = 0;
+    for (const appId of session.openApps) {
+      if (!this.apps.has(appId)) continue;
+      this.launch(appId);
+      restored += 1;
+    }
+    if (session.activeApp && this.processes.get(session.activeApp)) {
+      this.focus(session.activeApp);
+    }
+    return restored;
+  }
+
+  registerApp(definition: AppDefinition): void {
+    const index = this.apps.size + 1;
+    this.apps.set(definition.id, definition);
+    this.intents.register({
+      id: `open:${definition.id}`,
+      title: `Open ${definition.name}`,
+      detail: definition.tagline,
+      group: "Modules",
+      keywords: [definition.id, ...(definition.keywords ?? []), "open", "launch", "go"],
+      glyph: definition.glyph,
+      shortcut: `Alt+${index}`,
+      priority: 100 - index,
+      run: () => {
+        this.launch(definition.id);
+      },
+    });
+  }
+
+  listApps(): AppDefinition[] {
+    return [...this.apps.values()];
+  }
+
+  getApp(appId: string): AppDefinition | undefined {
+    return this.apps.get(appId);
+  }
+
+  launch(appId: string, params: Record<string, string> = {}): ProcessRecord | null {
+    const app = this.apps.get(appId);
+    if (!app) {
+      this.notify(`Unknown module: ${appId}`, "error");
+      return null;
+    }
+
+    const existing = this.processes.get(appId);
+    if (existing) {
+      if (Object.keys(params).length > 0) this.processes.updateParams(appId, params);
+      this.processes.focus(appId);
+      return existing;
+    }
+
+    const record = this.processes.spawn(
+      { id: app.id, name: app.name, glyph: app.glyph },
+      params,
+    );
+    this.processes.focus(appId);
+    return record;
+  }
+
+  focus(appId: string): boolean {
+    return this.processes.focus(appId);
+  }
+
+  closeApp(appId = this.activeAppId): boolean {
+    if (!appId) return false;
+    const closed = this.processes.close(appId);
+    if (closed) this.pipes.removeApp(appId);
+    return closed;
+  }
+
+  setSettings(patch: Partial<Settings>): void {
+    const previous = this.settingsState;
+    const next = sanitizeSettings({ ...previous, ...patch });
+    const changed = (Object.keys(next) as Array<keyof Settings>).some(
+      (key) => next[key] !== previous[key],
+    );
+    if (!changed) return;
+    this.settingsState = next;
+    this.bus.emit("settings:change", { ...next });
+    this.history.schedule(describeSettingsChange(previous, next), "settings");
+  }
+
+  notify(message: string, tone: ToastTone = "info"): void {
+    this.bus.emit("toast", { id: uid("toast"), message, tone });
+  }
+
+  /** JSON export for backup or inspection from Settings. */
+  exportWorkspace(): string {
+    return JSON.stringify(this.buildState(), null, 2);
+  }
+
+  persistNow(): void {
+    this.history.flush();
+    if (!this.storage) return;
+    if (this.saveTimer !== undefined) clearTimeout(this.saveTimer);
+    this.saveTimer = undefined;
+    try {
+      const json = JSON.stringify(this.buildState());
+      this.storage.write(STATE_KEY, json);
+      this.bus.emit("persistence:save", {
+        bytes: new TextEncoder().encode(json).length,
+      });
+    } catch (error) {
+      console.error("[aether] could not persist workspace", error);
+    }
+  }
+
+  resetWorkspace(): void {
+    this.processes.closeAll();
+    this.fs.reset();
+    seedWorkspace(this.fs);
+    this.pipes.reset();
+    this.settingsState = { ...DEFAULT_SETTINGS };
+    this.pendingSession = null;
+    this.storage?.remove(STATE_KEY);
+    this.bus.emit("settings:change", { ...this.settingsState });
+    this.history.reset("Workspace reset");
+    this.bus.emit("kernel:reset", {});
+    this.notify("Workspace reset. Seed content restored.", "success");
+    this.launch("notes", { path: "/notes/Welcome.md" });
+    this.scheduleSave();
+  }
+
+  private seedFresh(): void {
+    this.fs.reset();
+    seedWorkspace(this.fs);
+  }
+
+  private registerBuiltins(): void {
+    if (this.builtinsRegistered) return;
+    this.builtinsRegistered = true;
+
+    this.intents.register({
+      id: "workspace:new-note",
+      title: "New note",
+      detail: "Create a markdown note and open it",
+      group: "Create",
+      glyph: "notes",
+      prefix: "new note",
+      keywords: ["create", "write", "scratch", "markdown"],
+      priority: 80,
+      run: (arg) => {
+        this.launch("notes", arg ? { new: "1", title: arg } : { new: "1" });
+      },
+    });
+
+    this.intents.register({
+      id: "workspace:new-file",
+      title: "New file",
+      detail: "Create a file in the explorer",
+      group: "Create",
+      glyph: "files",
+      prefix: "new file",
+      keywords: ["create", "touch"],
+      priority: 60,
+      run: () => {
+        this.launch("files", { create: "file" });
+      },
+    });
+
+    this.intents.register({
+      id: "workspace:find",
+      title: "Find in workspace",
+      detail: "Search every path in the virtual file system",
+      group: "Files",
+      glyph: "search",
+      prefix: "find",
+      keywords: ["search", "locate", "filter"],
+      priority: 55,
+      run: (arg) => {
+        this.launch("files", arg ? { query: arg } : { focusSearch: "1" });
+      },
+    });
+
+    this.intents.register({
+      id: "workspace:run",
+      title: "Run shell command",
+      detail: "Execute a command in the terminal",
+      group: "System",
+      glyph: "terminal",
+      prefix: "run",
+      keywords: ["terminal", "exec", "shell", "command"],
+      priority: 50,
+      run: (arg) => {
+        this.launch("terminal", arg ? { command: arg } : {});
+      },
+    });
+
+    this.intents.register({
+      id: "appearance:theme",
+      title: "Switch theme",
+      detail: "theme dark · theme light · theme system",
+      group: "Appearance",
+      glyph: "sun",
+      prefix: "theme",
+      keywords: ["dark", "light", "system", "appearance", "colour"],
+      priority: 40,
+      run: (arg) => {
+        const value = arg.trim().toLowerCase();
+        if (value === "dark" || value === "light" || value === "system") {
+          this.setSettings({ theme: value });
+          this.notify(`Theme set to ${value}.`, "success");
+        } else if (!value) {
+          this.toggleTheme();
+        } else {
+          this.notify('Use "theme dark", "theme light" or "theme system".', "warn");
+        }
+      },
+    });
+
+    this.intents.register({
+      id: "appearance:toggle-theme",
+      title: "Toggle light / dark",
+      group: "Appearance",
+      glyph: "moon",
+      keywords: ["theme", "appearance", "night"],
+      priority: 35,
+      run: () => this.toggleTheme(),
+    });
+
+    this.intents.register({
+      id: "appearance:motion",
+      title: "Toggle reduced motion",
+      group: "Appearance",
+      glyph: "bolt",
+      keywords: ["animation", "accessibility", "motion", "reduce"],
+      priority: 20,
+      run: () => {
+        const reduceMotion = !this.settingsState.reduceMotion;
+        this.setSettings({ reduceMotion });
+        this.notify(reduceMotion ? "Motion reduced." : "Motion restored.", "success");
+      },
+    });
+
+    this.intents.register({
+      id: "process:close",
+      title: "Close current module",
+      group: "Processes",
+      glyph: "close",
+      keywords: ["quit", "exit", "dismiss"],
+      shortcut: "Mod+W",
+      priority: 30,
+      run: () => {
+        const closed = this.closeApp();
+        if (!closed) this.notify("No module is open.", "warn");
+      },
+    });
+
+    this.intents.register({
+      id: "system:reset",
+      title: "Reset workspace…",
+      detail: "Restore seed content — opens Settings",
+      group: "System",
+      glyph: "settings",
+      keywords: ["clear", "erase", "factory", "delete"],
+      priority: 10,
+      run: () => {
+        this.launch("settings", { section: "reset" });
+      },
+    });
+
+    this.intents.register({
+      id: "system:about",
+      title: "About AETHER",
+      detail: `Version ${AETHER_VERSION} · zero runtime dependencies`,
+      group: "System",
+      glyph: "spark",
+      keywords: ["version", "info", "help"],
+      priority: 5,
+      run: () => {
+        this.notify(
+          `AETHER OS ${AETHER_VERSION} — ${this.processes.list().length} modules live, ${this.fs.nodeCount} fs nodes.`,
+          "info",
+        );
+      },
+    });
+
+    this.intents.registerProvider({
+      id: "files",
+      search: (query) => {
+        if (query.trim().length < 2) return [];
+        return this.fs.search(query, 6).map(({ path, node, score }) => ({
+          score: score + 30,
+          indices: [],
+          command: {
+            id: `file:${path}`,
+            title: path,
+            detail:
+              node.kind === "dir"
+                ? "Directory"
+                : `${mediaOf(node.name)} · ${formatRelative(node.updatedAt)}`,
+            group: "Files" as const,
+            glyph: node.kind === "dir" ? "folder" : "file",
+            run: () => {
+              if (node.kind === "dir") {
+                this.launch("files", { path });
+              } else if (mediaOf(node.name) === "json") {
+                this.launch("files", { path });
+              } else {
+                this.launch("notes", { path });
+              }
+            },
+          },
+        }));
+      },
+    });
+  }
+
+  private toggleTheme(): void {
+    const current = this.settingsState.theme;
+    const next = current === "dark" ? "light" : current === "light" ? "dark" : "light";
+    this.setSettings({ theme: next });
+    this.notify(`Theme set to ${next}.`, "success");
+  }
+
+  private readState(): PersistedState | null {
+    if (!this.storage) return null;
+    try {
+      const raw = this.storage.read(STATE_KEY);
+      if (!raw) return null;
+      const parsed: unknown = JSON.parse(raw);
+      if (!isRecord(parsed) || parsed.version !== 1) return null;
+      if (!isRecord(parsed.vfs) || !isRecord(parsed.settings)) return null;
+      return parsed as unknown as PersistedState;
+    } catch (error) {
+      console.warn("[aether] could not read persisted state", error);
+      return null;
+    }
+  }
+
+  private buildState(): PersistedState {
+    const open = [...this.processes.list()].sort((a, b) => a.startedAt - b.startedAt);
+    return {
+      version: 1,
+      settings: { ...this.settingsState },
+      vfs: this.fs.serialize(),
+      session: {
+        openApps: open.map((process) => process.appId),
+        activeApp: this.activeAppId,
+      },
+    };
+  }
+
+  private scheduleSave(): void {
+    if (!this.storage || !this.booted) return;
+    if (this.saveTimer !== undefined) clearTimeout(this.saveTimer);
+    this.saveTimer = setTimeout(() => {
+      this.saveTimer = undefined;
+      this.persistNow();
+    }, SAVE_DEBOUNCE_MS);
+  }
+}
+
+function sanitizeSettings(input: unknown): Settings {
+  const raw = isRecord(input) ? input : {};
+  const theme =
+    raw.theme === "dark" || raw.theme === "light" || raw.theme === "system"
+      ? raw.theme
+      : DEFAULT_SETTINGS.theme;
+  const accent =
+    raw.accent === "signal" ||
+    raw.accent === "cobalt" ||
+    raw.accent === "moss" ||
+    raw.accent === "amber"
+      ? raw.accent
+      : DEFAULT_SETTINGS.accent;
+  const density =
+    raw.density === "compact" || raw.density === "comfortable"
+      ? raw.density
+      : DEFAULT_SETTINGS.density;
+  const mode =
+    raw.mode === "deep" || raw.mode === "command" || raw.mode === "canvas"
+      ? raw.mode
+      : DEFAULT_SETTINGS.mode;
+  return {
+    theme,
+    accent,
+    density,
+    reduceMotion: raw.reduceMotion === true,
+    mode,
+  };
+}
+
+function describeSettingsChange(previous: Settings, next: Settings): string {
+  if (previous.mode !== next.mode) return `Mode → ${next.mode.toUpperCase()}`;
+  if (previous.theme !== next.theme) return `Theme → ${next.theme}`;
+  if (previous.accent !== next.accent) return `Accent → ${next.accent}`;
+  if (previous.density !== next.density) return `Density → ${next.density}`;
+  if (previous.reduceMotion !== next.reduceMotion) {
+    return next.reduceMotion ? "Motion reduced" : "Motion restored";
+  }
+  return "Appearance updated";
+}
+
+function describeFsChange(
+  change: FsChange,
+): { label: string; kind: "create" | "update" | "delete" | "move" } | null {
+  switch (change.type) {
+    case "create":
+      return { label: `Created ${change.path}`, kind: "create" };
+    case "update":
+      return { label: `Edited ${change.path}`, kind: "update" };
+    case "delete":
+      return { label: `Deleted ${change.path}`, kind: "delete" };
+    case "move":
+      return { label: `Moved ${change.from ?? "?"} → ${change.path}`, kind: "move" };
+  }
+}
+
+function sanitizeSession(input: unknown): PersistedSession {
+  const raw = isRecord(input) ? input : {};
+  const openApps = Array.isArray(raw.openApps)
+    ? raw.openApps.filter((item): item is string => typeof item === "string")
+    : [];
+  const activeApp = typeof raw.activeApp === "string" ? raw.activeApp : null;
+  return { openApps, activeApp };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+/** Exposed for the shell: typed access to a filesystem change. */
+export type { FsChange };
