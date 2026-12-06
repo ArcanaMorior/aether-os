@@ -32,6 +32,12 @@ interface PersistedState {
   session: PersistedSession;
 }
 
+export type WorkspaceImportResult =
+  | { ok: true; nodes: number; modules: number }
+  | { ok: false; error: string };
+
+const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
+
 export interface KernelOptions {
   storage?: KeyValueStore | null;
   now?: () => number;
@@ -220,6 +226,58 @@ export class Kernel {
   /** JSON export for backup or inspection from Settings. */
   exportWorkspace(): string {
     return JSON.stringify(this.buildState(), null, 2);
+  }
+
+  /**
+   * Replace the workspace from a JSON export. Validation happens on a probe
+   * filesystem first, so a corrupt file never destroys the current state.
+   */
+  importWorkspace(json: string): WorkspaceImportResult {
+    if (new TextEncoder().encode(json).length > MAX_IMPORT_BYTES) {
+      return { ok: false, error: "File is larger than the 5 MB import limit." };
+    }
+
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(json);
+    } catch {
+      return { ok: false, error: "Not valid JSON." };
+    }
+    if (!isRecord(parsed) || parsed.version !== 1) {
+      return { ok: false, error: "Unsupported workspace version." };
+    }
+    if (!isRecord(parsed.vfs) || !isRecord(parsed.settings)) {
+      return { ok: false, error: "Workspace is missing its filesystem or settings." };
+    }
+
+    const vfs = parsed.vfs as unknown as VfsSnapshot;
+    const settings = sanitizeSettings(parsed.settings);
+    const session = sanitizeSession(parsed.session);
+
+    const probe = new VirtualFileSystem(this.bus, { now: this.now });
+    try {
+      probe.hydrate(vfs);
+    } catch {
+      return { ok: false, error: "Workspace filesystem is malformed." };
+    }
+
+    this.processes.closeAll();
+    this.fs.hydrate(vfs);
+    this.pipes.reset();
+    this.settingsState = settings;
+    this.pendingSession = session;
+    this.bus.emit("settings:change", { ...this.settingsState });
+    this.history.reset("Workspace imported");
+    this.bus.emit("kernel:reset", {});
+
+    const restored = this.restoreSession();
+    if (restored === 0) this.launch("notes");
+    this.scheduleSave();
+    this.notify(
+      `Workspace imported — ${this.fs.nodeCount} nodes, ${restored} modules restored.`,
+      "success",
+    );
+    return { ok: true, nodes: this.fs.nodeCount, modules: restored };
   }
 
   persistNow(): void {

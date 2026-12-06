@@ -11,7 +11,7 @@ runtime dependencies**.
 ```bash
 npm install
 npm run dev        # http://localhost:5173
-npm run verify     # typecheck + 82 tests + production build + gzip budget
+npm run verify     # typecheck + 85 tests + production build + gzip budget
 ```
 
 Node 22.12+ is required by Vite 8. The app targets ES2019 output and modern
@@ -41,11 +41,11 @@ evergreen browsers (Safari 14.1+ / Chrome 80+ / Firefox 78+).
 | Script | What it does |
 | --- | --- |
 | `npm run dev` | Vite dev server with HMR |
-| `npm test` | 82 unit tests (kernel, VFS, pipes, history, SDK, themes, markdown, fuzzy, WCAG contrast) |
+| `npm test` | 85 unit tests (kernel, VFS, pipes, history, SDK, themes, markdown, fuzzy, WCAG contrast) |
 | `npm run typecheck` | `tsc --noEmit` over `src` and `tests` |
 | `npm run build` | Typecheck + production bundle in `dist/` |
 | `npm run budget` | Gzip budget gate over `dist/assets` |
-| `npm run test:e2e` | 16 Playwright tests on Chromium + Firefox against the production build |
+| `npm run test:e2e` | 20 Playwright tests on Chromium + Firefox against the production build |
 | `npm run test:e2e:all` | The same suite on Chromium, Firefox and WebKit (Linux CI) |
 | `npm run test:e2e:ui` | Playwright interactive UI |
 | `npm run verify` | The full local gate: typecheck + unit tests + build + budget |
@@ -67,7 +67,7 @@ state persists in `localStorage` and is flushed on `pagehide`.
 | **Files** | Tree and fuzzy search, directory listing, Markdown/JSON preview, create/rename/copy/move/delete |
 | **Monitor** | Frame rate and frame time, event rate, process table, storage, heap, event stream, JSON frame output |
 | **Terminal** | Real shell over the VFS: `ls cd cat write mkdir rm mv find tree stat open theme clear help`, `echo … > file` |
-| **Settings** | Mode, theme, accent, density, motion, theme packs, workspace export/reset, live counters |
+| **Settings** | Mode, theme, accent, density, motion, theme packs with hover preview, JSON export/import, guarded reset, live counters |
 | **Lab** | The commented reference extension: ports, commands, VFS, halo, local state |
 
 ### Keyboard
@@ -402,12 +402,12 @@ npx playwright install chromium
 `verify` runs:
 
 1. `tsc --noEmit` — strict, `noUncheckedIndexedAccess`, no unused symbols.
-2. `vitest run` — 82 unit tests across event bus, VFS, pipes, history, kernel,
+2. `vitest run` — 85 unit tests across event bus, VFS, pipes, history, kernel,
    markdown, fuzzy matching, SDK contracts, theme packs and WCAG contrast.
 3. `vite build` — production chunks.
 4. `node scripts/check-budget.mjs` — gzip limits, PASS/FAIL per asset.
 
-`test:e2e` starts `vite preview` itself (IPv4, port 4173) and runs 16 Playwright
+`test:e2e` starts `vite preview` itself (IPv4, port 4173) and runs 20 Playwright
 specs on Chromium and Firefox. `test:e2e:all` adds WebKit; it needs the host
 libraries installed by `npx playwright install --with-deps` (the Ubuntu CI does
 this automatically).
@@ -420,6 +420,7 @@ this automatically).
 | `timeline` | edit, restore, branch from the restored state |
 | `modes-halo` | three modes, inspector visibility, caret halo, analyze, save |
 | `themes` | pack + light mode persist across reload |
+| `settings` | export → edit → import, refused malformed import, reset confirm, hover preview |
 | `responsive-fallback` | 390 px without overflow; dialog/clipboard fallbacks |
 | `a11y` | axe-core on boot, intent bar, pipeboard, Settings and Lab |
 
@@ -454,7 +455,7 @@ works; keep the copyright notice.
 ## Known limits
 
 - One module visible at a time (intentional; this is not a window manager).
-- Persistence is `localStorage`; export is JSON, import is not exposed in the UI.
+- Persistence is `localStorage`; JSON export and import are both available in Settings, with validation before replacement.
 - Pipes are session-only by design; they close with their modules.
 - History covers VFS and settings, not process layout.
 - The custom halo uses native selection events, so exotic IME edge cases are not

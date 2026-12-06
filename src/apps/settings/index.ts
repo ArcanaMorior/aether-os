@@ -35,6 +35,8 @@ function mount(ctx: AppContext): () => void {
   const { kernel } = ctx;
   let resetArmed = false;
   let resetTimer: ReturnType<typeof setTimeout> | undefined;
+  let pendingImport: { name: string; text: string } | null = null;
+  let importTimer: ReturnType<typeof setTimeout> | undefined;
 
   const themeGroup = el("div", { className: "segmented", attrs: { role: "group", "aria-label": "Theme" } });
   const densityGroup = el("div", {
@@ -58,8 +60,21 @@ function mount(ctx: AppContext): () => void {
   });
   const exportBtn = el("button", {
     className: "btn",
-    html: `${icon("save", 14)}<span>Export JSON</span>`,
+    html: `${icon("download", 14)}<span>Export JSON</span>`,
     attrs: { type: "button" },
+  });
+  const importBtn = el("button", {
+    className: "btn",
+    html: `${icon("upload", 14)}<span>Import JSON…</span>`,
+    attrs: { type: "button" },
+  });
+  const fileInput = el("input", {
+    className: "settings-file-input",
+    attrs: { type: "file", accept: "application/json,.json", hidden: true },
+  });
+  const importStatus = el("p", {
+    className: "settings-import-status faint",
+    attrs: { role: "status", "aria-live": "polite" },
   });
   const resetSection = el("section", { className: "settings-card settings-danger" }, []);
   const aboutEl = el("div", { className: "settings-about" });
@@ -161,6 +176,20 @@ function mount(ctx: AppContext): () => void {
       el("span", { className: "accent-check", html: icon("check", 13) }),
     ]);
     button.setAttribute("aria-pressed", "false");
+    button.setAttribute(
+      "aria-label",
+      `${pack.label} theme pack. ${pack.description}`,
+    );
+    const preview = (): void => {
+      if (activePack !== pack.id) applyThemePack(pack.id, currentAppearance());
+    };
+    const restore = (): void => {
+      applyThemePack(activePack, currentAppearance());
+    };
+    button.addEventListener("pointerenter", preview);
+    button.addEventListener("pointerleave", restore);
+    button.addEventListener("focus", preview);
+    button.addEventListener("blur", restore);
     button.addEventListener("click", () => {
       activePack = pack.id;
       saveThemePack(pack.id);
@@ -178,11 +207,58 @@ function mount(ctx: AppContext): () => void {
   }
   syncPacks();
 
+  const clearPendingImport = (): void => {
+    pendingImport = null;
+    if (importTimer !== undefined) clearTimeout(importTimer);
+    importTimer = undefined;
+    importBtn.removeAttribute("data-variant");
+    importBtn.innerHTML = `${icon("upload", 14)}<span>Import JSON…</span>`;
+    importStatus.textContent = "";
+  };
+
+  importBtn.addEventListener("click", () => {
+    if (!pendingImport) {
+      fileInput.click();
+      return;
+    }
+    const snapshot = pendingImport;
+    clearPendingImport();
+    const result = kernel.importWorkspace(snapshot.text);
+    if (!result.ok) {
+      importStatus.textContent = `Import failed: ${result.error}`;
+      kernel.notify(`Import failed: ${result.error}`, "error");
+    }
+  });
+
+  fileInput.addEventListener("change", async () => {
+    const file = fileInput.files?.[0];
+    fileInput.value = "";
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      importStatus.textContent = "That file is larger than the 5 MB import limit.";
+      kernel.notify("Import failed: file is larger than 5 MB.", "error");
+      return;
+    }
+    try {
+      const text = await readTextFile(file);
+      pendingImport = { name: file.name, text };
+      importBtn.dataset.variant = "danger";
+      importBtn.innerHTML = `${icon("alert", 14)}<span>Replace with ${file.name}?</span>`;
+      importStatus.textContent =
+        "Click again to replace the current workspace. Export a backup first if it matters.";
+      if (importTimer !== undefined) clearTimeout(importTimer);
+      importTimer = setTimeout(clearPendingImport, 7000);
+    } catch {
+      importStatus.textContent = "Could not read that file.";
+      kernel.notify("Import failed: the file could not be read.", "error");
+    }
+  });
+
   resetBtn.addEventListener("click", () => {
     if (!resetArmed) {
       resetArmed = true;
       resetBtn.dataset.variant = "danger";
-      resetBtn.innerHTML = `${icon("alert", 14)}<span>Confirm: erase and reseed</span>`;
+      resetBtn.innerHTML = `${icon("alert", 14)}<span>Confirm reset: erase everything</span>`;
       if (resetTimer !== undefined) clearTimeout(resetTimer);
       resetTimer = setTimeout(() => {
         resetArmed = false;
@@ -215,13 +291,19 @@ function mount(ctx: AppContext): () => void {
 
   resetSection.append(
     el("div", { className: "settings-card-head" }, [
-      el("span", { className: "micro", text: "Danger zone" }),
+      el("span", { className: "micro", text: "Data & danger zone" }),
     ]),
+    el("p", {
+      className: "settings-copy",
+      text: "Export a JSON backup, or import one. Import replaces the whole virtual file system and the session; it asks for a second click and never accepts a malformed or oversized file.",
+    }),
+    el("div", { className: "settings-actions" }, [exportBtn, importBtn, fileInput]),
+    importStatus,
     el("p", {
       className: "settings-copy",
       text: "Reset replaces the entire virtual file system with the seed content and restores default appearance. It cannot be undone; export first if the workspace matters.",
     }),
-    el("div", { className: "settings-actions" }, [exportBtn, resetBtn]),
+    el("div", { className: "settings-actions" }, [resetBtn]),
   );
 
   const root = el("div", { className: "app settings-app" }, [
@@ -379,7 +461,7 @@ function mount(ctx: AppContext): () => void {
       ]),
       el("div", {}, [
         el("span", { className: "micro", text: "Modules" }),
-        el("p", { className: "mono", text: "notes · files · monitor · terminal · settings" }),
+        el("p", { className: "mono", text: "notes · files · monitor · terminal · settings · lab" }),
       ]),
     ]),
     el("p", { className: "settings-hint", text: "Press ? anywhere outside a text field for the full keymap." }),
@@ -416,9 +498,20 @@ function mount(ctx: AppContext): () => void {
 
   return () => {
     if (resetTimer !== undefined) clearTimeout(resetTimer);
+    if (importTimer !== undefined) clearTimeout(importTimer);
     offSettings();
     offProcess();
   };
+}
+
+function readTextFile(file: File): Promise<string> {
+  if (typeof file.text === "function") return file.text();
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result ?? ""));
+    reader.onerror = () => reject(reader.error ?? new Error("Read failed"));
+    reader.readAsText(file);
+  });
 }
 
 export const module: AppModule = { mount };

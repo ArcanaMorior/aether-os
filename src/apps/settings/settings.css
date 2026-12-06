@@ -332,6 +332,23 @@
   margin-top: var(--space-4);
 }
 
+.settings-file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.settings-import-status {
+  line-height: 1.6;
+}
+
+.settings-import-status:empty {
+  display: none;
+}
+
 .settings-danger {
   border-color: color-mix(in srgb, var(--danger) 26%, var(--line));
 }

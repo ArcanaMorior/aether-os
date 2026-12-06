@@ -79,4 +79,53 @@ describe("Kernel", () => {
     expect(kernel.pipes.getState().links).toHaveLength(0);
     expect(kernel.history.timeline().entries).toHaveLength(1);
   });
+
+  it("exports and imports a workspace without reseeding", () => {
+    const source = booted();
+    source.fs.write("/notes/Imported.md", "# From export");
+    source.fs.mkdir("/projects/archive", { recursive: true });
+    source.setSettings({ accent: "moss", mode: "canvas", density: "compact" });
+    const json = source.exportWorkspace();
+
+    const target = booted();
+    target.fs.write("/notes/Should disappear.md", "# old");
+    const result = target.importWorkspace(json);
+
+    expect(result.ok).toBe(true);
+    expect(target.fs.read("/notes/Imported.md")).toBe("# From export");
+    expect(target.fs.exists("/notes/Should disappear.md")).toBe(false);
+    expect(target.fs.exists("/projects/archive")).toBe(true);
+    expect(target.settings.accent).toBe("moss");
+    expect(target.settings.mode).toBe("canvas");
+    expect(target.settings.density).toBe("compact");
+    expect(target.history.timeline().entries).toHaveLength(1);
+  });
+
+  it("rejects malformed imports without touching the current workspace", () => {
+    const kernel = booted();
+    kernel.fs.write("/notes/keep.md", "keep me");
+    const before = kernel.exportWorkspace();
+
+    for (const bad of ["{", '{"version":2}', '{"version":1,"settings":{},"vfs":{}}']) {
+      const result = kernel.importWorkspace(bad);
+      expect(result.ok).toBe(false);
+      if (!result.ok) expect(result.error.length).toBeGreaterThan(4);
+      expect(kernel.fs.read("/notes/keep.md")).toBe("keep me");
+    }
+
+    expect(JSON.parse(kernel.exportWorkspace()).vfs.nodes.length).toBe(
+      JSON.parse(before).vfs.nodes.length,
+    );
+  });
+
+  it("rejects an import that breaks the filesystem tree", () => {
+    const kernel = booted();
+    const payload = JSON.parse(kernel.exportWorkspace());
+    payload.vfs.nodes = payload.vfs.nodes.filter(
+      (node: { id: string }) => node.id !== "root",
+    );
+    const result = kernel.importWorkspace(JSON.stringify(payload));
+    expect(result.ok).toBe(false);
+    expect(kernel.fs.exists("/notes/Welcome.md")).toBe(true);
+  });
 });

@@ -50,9 +50,10 @@ Only these keys are accepted:
 ```
 
 Anything else throws from `defineTheme`, so a typo cannot silently ship a broken
-theme. The pack appears automatically in Settings → Theme pack. The selection is
-saved under `aether.theme.pack` and re-applied on boot and when dark/light
-changes.
+theme. The pack appears automatically in Settings → Theme pack. Hovering or
+focusing a pack previews it live; leaving restores the committed pack. Clicking
+commits the choice, saved under `aether.theme.pack` and re-applied on boot and
+when dark/light changes.
 
 If you build a standalone plugin, validate the object first:
 
