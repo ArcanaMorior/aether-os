@@ -396,6 +396,60 @@ export function registerIntents(wiring: CommandWiring): void {
     },
   });
   kernel.intents.register({
+    id: "system:bridge",
+    title: t("Local bridge"),
+    detail: t("bridge <token> pairs this workspace with the local daemon"),
+    group: "System",
+    glyph: "terminal",
+    keywords: ["bridge", "shell", "terminal", "exec", "git", "local", "pair"],
+    prefix: "bridge",
+    priority: 11,
+    run: (arg) => {
+      void (async () => {
+        const { bridgeState, pairBridge, unpairBridge } = await import("@/design/bridge");
+        const token = arg.trim();
+        if (!token) {
+          const state = await bridgeState();
+          if (!state.available) {
+            kernel.notify(t("No bridge on 127.0.0.1:{port}. Start it with `node bridge/aether-bridge.mjs`.", { port: state.port }), "info");
+            return;
+          }
+          kernel.notify(
+            state.paired
+              ? t("Bridge running · {count} command(s) allowed · paired.", { count: state.commands })
+              : t("Bridge running · {count} command(s) allowed · not paired.", { count: state.commands }),
+            state.paired ? "success" : "warn",
+          );
+          return;
+        }
+        if (token === "off" || token === "unpair") {
+          unpairBridge();
+          kernel.notify(t("Bridge unpaired."), "info");
+          return;
+        }
+        const paired = pairBridge(token);
+        kernel.notify(
+          paired ? t("Bridge paired. Try `!ls` in the terminal.") : t("That does not look like a bridge token."),
+          paired ? "success" : "warn",
+        );
+      })();
+    },
+  });
+  kernel.intents.register({
+    id: "system:why",
+    title: t("Why did this change?"),
+    detail: t("Every write with the rule, session or person behind it"),
+    group: "System",
+    glyph: "info",
+    keywords: ["why", "audit", "provenance", "history", "cause", "who", "changed"],
+    prefix: "why",
+    prefixAliases: ["perché"],
+    priority: 12,
+    run: (arg) => {
+      void import("./audit-panel").then(({ openAudit }) => openAudit(kernel, arg.trim()));
+    },
+  });
+  kernel.intents.register({
     id: "system:link",
     title: t("Linked sessions"),
     detail: t("See which windows share this workspace"),

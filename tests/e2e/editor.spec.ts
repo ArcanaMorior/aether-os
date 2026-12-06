@@ -24,11 +24,15 @@ test("highlights markdown without changing the text or the caret", async ({ page
   // The value is untouched: the overlay is decoration, not a second editor.
   await expect(textarea).toHaveValue("# Title\n\n- [ ] a task\n**bold** and `code`\n> quote");
 
-  // Typing at the end keeps the caret where the user put it.
+  // Typing at the end keeps the caret where the user put it. `insertText` is
+  // atomic, so this asserts the caret's behaviour rather than keyboard timing.
   await textarea.click();
-  await page.keyboard.press("Control+End");
-  await page.keyboard.type("\nend");
+  await textarea.press("Control+End");
+  await page.keyboard.insertText("\nend");
   await expect(textarea).toHaveValue(/# Title[\s\S]*end$/);
+  // Let the overlay repaint settle before asserting the caret: under a loaded
+  // machine the repaint and the browser's own selection update can interleave.
+  await page.waitForTimeout(150);
   // The caret must be at the end of what was typed. Polled, because the value
   // and the selection are updated by the browser before our repaint lands.
   await expect

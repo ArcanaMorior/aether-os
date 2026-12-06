@@ -53,6 +53,8 @@ export interface LinkDeps {
   fs: LinkFs;
   setSettings: (patch: Partial<Settings>) => void;
   notify?: (message: string, tone: ToastTone) => void;
+  /** Wraps a mirrored write so the audit says where it came from. */
+  withCause?: (fn: () => void) => void;
   now?: () => number;
 }
 
@@ -253,6 +255,12 @@ export class SessionLink {
   }
 
   private applyOp(op: LinkOp, peerId: string): void {
+    const apply = (): void => this.applyOpInner(op, peerId);
+    if (this.deps.withCause) this.deps.withCause(apply);
+    else apply();
+  }
+
+  private applyOpInner(op: LinkOp, peerId: string): void {
     switch (op.op) {
       case "write":
         this.applyWrite(op, peerId);

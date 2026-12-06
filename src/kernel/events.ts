@@ -32,5 +32,6 @@ export interface KernelEventMap {
   "recipes:change": { count: number; live: number };
   "rules:change": { count: number; enabled: number };
   "rule:fired": { id: string; name: string; at: number; path?: string };
+  "audit:write": { entry: import("./audit").AuditEntry };
   "recipe:live": { id: string; name: string; preview: string; at: number; filtered: boolean };
 }

@@ -182,6 +182,48 @@ function mount(ctx: AppContext): () => void {
     historyCursor = -1;
     commandCount += 1;
 
+    // `!command` runs on the real machine through the bridge, if it is paired.
+    if (line.startsWith("!")) {
+      const command = line.slice(1).trim();
+      if (!command) {
+        fail(t("Usage: !<command> — runs through the local bridge."));
+        finishCommand();
+        return;
+      }
+      void (async () => {
+        const { bridgeExec, bridgeState } = await import("@/design/bridge");
+        const state = await bridgeState();
+        if (!state.available) {
+          fail(t("The bridge is not running. See bridge/README.md."));
+          finishCommand();
+          return;
+        }
+        if (!state.paired) {
+          fail(t("The bridge is running but not paired: run `bridge <token>`."));
+          finishCommand();
+          return;
+        }
+        // The bridge runs in its own working directory: a browser tab has no
+        // host path to offer, and pretending otherwise would be a lie.
+        const outcome = await bridgeExec(command);
+        if (!outcome.ok) {
+          fail(outcome.error);
+          finishCommand();
+          return;
+        }
+        const { result } = outcome;
+        for (const chunk of result.stdout.split("\n")) if (chunk) print(chunk);
+        for (const chunk of result.stderr.split("\n")) if (chunk) print(chunk, "error");
+        print(
+          `$ ${command} → ${result.code} · ${result.ms}ms`,
+          result.code === 0 ? "success" : "error",
+        );
+        updateWidgets();
+        finishCommand();
+      })();
+      return;
+    }
+
     const redirect = parseRedirect(line);
     if (redirect) {
       const target = resolvePathArg(cwd, redirect.target);

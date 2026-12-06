@@ -19,6 +19,9 @@ import {
 import { PipeHub } from "./pipes";
 import { RecipeBook } from "./recipes";
 import { RuleBook, type Rule, type RuleContext } from "./rules";
+import { WorkspaceIndex } from "./query";
+import { AuditLog, type Cause } from "./audit";
+import { CapabilityBook } from "./capabilities";
 import { ProcessManager } from "./processes";
 import { seedWorkspace } from "./seed";
 import { mediaOf, VirtualFileSystem, type VfsSnapshot } from "./vfs";
@@ -74,6 +77,12 @@ export class Kernel {
   readonly history: History;
   readonly recipes: RecipeBook;
   readonly rules: RuleBook;
+  /** Query index over the workspace; answers `tag:`, `state:`, `since:`. */
+  readonly index: WorkspaceIndex;
+  /** Every write with its cause: the answer to "why did this change?". */
+  readonly audit = new AuditLog();
+  /** Who may write where: `/system/capabilities.json`. */
+  readonly capabilities: CapabilityBook;
   readonly link: SessionLink;
   readonly startedAt: number;
 
@@ -111,6 +120,8 @@ export class Kernel {
         live: this.recipes.liveRecipes().length,
       });
     });
+    this.index = new WorkspaceIndex(this.fs, this.now);
+    this.capabilities = new CapabilityBook(this.fs);
     this.rules = new RuleBook(this.fs, () => {
       this.bus.emit("rules:change", {
         count: this.rules.list().length,
@@ -124,12 +135,30 @@ export class Kernel {
         fs: this.fs,
         setSettings: (patch) => this.setSettings(patch),
         notify: (message, tone) => this.notify(message, tone),
+        withCause: (fn) => this.withCause({ source: "link" }, fn),
         now: this.now,
       },
       options.link === false ? { enabled: false } : options.link,
     );
 
     this.bus.on("fs:change", (change) => {
+      const bytes = (() => {
+        try {
+          const node = this.fs.stat(change.path);
+          return node && node.kind === "file" ? node.content.length : 0;
+        } catch {
+          return 0;
+        }
+      })();
+      const entry = this.audit.record({
+        at: this.now(),
+        path: change.path,
+        kind: change.type,
+        bytes,
+        cause: { ...this.cause },
+      });
+      this.bus.emit("audit:write", { entry });
+      this.scheduleIndex(change.path);
       this.scheduleSave();
       const described = describeFsChange(change);
       if (described) this.history.schedule(described.label, described.kind);
@@ -159,6 +188,20 @@ export class Kernel {
   }
 
   /** Hydrate persisted state (or seed) and publish built-in intents. */
+  private cause: Cause = { source: "user" };
+  private indexTimer: ReturnType<typeof setTimeout> | undefined;
+  private indexPath = "";
+
+  /** Re-indexes the file that changed, once the editing burst is over. */
+  private scheduleIndex(path: string): void {
+    this.indexPath = path;
+    if (this.indexTimer !== undefined) clearTimeout(this.indexTimer);
+    this.indexTimer = setTimeout(() => {
+      this.indexTimer = undefined;
+      this.index.touch(this.indexPath);
+    }, 500);
+  }
+
   boot(): void {
     const restored = this.readState();
     if (restored) {
@@ -176,6 +219,8 @@ export class Kernel {
 
     this.recipes.load();
     this.rules.load();
+    this.capabilities.load();
+    this.index.schedule();
     this.registerBuiltins();
     this.history.reset(t("Workspace ready"));
     this.booted = true;
@@ -294,6 +339,20 @@ export class Kernel {
    * loaded after boot: the map and the event stay here so the dock needs no
    * knowledge of who filled them.
    */
+  /**
+   * Runs `fn` with a cause attached, so every write it makes is attributed.
+   * Nested causes are restored, not lost.
+   */
+  withCause<T>(cause: Cause, fn: () => T): T {
+    const previous = this.cause;
+    this.cause = cause;
+    try {
+      return fn();
+    } finally {
+      this.cause = previous;
+    }
+  }
+
   /** Called by the rule runner: the workspace-wide record of a decision. */
   recordRuleFired(rule: Rule, context: RuleContext): void {
     this.bus.emit("rule:fired", {
@@ -384,6 +443,8 @@ export class Kernel {
     this.history.reset(t("Workspace imported"));
     this.recipes.load();
     this.rules.load();
+    this.capabilities.load();
+    this.index.rebuild();
     this.bus.emit("kernel:reset", {});
 
     const restored = this.restoreSession();
@@ -459,6 +520,8 @@ export class Kernel {
     this.history.reset(t("Workspace reset"));
     this.recipes.load();
     this.rules.load();
+    this.capabilities.load();
+    this.index.rebuild();
     this.bus.emit("kernel:reset", {});
     this.notify(t("Workspace reset. Seed content restored."), "success");
     this.launch("notes", { path: "/notes/Welcome.md" });
@@ -681,6 +744,28 @@ export class Kernel {
           }),
           "info",
         );
+      },
+    });
+
+    this.intents.registerProvider({
+      id: "query",
+      search: (query) => {
+        if (!/\s*[a-z]+:|#\S/.test(query) || query.trim().length < 3) return [];
+        return this.index.search(query, 6).map((hit) => ({
+          score: 90 + Math.min(40, hit.score),
+          indices: [],
+          command: {
+            id: `query:${hit.path}`,
+            title: hit.path,
+            detail: hit.snippet,
+            group: "Files" as const,
+            glyph: "search" as const,
+            run: () => {
+              if (/\.(md|markdown|txt)$/i.test(hit.path)) this.launch("notes", { path: hit.path });
+              else this.launch("files", { path: hit.path });
+            },
+          },
+        }));
       },
     });
 

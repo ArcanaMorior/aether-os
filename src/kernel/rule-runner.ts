@@ -45,6 +45,11 @@ export function attachRules(kernel: Kernel): () => void {
   const runAction = (rule: Rule, action: RuleAction, context: RuleContext): void => {
     switch (action.kind) {
       case "append": {
+        const allowed = kernel.capabilities.check(`rule:${rule.name}`, action.path);
+        if (!allowed.ok) {
+          kernel.notify(`Rule "${rule.name}" blocked: ${allowed.reason}.`, "warn");
+          return;
+        }
         const text = renderTemplate(action.template, context);
         const existing = kernel.fs.exists(action.path) ? kernel.fs.read(action.path) : "";
         const separator = existing.length === 0 || existing.endsWith("\n") ? "" : "\n";
@@ -57,6 +62,11 @@ export function attachRules(kernel: Kernel): () => void {
         return;
       }
       case "write": {
+        const allowed = kernel.capabilities.check(`rule:${rule.name}`, action.path);
+        if (!allowed.ok) {
+          kernel.notify(`Rule "${rule.name}" blocked: ${allowed.reason}.`, "warn");
+          return;
+        }
         state.selfWrites.add(action.path);
         try {
           kernel.fs.write(action.path, renderTemplate(action.template, context), { createParents: true });
@@ -102,7 +112,8 @@ export function attachRules(kernel: Kernel): () => void {
       for (const action of rule.actions) {
         state.windowActions += 1;
         try {
-          runAction(rule, action, context);
+          // The write is attributed to the rule, not to "the user".
+          kernel.withCause({ source: "rule", name: rule.name }, () => runAction(rule, action, context));
         } catch (error) {
           kernel.notify(`Rule "${rule.name}" failed: ${(error as Error).message}`, "error");
         }

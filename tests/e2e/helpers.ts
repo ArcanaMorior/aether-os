@@ -1,12 +1,19 @@
 import { expect, type Page } from "@playwright/test";
 
-/** Collects console errors and uncaught exceptions for one page. */
-export function errorGuard(page: Page): () => void {
+/**
+ * Collects console errors and uncaught exceptions for one page.
+ * `ignore` drops known, expected noise (a probe against a closed port).
+ */
+export function errorGuard(page: Page, options: { ignore?: RegExp[] } = {}): () => void {
   const errors: string[] = [];
+  const ignore = options.ignore ?? [];
+  const keep = (text: string): boolean => !ignore.some((pattern) => pattern.test(text));
   page.on("console", (message) => {
-    if (message.type() === "error") errors.push(`console: ${message.text()}`);
+    if (message.type() === "error" && keep(message.text())) errors.push(`console: ${message.text()}`);
   });
-  page.on("pageerror", (error) => errors.push(`pageerror: ${error.message}`));
+  page.on("pageerror", (error) => {
+    if (keep(error.message)) errors.push(`pageerror: ${error.message}`);
+  });
   return () => {
     expect(errors, "browser errors").toEqual([]);
   };

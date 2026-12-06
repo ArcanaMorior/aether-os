@@ -114,3 +114,37 @@ describe("rule runner", () => {
     expect(fired).toEqual([]);
   });
 });
+
+describe("rule capabilities", () => {
+  it("refuses a write outside the policy, and says why", () => {
+    const clock = { now: 2_000_000 };
+    const kernel = new Kernel({ link: false, now: () => clock.now });
+    kernel.boot();
+    const toasts: string[] = [];
+    kernel.bus.on("toast", (event) => toasts.push(event.message));
+    const detach = attachRules(kernel);
+
+    kernel.capabilities.save({ allow: { "rule:Bounded": ["/notes/**"] }, openByDefault: false });
+    kernel.rules.save({
+      name: "Bounded",
+      when: { on: "fs:change", path: "/notes/**" },
+      actions: [{ kind: "append", path: "/secrets/leak.md", template: "{text}" }],
+    });
+
+    kernel.fs.write("/notes/in.md", "secret", { createParents: true });
+    expect(kernel.fs.exists("/secrets/leak.md")).toBe(false);
+    expect(toasts.some((message) => message.includes("blocked"))).toBe(true);
+
+    // The same rule writing inside its surface still works.
+    kernel.rules.save({
+      name: "Allowed",
+      when: { on: "fs:change", path: "/notes/**" },
+      actions: [{ kind: "append", path: "/notes/inbox.md", template: "- {text}" }],
+    });
+    kernel.capabilities.save({ allow: { "rule:Bounded": ["/notes/**"], "rule:Allowed": ["/notes/**"] }, openByDefault: false });
+    clock.now += 1_000;
+    kernel.fs.write("/notes/again.md", "legit", { createParents: true });
+    expect(kernel.fs.read("/notes/inbox.md")).toContain("legit");
+    detach();
+  });
+});

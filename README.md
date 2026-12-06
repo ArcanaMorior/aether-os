@@ -54,6 +54,13 @@ Screenshots come from the production build. Regenerate them with
   named tool and run tomorrow from the intent bar. Mark it **live** and it runs
   on every publish with its target module closed, showing its output in the dock
   — the desktop stops being "apps you open" and becomes "flows you switched on".
+- **Ask, don't browse.** `tag:#oggi state:open since:7d` in the intent bar is a
+  query over the whole workspace, answered by an incremental index — the same
+  engine that will make views and pipe sources.
+- **Every write has an owner.** `why` lists every change with its cause: a
+  person, a rule, another session, a recipe. No desktop answers that.
+- **Rules that cannot run wild.** Automation writes are checked against
+  `/system/capabilities.json`; an actor with no entry is refused, not trusted.
 - **An editor that holds a real file.** Markdown highlighting drawn behind a
   native textarea, find-in-note, and above 300k characters the editor stops
   holding the document and holds a *window* of it: a 2 MB note types at ~16 ms
@@ -94,11 +101,11 @@ Screenshots come from the production build. Regenerate them with
 | Script | What it does |
 | --- | --- |
 | `npm run dev` | Vite dev server with HMR |
-| `npm test` | 242 unit tests (kernel, VFS, pipes and operators, history, links, merge, mount, disk, store, crypto, bundles, identity, counters, SDK, themes, markdown, fuzzy, WCAG contrast) |
+| `npm test` | 276 unit tests (kernel, VFS, pipes and operators, history, links, merge, mount, disk, store, crypto, bundles, identity, counters, SDK, themes, markdown, fuzzy, WCAG contrast) |
 | `npm run typecheck` | `tsc --noEmit` over `src` and `tests` |
 | `npm run build` | Typecheck + production bundle in `dist/` |
 | `npm run budget` | Gzip budget gate over `dist/assets` |
-| `npm run test:e2e` | 73 Playwright tests on Chromium + Firefox against the production build |
+| `npm run test:e2e` | 77 Playwright tests on Chromium + Firefox against the production build |
 | `npm run test:e2e:all` | The same suite on Chromium, Firefox and WebKit (Linux CI) |
 | `npm run test:e2e:ui` | Playwright interactive UI |
 | `npm run verify` | The full local gate: typecheck + unit tests + build + budget |
@@ -366,7 +373,67 @@ tab. Autosave waits 1.2s instead of 450 ms, and the pipe publishes on a longer
 debounce, because a two-megabyte string through the bus per pause is a second
 freeze pretending to be a feature.
 
-### 13. Rules: the step from dataflow to decisions
+### 13. Asking the workspace a question
+
+```
+tag:#oggi state:open since:7d        # what is left, from the last week
+path:/projects/** has:link           # everything that points somewhere
+text:"contratto" since:2026-01-01    # everything that mentions it this year
+```
+
+The intent bar understands fields, not just words: `tag:`, `path:`, `state:`,
+`since:`, `has:`, `text:`. Each file is indexed once — tags, open and closed
+tasks, links, modification time — and the index grows in 8 ms idle slices, so it
+never competes with the first paint. A change re-indexes exactly one path, after
+a 500 ms debounce.
+
+Fuzzy words still work: the query provider only takes over when a field or a
+`#tag` appears, so the ordinary "open files" reflex is untouched.
+
+### 14. Every write has an owner
+
+`why` (or `why /notes/Tetto.md`) lists the recent writes with their cause. The
+kernel carries a cause with every mutation — `user`, `rule:<name>`,
+`link` (another session), `recipe:<name>`, `import`, `module:<id>` — because all
+writes go through one place, and the cause is a stack, not a heuristic.
+
+That is the answer to a question no desktop answers at the app level: not *what*
+changed, but **who** changed it. When a note gains a line you did not write, the
+panel says `rule · Oggi`, and the rule's name is one click from its definition.
+
+### 15. Capabilities: automation with a leash
+
+`/system/capabilities.json` maps actors to the paths they may write:
+
+```json
+{ "allow": { "rule:Oggi": ["/notes/**"], "rule:Triage": ["/notes/**", "/projects/**"] },
+  "openByDefault": false }
+```
+
+A rule that reaches outside its surface is refused and *says so*, and nothing is
+written — tested both ways (allowed inside, blocked outside). `openByDefault` is
+on until you turn it off, because a policy that silently denies everything on
+first run would be worse than a policy you can read. Modules still use the
+kernel's filesystem directly; the guarded per-module facade is the next step, and
+the README says so instead of implying otherwise.
+
+### 16. The bridge: the one part that leaves the tab
+
+`bridge/aether-bridge.mjs` is a zero-dependency daemon on `127.0.0.1` that runs
+the commands *you* allowed, and nothing else:
+
+- binds loopback only, needs a bearer token from `~/.aether/bridge-token` (0600);
+- **empty allowlist = nothing runs**; prefixes are literal strings, not regexes;
+- one command, no chaining: `;`, `&&`, `|`, `$()`, backticks and redirections are
+  refused, because a prefix match must not smuggle a second program;
+- 20 s timeout, 1 MB output cap, CORS only for `localhost` origins.
+
+Pair it with `bridge <token>` in the intent bar, then `!git status` in the
+terminal runs on the real machine and prints the real output. It is the one place
+where this system touches the computer instead of a browser tab, and it is
+deliberately the hardest thing to switch on.
+
+### 17. Rules: the step from dataflow to decisions
 
 A flow moves data; a rule decides. A rule is a trigger (`on`, optional path
 pattern, optional text, optional change kind), one to four actions (`append`,
@@ -389,7 +456,7 @@ is evaluated, so a rule can produce text but never execute it.
 The evaluation primitives live in `kernel/rule-engine.ts`, loaded by the runner
 after boot; the rule book itself is kernel state, like recipes.
 
-### 14. The time axis
+### 18. The time axis
 
 The timeline is not a dialog you open; a dialog is a place you go, and going
 somewhere costs a context switch. It is an 18px rail between the stage and the
@@ -404,7 +471,7 @@ intent console:
 - The rail reports the live distance: `3 node(s) differ` is the diff between
   where you are and where you are looking.
 
-### 15. Recipes, not macros
+### 19. Recipes, not macros
 
 A link is a wire; a recipe is a **tool**. Connect two ports, give the chain its
 operators, press save: the composition lands in `/system/recipes.json`, which
@@ -412,7 +479,7 @@ means it travels with the workspace, exports in a bundle, and appears in the
 timeline like any other state. `recipe <name>` from the intent bar wires and
 applies it — no app to open, no settings to re-find.
 
-### 16. Installable, offline, intent-aware
+### 20. Installable, offline, intent-aware
 
 `public/sw.js` is a hand-written worker with no build plugin: the shell is
 precached at install, hashed chunks are cached stale-while-revalidate, and a
@@ -440,6 +507,9 @@ src/
 │   ├── history.ts          diff snapshots, restore, branching
 │   ├── link.ts             linked sessions: BroadcastChannel mirror + presence
 │   ├── digest.ts           workspace task scan + in-place toggle
+│   ├── query.ts            query parser + incremental workspace index
+│   ├── audit.ts            every write with its cause
+│   ├── capabilities.ts     who may write where
 │   ├── merge.ts            three-way line merge: ancestors, markers, convergence
 │   └── pipe-ops.ts         the operator language a link can run
 │   ├── persistence.ts      envelope version, schema migration
@@ -479,7 +549,8 @@ src/
 ├── sdk/index.ts            defineApp, defineCommand, defineTheme
 ├── shared/                 pure types, utilities, fuzzy, markdown, storage
 │   └── disk.ts             import names, text detection, collision-free naming
-└── public/                 manifest, service worker, icons (served as-is)
+├── public/                 manifest, service worker, icons (served as-is)
+└── bridge/                 the loopback daemon: allowlisted commands only
 ```
 
 Rules:
@@ -724,7 +795,7 @@ npx playwright install chromium
 `verify` runs:
 
 1. `tsc --noEmit` — strict, `noUncheckedIndexedAccess`, no unused symbols.
-2. `vitest run` — 242 unit tests across event bus, VFS, pipes and their
+2. `vitest run` — 276 unit tests across event bus, VFS, pipes and their
    operators, history, linked sessions and their three-way merge, folder-mount
    rules, disk import, the IndexedDB store, at-rest encryption, signed bundles,
    device identity, recipes and their live runner, rules and their runner, the
@@ -758,7 +829,7 @@ interface. WebKit is
 run for correctness, not for this contract: the same code reports ~4x the frame
 time there on Linux, which says more about the build than about the interface.
 
-`test:e2e` starts `vite preview` itself (IPv4, port 4173) and runs 73 Playwright
+`test:e2e` starts `vite preview` itself (IPv4, port 4173) and runs 77 Playwright
 specs on Chromium and Firefox. `test:e2e:all` adds WebKit; it needs the host
 libraries installed by `npx playwright install --with-deps` (the Ubuntu CI does
 this automatically).
