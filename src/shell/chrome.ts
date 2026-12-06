@@ -11,6 +11,7 @@ export interface ChromeActions {
   cycleMode: () => void;
   openPipeboard: () => void;
   openTimeline: () => void;
+  openLink: () => void;
 }
 
 /** Every element the shell re-renders, handed back once instead of re-queried. */
@@ -31,6 +32,8 @@ export interface ChromeRefs {
   modeLabel: HTMLElement;
   pipesCount: HTMLElement;
   historyCount: HTMLElement;
+  linkCount: HTMLElement;
+  linkBtn: HTMLButtonElement;
   clockTime: HTMLElement;
   clockDay: HTMLElement;
   railFoot: HTMLElement;
@@ -125,6 +128,22 @@ export function buildChrome(
   ]);
   historyBtn.addEventListener("click", () => actions.openTimeline());
 
+  const linkCount = el("span", { className: "tool-count mono", text: "0" });
+  const linkBtn = el("button", {
+    className: "tool-chip link-chip",
+    attrs: {
+      type: "button",
+      title: t("Sessions sharing this workspace"),
+      "aria-label": t("Sessions sharing this workspace"),
+    },
+    dataset: { tool: "link", state: "solo" },
+  }, [
+    el("span", { className: "tool-glyph", html: icon("link", 13) }),
+    el("span", { className: "tool-label", text: t("Link") }),
+    linkCount,
+  ]);
+  linkBtn.addEventListener("click", () => actions.openLink());
+
   const header = el("header", { className: "masthead" }, [
     brand,
     trace,
@@ -132,6 +151,7 @@ export function buildChrome(
       modeBtn,
       pipesBtn,
       historyBtn,
+      linkBtn,
       themeBtn,
       el("div", { className: "clock" }, [clockTime, clockDay]),
       el("span", {
@@ -255,6 +275,8 @@ export function buildChrome(
     modeLabel,
     pipesCount,
     historyCount,
+    linkCount,
+    linkBtn,
     clockTime,
     clockDay,
     railFoot,

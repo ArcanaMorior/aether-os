@@ -54,6 +54,7 @@ src/
 - **Workspace Time-Travel**: il Kernel supporta snapshot diff-based dello stato/VFS per tornare indietro o avanti nel tempo.
 - **Adaptive Intent Modes**: la Shell supporta modalità operative (`DEEP WORK`, `COMMAND / LAB`, `CANVAS`) con transizioni fluide.
 - **Contextual Action Halo**: selezioni di testo, numeri o file attivano azioni contestuali rapide senza attrito.
+- **Linked Sessions**: più finestre condividono un solo workspace (VFS + impostazioni) via `BroadcastChannel`, senza server. È l'unico canale ammesso tra processi Pi diversi: desktop (moduli aperti, focus) resta per-finestra, e va tenuto tale.
 
 
 

@@ -28,4 +28,5 @@ export interface KernelEventMap {
   "pipe:data": { link: PipeLink; envelope: PipeEnvelope };
   "history:change": { entries: HistorySummary[]; cursor: number };
   "history:restore": { index: number; label: string };
+  "link:peers": { peers: number; linked: boolean };
 }

@@ -20,7 +20,9 @@ const KB = 1024;
 const limits = {
   // i18n adds ~2 KB of lookup/alias machinery to the entry; the dictionaries
   // live in per-locale chunks and never count against it.
-  entryJs: 34,
+  // Linked sessions (kernel/link.ts) add ~1 KB: the kernel wires the link at
+  // boot, so it belongs on the critical path rather than in a lazy chunk.
+  entryJs: 36,
   entryCss: 12,
   moduleJs: 12,
   moduleCss: 10,

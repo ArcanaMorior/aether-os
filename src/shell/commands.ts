@@ -15,6 +15,7 @@ export interface ShellActions {
   setMode: (mode: Settings["mode"]) => void;
   cycleModule: (direction: 1 | -1) => void;
   openKeymap: () => void;
+  describeLink: () => void;
 }
 
 export interface CommandWiring {
@@ -109,28 +110,6 @@ export function openKeymap(wiring: CommandWiring): void {
 export function registerIntents(wiring: CommandWiring): void {
   const { kernel, actions } = wiring;
   kernel.intents.register({
-    id: "system:pipes",
-    title: t("Open pipes"),
-    detail: t("Route live outputs between modules"),
-    group: "Workspace",
-    glyph: "link",
-    keywords: ["pipe", "link", "connect", "route", "live", "data"],
-    shortcut: "Alt+P",
-    priority: 44,
-    run: () => openPipeboard(kernel),
-  });
-  kernel.intents.register({
-    id: "system:timeline",
-    title: t("Time travel"),
-    detail: t("Browse and restore workspace snapshots"),
-    group: "Workspace",
-    glyph: "clock",
-    keywords: ["history", "snapshot", "undo", "redo", "restore", "time"],
-    shortcut: "Alt+T",
-    priority: 43,
-    run: () => openTimeline(kernel),
-  });
-  kernel.intents.register({
     id: "system:keymap",
     title: t("Show keyboard shortcuts"),
     detail: t("Complete keymap for the shell"),
@@ -184,6 +163,17 @@ export function registerIntents(wiring: CommandWiring): void {
     shortcut: "Alt+T",
     priority: 42,
     run: () => openTimeline(kernel),
+  });
+  kernel.intents.register({
+    id: "system:link",
+    title: t("Linked sessions"),
+    detail: t("See which windows share this workspace"),
+    group: "Workspace",
+    glyph: "link",
+    keywords: ["session", "sessions", "window", "tab", "sync", "share", "peer"],
+    prefix: "link",
+    priority: 39,
+    run: () => actions.describeLink(),
   });
   kernel.intents.register({
     id: "system:mode",

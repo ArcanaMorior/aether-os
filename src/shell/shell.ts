@@ -43,7 +43,7 @@ export class Shell {
   private readonly appearance: Appearance;
   private readonly wiring: CommandWiring;
   private readonly root: HTMLElement;
-  private activeAppId: string | null = null;
+  private lastLinkPeers = 0;
 
   constructor(kernel: Kernel, mount: HTMLElement) {
     this.kernel = kernel;
@@ -57,6 +57,7 @@ export class Shell {
       cycleMode: () => this.cycleMode(),
       openPipeboard: () => openPipeboard(kernel),
       openTimeline: () => openTimeline(kernel),
+      openLink: () => this.describeLink(),
     });
 
     this.stage = new Stage({
@@ -100,6 +101,7 @@ export class Shell {
         setMode: (mode) => this.setMode(mode),
         cycleModule: (direction) => this.cycleModule(direction),
         openKeymap: () => this.openKeymap(),
+        describeLink: () => this.describeLink(),
       },
     };
 
@@ -125,6 +127,7 @@ export class Shell {
     );
     this.syncRail();
     this.renderEmpty();
+    this.renderLink(this.kernel.link.peers);
   }
 
   dispose(): void {
@@ -134,6 +137,11 @@ export class Shell {
     this.toasts.dispose();
     this.halo.dispose();
     this.root.remove();
+  }
+
+  /** The active module lives in the process manager — one owner, not two. */
+  private get activeAppId(): string | null {
+    return this.kernel.processes.activeAppId;
   }
 
   /* ——— Kernel wiring ————————————————————————————————————— */
@@ -155,8 +163,7 @@ export class Shell {
         this.syncRail();
         this.refreshSessionStats();
       }),
-      bus.on("process:focus", ({ appId }) => {
-        this.activeAppId = appId;
+      bus.on("process:focus", () => {
         this.stage.syncStates();
         this.syncRail();
         this.updateTrace();
@@ -184,6 +191,9 @@ export class Shell {
       bus.on("history:change", ({ entries }) => {
         this.updateToolCounts(undefined, entries.length);
       }),
+      bus.on("link:peers", ({ peers }) => {
+        this.renderLink(peers);
+      }),
     );
 
     const onScheme = (): void => {
@@ -199,6 +209,35 @@ export class Shell {
   }
 
   /** Reads both counts from the kernel — what the settings and stats pass need. */
+  /** Presence chip: how many sessions share this workspace right now. */
+  private renderLink(peers: number): void {
+    setText(this.chrome.linkCount, String(peers));
+    this.chrome.linkBtn.dataset.state = peers > 0 ? "linked" : "solo";
+    const joined = peers > this.lastLinkPeers;
+    this.lastLinkPeers = peers;
+    if (joined && peers > 0) {
+      this.kernel.notify(
+        t("{peers} other session(s) now share this workspace.", { peers }),
+        "info",
+      );
+    }
+  }
+
+  private describeLink(): void {
+    const { link } = this.kernel;
+    if (!link.available) {
+      this.kernel.notify(t("Linked sessions are not supported by this browser."), "warn");
+      return;
+    }
+    this.kernel.notify(
+      t("{peers} peer session(s) · {ops} change(s) mirrored", {
+        peers: link.peers,
+        ops: link.mirroredOps,
+      }),
+      link.peers > 0 ? "success" : "info",
+    );
+  }
+
   private refreshToolCounts(): void {
     this.updateToolCounts(
       this.kernel.pipes.getState().links.length,

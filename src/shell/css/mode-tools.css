@@ -185,3 +185,14 @@ html[data-motion="reduced"][data-mode-shift] .stage {
   }
 }
 
+
+/* Linked sessions: alive when another window shares the workspace. */
+.link-chip[data-state="linked"] {
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+.link-chip[data-state="linked"] .tool-glyph,
+.link-chip[data-state="linked"] .tool-count {
+  color: var(--accent);
+}

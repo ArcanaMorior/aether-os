@@ -42,6 +42,10 @@ export class IntentRegistry {
   private providers = new Map<string, IntentProvider>();
 
   register(command: IntentCommand): () => void {
+    // A silent overwrite loses a command; say it out loud instead.
+    if (this.commands.has(command.id)) {
+      console.warn(`[aether] intent "${command.id}" is registered twice; the last one wins`);
+    }
     this.commands.set(command.id, command);
     return () => {
       if (this.commands.get(command.id) === command) this.commands.delete(command.id);

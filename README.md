@@ -11,7 +11,7 @@ runtime dependencies**.
 ```bash
 npm install
 npm run dev        # http://localhost:5173
-npm run verify     # typecheck + 114 tests + production build + gzip budget
+npm run verify     # typecheck + unit tests + production build + gzip budget
 ```
 
 Node 22.12+ is required by Vite 8. The app targets ES2019 output and modern
@@ -49,6 +49,10 @@ Screenshots come from the production build. Regenerate them with
   terminal mirrors the note as you type — synchronously, through the kernel.
 - **Time travel.** The kernel keeps diff-based snapshots of the VFS and settings.
   Restore any state in one click; new edits branch from there.
+- **Linked sessions.** Open a second window and it is the *same machine*: the
+  filesystem and settings mirror over `BroadcastChannel` — no server, no account,
+  no socket. Each window keeps its own desktop, though: modules and focus stay
+  personal, because two cursors on one stage is a bug, not a feature.
 - **Adaptive modes.** Deep work, Command / Lab and Canvas reconfigure density,
   visible rails and navigation priority with a GPU-friendly transition.
 - **A real extension contract.** A module is a mount function, optional ports and
@@ -61,11 +65,11 @@ Screenshots come from the production build. Regenerate them with
 | Script | What it does |
 | --- | --- |
 | `npm run dev` | Vite dev server with HMR |
-| `npm test` | 114 unit tests (kernel, VFS, pipes, history, SDK, themes, markdown, fuzzy, WCAG contrast) |
+| `npm test` | 126 unit tests (kernel, VFS, pipes, history, links, SDK, themes, markdown, fuzzy, WCAG contrast) |
 | `npm run typecheck` | `tsc --noEmit` over `src` and `tests` |
 | `npm run build` | Typecheck + production bundle in `dist/` |
 | `npm run budget` | Gzip budget gate over `dist/assets` |
-| `npm run test:e2e` | 43 Playwright tests on Chromium + Firefox against the production build |
+| `npm run test:e2e` | 45 Playwright tests on Chromium + Firefox against the production build |
 | `npm run test:e2e:all` | The same suite on Chromium, Firefox and WebKit (Linux CI) |
 | `npm run test:e2e:ui` | Playwright interactive UI |
 | `npm run verify` | The full local gate: typecheck + unit tests + build + budget |
@@ -133,7 +137,7 @@ open time travel           open the history timeline
 
 ---
 
-## The four core interactions
+## The core interactions
 
 ### 1. Live module piping
 
@@ -180,6 +184,25 @@ numbers, sum, average), **Find**, **Run in shell**. Notes computes the exact
 caret rectangle with a hidden mirror, so the halo follows the selection after
 scrolling. Modules can add their own actions through `ctx.halo`.
 
+### 5. Linked sessions
+
+Every tab runs its own kernel, which would otherwise mean two private desktops.
+`kernel/link.ts` links them over `BroadcastChannel` and mirrors the **workspace**:
+file writes, deletes, moves, new directories and settings changes. Type in Notes
+in one window and the other one updates live — no server, no account, no socket,
+and nothing leaves the machine.
+
+What stays personal is the **desktop**: open modules and focus per window. Two
+cursors fighting over one stage would be a bug, so the split is deliberate.
+
+- Presence is a heartbeat (4 s) with a 12 s peer TTL; the header chip shows the
+  peer count and turns accent-coloured when another window joins.
+- Remotely applied changes are replayed with the link muted, so they never echo.
+- Each session keeps its own timeline: you can undo a mirrored change locally.
+- Ops are deduplicated per sender with a sequence number; an unknown feature
+  (no `BroadcastChannel`, e.g. a locked-down webview) degrades to today's
+  isolated behaviour and says so.
+
 ---
 
 ## Architecture
@@ -194,13 +217,20 @@ src/
 │   ├── intents.ts          command registry + fuzzy ranking + providers
 │   ├── pipes.ts            typed ports, links, cache, cascade guard
 │   ├── history.ts          diff snapshots, restore, branching
+│   ├── link.ts             linked sessions: BroadcastChannel mirror + presence
 │   ├── persistence.ts      envelope version, schema migration
 │   ├── shortcuts.ts        combo parsing, input guards
 │   ├── apps.ts             module contract + lazy loader
 │   ├── seed.ts             initial workspace content
 │   └── kernel.ts           composition root, built-ins, persistence
 ├── shell/                  presentation, no domain truth
-│   ├── shell.ts            stage, rails, layers, clock, modes, intents
+│   ├── shell.ts            orchestrator: kernel wiring, trace, rail, inspector
+│   ├── chrome.ts           masthead, rail, stage frame, context rail
+│   ├── stage.ts            module layers, AppContext, teardown
+│   ├── appearance.ts       theme, accent, density, mode application
+│   ├── session.ts          clock and session counters
+│   ├── commands.ts         global keymap + shell intent registry
+│   ├── css/               one stylesheet per surface, imported in order
 │   ├── command-bar.ts      ranked results, recents, fallbacks
 │   ├── recents.ts          persisted intent memory
 │   ├── pipeboard.ts        visual routing board
@@ -465,13 +495,14 @@ npx playwright install chromium
 `verify` runs:
 
 1. `tsc --noEmit` — strict, `noUncheckedIndexedAccess`, no unused symbols.
-2. `vitest run` — 114 unit tests across event bus, VFS, pipes, history, kernel,
-   persistence and migrations, markdown, fuzzy matching, SDK contracts, theme
-   packs, WCAG contrast and stress sizes (1 MB note, 1,000 files, 50 states).
+2. `vitest run` — 126 unit tests across event bus, VFS, pipes, history, linked
+   sessions, kernel, persistence and migrations, markdown, fuzzy matching, SDK
+   contracts, theme packs, WCAG contrast and stress sizes (1 MB note, 1,000
+   files, 50 states).
 3. `vite build` — production chunks.
 4. `node scripts/check-budget.mjs` — gzip limits, PASS/FAIL per asset.
 
-`test:e2e` starts `vite preview` itself (IPv4, port 4173) and runs 43 Playwright
+`test:e2e` starts `vite preview` itself (IPv4, port 4173) and runs 45 Playwright
 specs on Chromium and Firefox. `test:e2e:all` adds WebKit; it needs the host
 libraries installed by `npx playwright install --with-deps` (the Ubuntu CI does
 this automatically).
@@ -557,6 +588,10 @@ works; keep the copyright notice.
 - The stored envelope carries a `schema` number. Older payloads migrate on read; a payload from a newer schema is left untouched and saving pauses with a toast instead of being overwritten.
 - A full `localStorage` quota is reported once, the workspace keeps running in memory, and saving resumes after `Export JSON` plus freeing space.
 - Pipes are session-only by design; they close with their modules.
+- Linked sessions mirror the workspace, not the desktop: modules and focus stay
+  per window. Two windows on one origin also share the same `localStorage` key,
+  so persistence is last-writer-wins — the live mirror makes that converge, but
+  a change made in two windows within the same millisecond can be dropped.
 - History covers VFS and settings, not process layout.
 - The custom halo uses native selection events, so exotic IME edge cases are not
   covered.

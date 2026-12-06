@@ -12,6 +12,7 @@ import { EventBus } from "./event-bus";
 import type { KernelEventMap } from "./events";
 import { History } from "./history";
 import { IntentRegistry } from "./intents";
+import { SessionLink, type LinkOptions } from "./link";
 import {
   parsePersisted,
   serializePersisted,
@@ -56,6 +57,8 @@ const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
 export interface KernelOptions {
   storage?: KeyValueStore | null;
   now?: () => number;
+  /** Linked sessions: pass `false` to keep this kernel isolated. */
+  link?: LinkOptions | false;
 }
 
 const SAVE_DEBOUNCE_MS = 300;
@@ -71,6 +74,7 @@ export class Kernel {
   readonly intents = new IntentRegistry();
   readonly pipes: PipeHub;
   readonly history: History;
+  readonly link: SessionLink;
   readonly startedAt: number;
 
   private readonly now: () => number;
@@ -98,6 +102,16 @@ export class Kernel {
       getSettings: () => this.settingsState,
       applySettings: (settings) => this.setSettings(settings),
     });
+
+    this.link = new SessionLink(
+      {
+        bus: this.bus,
+        fs: this.fs,
+        setSettings: (patch) => this.setSettings(patch),
+        now: this.now,
+      },
+      options.link === false ? { enabled: false } : options.link,
+    );
 
     this.bus.on("fs:change", (change) => {
       this.scheduleSave();
@@ -146,6 +160,8 @@ export class Kernel {
       nodes: this.fs.nodeCount,
       apps: this.apps.size,
     });
+    // After boot: seeding traffic must never be mirrored to another session.
+    this.link.start();
   }
 
   /** Re-open the previous session. Returns how many modules were restored. */

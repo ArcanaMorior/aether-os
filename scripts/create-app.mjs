@@ -1,6 +1,10 @@
 #!/usr/bin/env node
 /**
  * Scaffolds a working AETHER module from templates/app.
+ *
+ * The templates keep a `.template` suffix so no editor or type checker treats
+ * them as source: they hold `__NAME__` placeholders and only become real code
+ * once this script writes them under src/apps/.
  * Usage: npm run new:app <kebab-case-name>
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -28,11 +32,11 @@ const title = name
   .join(" ");
 const tagline = `A generated AETHER module. Replace this line with its purpose.`;
 
-const index = readFileSync(join(root, "templates", "app", "index.ts"), "utf8")
+const index = readFileSync(join(root, "templates", "app", "index.ts.template"), "utf8")
   .replaceAll("__TITLE__", title)
   .replaceAll("__TAGLINE__", tagline)
   .replaceAll("__NAME__", name);
-const css = readFileSync(join(root, "templates", "app", "app.css"), "utf8");
+const css = readFileSync(join(root, "templates", "app", "app.css.template"), "utf8");
 
 mkdirSync(target, { recursive: true });
 writeFileSync(join(target, "index.ts"), index);
