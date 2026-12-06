@@ -1,5 +1,7 @@
 /** Pure helpers only: no DOM, no kernel imports. */
 
+import { localeDateLocale, t } from "./i18n";
+
 let idCounter = 0;
 
 /** Short, collision-resistant id. Not a UUID, on purpose: ids stay readable. */
@@ -41,12 +43,12 @@ export function formatClock(date: Date): string {
 
 export function formatDay(date: Date): string {
   return date
-    .toLocaleDateString("en-GB", { day: "2-digit", month: "short" })
+    .toLocaleDateString(localeDateLocale(), { day: "2-digit", month: "short" })
     .toUpperCase();
 }
 
 export function formatDate(ts: number): string {
-  return new Date(ts).toLocaleDateString("en-GB", {
+  return new Date(ts).toLocaleDateString(localeDateLocale(), {
     day: "2-digit",
     month: "short",
     year: "numeric",
@@ -55,10 +57,10 @@ export function formatDate(ts: number): string {
 
 export function formatRelative(ts: number, now = Date.now()): string {
   const delta = Math.max(0, now - ts);
-  if (delta < 45_000) return "just now";
-  if (delta < 3_600_000) return `${Math.round(delta / 60_000)}m ago`;
-  if (delta < 86_400_000) return `${Math.round(delta / 3_600_000)}h ago`;
-  if (delta < 7 * 86_400_000) return `${Math.round(delta / 86_400_000)}d ago`;
+  if (delta < 45_000) return t("just now");
+  if (delta < 3_600_000) return t("{n}m ago", { n: Math.round(delta / 60_000) });
+  if (delta < 86_400_000) return t("{n}h ago", { n: Math.round(delta / 3_600_000) });
+  if (delta < 7 * 86_400_000) return t("{n}d ago", { n: Math.round(delta / 86_400_000) });
   return formatDate(ts);
 }
 

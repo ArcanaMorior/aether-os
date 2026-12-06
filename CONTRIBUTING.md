@@ -90,6 +90,21 @@ Rules for modules:
 - **Pipes** are session-only by design. A port is declared with `output()` or
   `input()`; the pipeboard connects them.
 
+## Translations
+
+User-facing strings go through `t("English source")` from `@/shared/i18n`.
+Dictionaries live in `src/locales/<id>.ts` and are loaded as separate chunks;
+the English strings stay the keys, so a missing translation degrades to English
+instead of a blank label. When you add a string:
+
+1. write it in English and wrap it with `t(...)`;
+2. add the Italian entry in `src/locales/it.ts`;
+3. run `npm test`, which checks that every key has a translation and that the
+   placeholders match exactly.
+
+Localise intent verbs with `prefixAliases` / `titleAliases` and add the
+translated keywords, so `apri files` and `modalità tavolo` keep working.
+
 ## Code rules
 
 - Zero runtime dependencies. `devDependencies` must be tooling only.

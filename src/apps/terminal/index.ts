@@ -6,6 +6,7 @@ import { AETHER_VERSION } from "@/kernel/kernel";
 import { debounce, formatBytes, formatDuration } from "@/shared/util";
 import { parseRedirect, resolvePathArg, tokenize } from "./parser";
 import "./terminal.css";
+import { localeDateLocale, t } from "@/shared/i18n";
 
 type Tone = "command" | "output" | "muted" | "error" | "success";
 
@@ -48,14 +49,14 @@ function mount(ctx: AppContext): () => void {
 
   const output = el("div", {
     className: "terminal-output",
-    attrs: { role: "log", "aria-live": "polite", "aria-label": "Terminal output" },
+    attrs: { role: "log", "aria-live": "polite", "aria-label": t("Terminal output") },
   });
   const scroll = el("div", { className: "terminal-scroll" }, [output]);
   const promptPath = el("span", { className: "terminal-path" });
   const input = el("input", {
     className: "terminal-input",
     attrs: {
-      "aria-label": "Shell command",
+      "aria-label": t("Shell command"),
       autocomplete: "off",
       autocapitalize: "off",
       spellcheck: "false",
@@ -63,7 +64,7 @@ function mount(ctx: AppContext): () => void {
     },
   });
   const form = el("form", { className: "terminal-prompt" }, [
-    el("span", { className: "terminal-user", text: "aether" }),
+    el("span", { className: "terminal-user", text: t("aether") }),
     promptPath,
     el("span", { className: "terminal-caret", text: "›" }),
     input,
@@ -73,8 +74,8 @@ function mount(ctx: AppContext): () => void {
 
   const root = el("div", { className: "app terminal-app" }, [
     el("header", { className: "terminal-head" }, [
-      el("span", { className: "micro", text: "Shell" }),
-      el("span", { className: "terminal-chip mono", text: "vfs://local" }),
+      el("span", { className: "micro", text: t("Shell") }),
+      el("span", { className: "terminal-chip mono", text: t("vfs://local") }),
       el("span", { className: "spacer" }),
       clock,
     ]),
@@ -121,11 +122,11 @@ function mount(ctx: AppContext): () => void {
       .getState()
       .links.filter((link) => link.from.startsWith("terminal::") || link.to.startsWith("terminal::")).length;
     ctx.setWidgets([
-      { id: "cwd", label: "Working dir", value: cwd, tone: "accent" },
-      { id: "commands", label: "Commands", value: String(commandCount) },
-      { id: "history", label: "History", value: String(history.length) },
-      { id: "shell", label: "Shell", value: "aether-sh 0.1", hint: "vfs://local" },
-      { id: "pipes", label: "Pipes", value: String(ownLinks), hint: ownLinks ? "live routing" : "Alt+P to connect" },
+      { id: "cwd", label: t("Working dir"), value: cwd, tone: "accent" },
+      { id: "commands", label: t("Commands"), value: String(commandCount) },
+      { id: "history", label: t("History"), value: String(history.length) },
+      { id: "shell", label: t("Shell"), value: "aether-sh 0.1", hint: t("vfs://local") },
+      { id: "pipes", label: t("Pipes"), value: String(ownLinks), hint: ownLinks ? "live routing" : "Alt+P to connect" },
     ]);
   };
 
@@ -438,7 +439,7 @@ function mount(ctx: AppContext): () => void {
       if (!command || command === lastPipedCommand) return;
       lastPipedCommand = command;
       if (command.length > 500) {
-        ctx.notify("Piped command is too long.", "warn");
+        ctx.notify(t("Piped command is too long."), "warn");
         return;
       }
       execute(command);
@@ -557,7 +558,7 @@ function mount(ctx: AppContext): () => void {
   const tickClock = (): void => {
     setText(
       clock,
-      new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" }),
+      new Date().toLocaleTimeString(localeDateLocale(), { hour: "2-digit", minute: "2-digit", second: "2-digit" }),
     );
   };
   const startClock = (): void => {

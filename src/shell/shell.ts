@@ -20,6 +20,7 @@ import { Halo } from "./halo";
 import { openPipeboard } from "./pipeboard";
 import { openTimeline } from "./timeline";
 import "./shell.css";
+import { t } from "@/shared/i18n";
 
 interface Layer {
   appId: string;
@@ -114,15 +115,15 @@ export class Shell {
     const apps = this.kernel.listApps();
 
     const brand = el("div", { className: "brand" }, [
-      el("span", { className: "brand-mark", text: "AETHER" }),
+      el("span", { className: "brand-mark", text: t("AETHER") }),
       el("span", { className: "brand-slash", text: "/" }),
-      el("span", { className: "brand-os", text: "OS" }),
+      el("span", { className: "brand-os", text: t("OS") }),
       el("span", { className: "brand-ver mono", text: "0.1" }),
     ]);
 
     this.traceIndex = el("span", { className: "trace-index mono", text: "00" });
-    this.traceApp = el("span", { className: "trace-app", text: "NO MODULE" });
-    this.traceDetail = el("span", { className: "trace-detail truncate", text: "Press the intent bar" });
+    this.traceApp = el("span", { className: "trace-app", text: t("NO MODULE") });
+    this.traceDetail = el("span", { className: "trace-detail truncate", text: t("Press the intent bar") });
     const trace = el(
       "div",
       { className: "masthead-trace", attrs: { "aria-live": "polite" } },
@@ -136,20 +137,20 @@ export class Shell {
 
     this.themeBtn = el("button", {
       className: "icon-btn theme-btn",
-      attrs: { type: "button", "aria-label": "Toggle theme" },
+      attrs: { type: "button", "aria-label": t("Toggle theme") },
     });
     this.themeBtn.addEventListener("click", () => this.toggleTheme());
 
     this.clockTime = el("span", { className: "clock-time mono" });
     this.clockDay = el("span", { className: "clock-day micro" });
 
-    this.modeLabelEl = el("span", { className: "mode-label", text: "DEEP WORK" });
+    this.modeLabelEl = el("span", { className: "mode-label", text: t("DEEP WORK") });
     this.modeBtn = el("button", {
       className: "mode-chip",
       attrs: {
         type: "button",
-        title: "Switch intent mode (Alt+M)",
-        "aria-label": "Switch intent mode",
+        title: t("Switch intent mode (Alt+M)"),
+        "aria-label": t("Switch intent mode"),
       },
       dataset: { mode: this.kernel.settings.mode },
     }, [el("span", { className: "mode-led", attrs: { "aria-hidden": "true" } }), this.modeLabelEl]);
@@ -160,13 +161,13 @@ export class Shell {
       className: "tool-chip",
       attrs: {
         type: "button",
-        title: "Live module pipes (Alt+P)",
-        "aria-label": "Open pipeboard",
+        title: t("Live module pipes (Alt+P)"),
+        "aria-label": t("Open pipeboard"),
       },
       dataset: { tool: "pipes" },
     }, [
       el("span", { className: "tool-glyph", html: icon("link", 13) }),
-      el("span", { className: "tool-label", text: "Pipes" }),
+      el("span", { className: "tool-label", text: t("Pipes") }),
       this.pipesCount,
     ]);
     this.pipesBtn.addEventListener("click", () => openPipeboard(this.kernel));
@@ -176,13 +177,13 @@ export class Shell {
       className: "tool-chip",
       attrs: {
         type: "button",
-        title: "Workspace time travel (Alt+T)",
-        "aria-label": "Open workspace timeline",
+        title: t("Workspace time travel (Alt+T)"),
+        "aria-label": t("Open workspace timeline"),
       },
       dataset: { tool: "history" },
     }, [
       el("span", { className: "tool-glyph", html: icon("clock", 13) }),
-      el("span", { className: "tool-label", text: "Time" }),
+      el("span", { className: "tool-label", text: t("Time") }),
       this.historyCount,
     ]);
     this.historyBtn.addEventListener("click", () => openTimeline(this.kernel));
@@ -198,14 +199,14 @@ export class Shell {
         el("div", { className: "clock" }, [this.clockTime, this.clockDay]),
         el("span", {
           className: "kernel-led",
-          attrs: { role: "img", title: "Local kernel online", "aria-label": "Kernel online" },
+          attrs: { role: "img", title: t("Local kernel online"), "aria-label": t("Kernel online") },
         }),
       ]),
     ]);
 
     const railList = el("div", {
       className: "rail-list",
-      attrs: { role: "navigation", "aria-label": "Modules" },
+      attrs: { role: "navigation", "aria-label": t("Modules") },
     });
     apps.forEach((app, index) => {
       const number = String(index + 1).padStart(2, "0");
@@ -216,7 +217,7 @@ export class Shell {
           attrs: {
             type: "button",
             title: `${app.name} · Alt+${index + 1}`,
-            "aria-label": `Open ${app.name}`,
+            "aria-label": t("Open {name}", { name: app.name }),
           },
           dataset: { app: app.id },
         },
@@ -234,8 +235,8 @@ export class Shell {
 
     this.railFoot = el("span", { className: "rail-foot mono", text: `00/${String(apps.length).padStart(2, "0")}` });
 
-    const rail = el("nav", { className: "rail", attrs: { "aria-label": "Modules" } }, [
-      el("span", { className: "rail-label micro", text: "Mod" }),
+    const rail = el("nav", { className: "rail", attrs: { "aria-label": t("Modules") } }, [
+      el("span", { className: "rail-label micro", text: t("Mod") }),
       railList,
       el("div", { className: "rail-base" }, [
         el("span", { className: "rail-led", attrs: { "aria-hidden": "true" } }),
@@ -249,7 +250,7 @@ export class Shell {
       "section",
       {
         className: "stage",
-        attrs: { "aria-label": "Workspace stage", tabindex: "-1", id: "aether-stage" },
+        attrs: { "aria-label": t("Workspace stage"), tabindex: "-1", id: "aether-stage" },
       },
       [this.emptyEl, this.layersEl],
     );
@@ -258,7 +259,7 @@ export class Shell {
     this.inspectorApp = el("span", { className: "inspector-app mono", text: "—" });
     this.inspectorHint = el("p", {
       className: "inspector-empty",
-      text: "Focus a module to see its contextual signals.",
+      text: t("Focus a module to see its contextual signals."),
     });
     this.statModules = el("dd", { className: "mono" });
     this.statNodes = el("dd", { className: "mono" });
@@ -266,30 +267,30 @@ export class Shell {
     this.statUptime = el("dd", { className: "mono" });
 
     const sessionDl = el("dl", { className: "session-stats" }, [
-      this.sessionRow("Modules", this.statModules),
-      this.sessionRow("VFS nodes", this.statNodes),
-      this.sessionRow("Bus events", this.statEvents),
-      this.sessionRow("Uptime", this.statUptime),
+      this.sessionRow(t("Modules"), this.statModules),
+      this.sessionRow(t("VFS nodes"), this.statNodes),
+      this.sessionRow(t("Bus events"), this.statEvents),
+      this.sessionRow(t("Uptime"), this.statUptime),
     ]);
 
     const inspector = el(
       "aside",
-      { className: "inspector", attrs: { "aria-label": "Context and session" } },
+      { className: "inspector", attrs: { "aria-label": t("Context and session") } },
       [
         el("div", { className: "inspector-head" }, [
-          el("span", { className: "micro", text: "Context" }),
+          el("span", { className: "micro", text: t("Context") }),
           this.inspectorApp,
         ]),
         this.widgetsEl,
         el("div", { className: "inspector-rule" }),
-        el("div", { className: "inspector-head" }, [el("span", { className: "micro", text: "Session" })]),
+        el("div", { className: "inspector-head" }, [el("span", { className: "micro", text: t("Session") })]),
         sessionDl,
         el("div", { className: "inspector-foot" }, [
           el("span", { className: "mono", text: `${modLabel()}K` }),
-          el("span", { text: "intent" }),
+          el("span", { text: t("intent") }),
           el("span", { className: "inspector-foot-sep", text: "·" }),
           el("span", { className: "mono", text: "?" }),
-          el("span", { text: "keys" }),
+          el("span", { text: t("keys") }),
         ]),
       ],
     );
@@ -328,26 +329,26 @@ export class Shell {
     terminal.addEventListener("click", () => this.kernel.launch("terminal"));
 
     return el("div", { className: "stage-empty" }, [
-      el("span", { className: "stage-kicker micro", text: "AETHER / Stage" }),
+      el("span", { className: "stage-kicker micro", text: t("AETHER / Stage") }),
       el("h2", { className: "stage-headline" }, [
-        "One surface.",
+        t("One surface."),
         el("br"),
-        el("span", { text: "Zero clutter." }),
+        el("span", { text: t("Zero clutter.") }),
       ]),
       el("p", {
         className: "stage-sub",
-        text: "Modules arrive when intent arrives. The workspace keeps one focal surface, a context rail and a single line of command.",
+        text: t("Modules arrive when intent arrives. The workspace keeps one focal surface, a context rail and a single line of command."),
       }),
       el("div", { className: "stage-actions" }, [notes, files, terminal]),
       el("div", { className: "stage-keys" }, [
         el("kbd", { className: "kbd", text: `${modLabel()}K` }),
-        el("span", { text: "summon intent" }),
+        el("span", { text: t("summon intent") }),
         el("span", { className: "stage-key-sep", text: "·" }),
-        el("kbd", { className: "kbd", text: "Alt 1–6" }),
-        el("span", { text: "modules" }),
+        el("kbd", { className: "kbd", text: t("Alt 1–6") }),
+        el("span", { text: t("modules") }),
         el("span", { className: "stage-key-sep", text: "·" }),
         el("kbd", { className: "kbd", text: "?" }),
-        el("span", { text: "keymap" }),
+        el("span", { text: t("keymap") }),
       ]),
     ]);
   }
@@ -442,8 +443,8 @@ export class Shell {
       html: icon("close", 15),
       attrs: {
         type: "button",
-        "aria-label": `Close ${def.name}`,
-        title: `Close ${def.name} (${modLabel()}W)`,
+        "aria-label": t("Close {name}", { name: def.name }),
+        title: t("Close {name} ({mod}W)", { name: def.name, mod: modLabel() }),
       },
     });
     closeBtn.addEventListener("click", () => this.kernel.closeApp(def.id));
@@ -453,7 +454,7 @@ export class Shell {
       {
         className: "stage-layer",
         dataset: { app: def.id, state: "background" },
-        attrs: { "aria-label": `${def.name} module`, "aria-hidden": "true" },
+        attrs: { "aria-label": t("{name} module", { name: def.name }), "aria-hidden": "true" },
       },
       [
         el("header", { className: "layer-head" }, [
@@ -468,7 +469,7 @@ export class Shell {
     body.append(
       el("div", { className: "layer-boot" }, [
         el("span", { className: "boot-bar", attrs: { "aria-hidden": "true" } }),
-        el("span", { className: "micro", text: `Loading ${def.name} module…` }),
+        el("span", { className: "micro", text: t("Loading {name} module…", { name: def.name }) }),
       ]),
     );
 
@@ -508,14 +509,14 @@ export class Shell {
       console.error(`[aether] module ${layer.appId} failed`, error);
       clear(layer.body);
       layer.body.append(this.buildLoadError(layer, error));
-      this.kernel.notify(`${layer.def.name} failed to load.`, "error");
+      this.kernel.notify(t("{name} failed to load.", { name: layer.def.name }), "error");
     }
   }
 
   private buildLoadError(layer: Layer, error: unknown): HTMLElement {
     const retry = el("button", {
       className: "btn",
-      text: "Retry module",
+      text: t("Retry module"),
       attrs: { type: "button" },
     });
     retry.addEventListener("click", () => {
@@ -525,7 +526,7 @@ export class Shell {
     });
     return el("div", { className: "layer-error" }, [
       el("span", { className: "layer-error-glyph", html: icon("alert", 22) }),
-      el("h2", { text: `${layer.def.name} could not start` }),
+      el("h2", { text: t("{name} could not start", { name: layer.def.name }) }),
       el("p", {
         className: "mono",
         text: error instanceof Error ? error.message : String(error),
@@ -680,7 +681,7 @@ export class Shell {
       this.widgetsEl.append(
         el("p", {
           className: "inspector-empty",
-          text: "No contextual signals yet. Interact with the module.",
+          text: t("No contextual signals yet. Interact with the module."),
         }),
       );
       return;
@@ -721,7 +722,11 @@ export class Shell {
     setText(this.statEvents, String(this.kernel.bus.emissions));
     setText(this.statUptime, formatDuration(this.kernel.uptimeMs));
     this.commandBar.setStats(
-      `${String(processes.length).padStart(2, "0")} MOD · ${this.kernel.fs.nodeCount} NODES · ${formatBytes(this.kernel.fs.byteSize)}`,
+      t("{mods} MOD · {nodes} NODES · {size}", {
+        mods: String(processes.length).padStart(2, "0"),
+        nodes: this.kernel.fs.nodeCount,
+        size: formatBytes(this.kernel.fs.byteSize),
+      }),
     );
   }
 
@@ -749,8 +754,11 @@ export class Shell {
     this.lastMode = settings.mode;
     this.modeBtn.dataset.mode = settings.mode;
     setText(this.modeLabelEl, MODE_LABELS[settings.mode]);
-    this.modeBtn.setAttribute("aria-label", `Intent mode: ${MODE_LABELS[settings.mode]}. Switch mode.`);
-    this.modeBtn.title = `Switch mode (Alt+M) — ${MODE_LABELS[settings.mode]}`;
+    this.modeBtn.setAttribute(
+      "aria-label",
+      t("Intent mode: {mode}. Switch mode.", { mode: MODE_LABELS[settings.mode] }),
+    );
+    this.modeBtn.title = t("Switch mode (Alt+M) — {mode}", { mode: MODE_LABELS[settings.mode] });
     this.updateToolCounts(this.kernel.pipes.getState().links.length, this.kernel.history.timeline().entries.length);
     const background =
       getComputedStyle(document.documentElement).getPropertyValue("--bg").trim() ||
@@ -761,15 +769,16 @@ export class Shell {
 
     const action = resolved === "dark" ? "light" : "dark";
     this.themeBtn.innerHTML = icon(resolved === "dark" ? "sun" : "moon", 16);
-    this.themeBtn.title = `Switch to ${action} theme`;
-    this.themeBtn.setAttribute("aria-label", `Switch to ${action} theme`);
+    const actionLabel = t("Switch to {theme} theme", { theme: t(action) });
+    this.themeBtn.title = actionLabel;
+    this.themeBtn.setAttribute("aria-label", actionLabel);
     this.themeBtn.setAttribute("aria-pressed", String(resolved === "dark"));
   }
 
   private toggleTheme(): void {
     const next = this.resolvedTheme() === "dark" ? "light" : "dark";
     this.kernel.setSettings({ theme: next });
-    this.kernel.notify(`Theme: ${next}`, "success");
+    this.kernel.notify(t("Theme: {theme}", { theme: t(next) }), "success");
   }
 
   private cycleMode(direction: 1 | -1 = 1): void {
@@ -781,11 +790,11 @@ export class Shell {
 
   private setMode(mode: Settings["mode"]): void {
     if (this.kernel.settings.mode === mode) {
-      this.kernel.notify(`Already in ${MODE_LABELS[mode]}.`, "info");
+      this.kernel.notify(t("Already in {mode}.", { mode: MODE_LABELS[mode] }), "info");
       return;
     }
     this.kernel.setSettings({ mode });
-    this.kernel.notify(`Mode: ${MODE_LABELS[mode]}`, "success");
+    this.kernel.notify(t("Mode: {mode}", { mode: MODE_LABELS[mode] }), "success");
     this.stageEl.focus({ preventScroll: true });
   }
 
@@ -794,61 +803,61 @@ export class Shell {
   private bindShortcuts(): void {
     const apps = this.kernel.listApps();
     this.shortcuts.register("mod+k", {
-      label: "Focus intent bar",
+      label: t("Focus intent bar"),
       group: "System",
       allowInInput: true,
       handler: () => this.commandBar.focus(),
     });
     this.shortcuts.register("mod+shift+t", {
-      label: "Toggle light / dark",
+      label: t("Toggle light / dark"),
       group: "Appearance",
       allowInInput: true,
       handler: () => this.toggleTheme(),
     });
     this.shortcuts.register("mod+w", {
-      label: "Close active module",
+      label: t("Close active module"),
       group: "Processes",
       allowInInput: true,
       handler: () => {
-        if (!this.kernel.closeApp()) this.kernel.notify("No module is open.", "warn");
+        if (!this.kernel.closeApp()) this.kernel.notify(t("No module is open."), "warn");
       },
     });
     this.shortcuts.register("alt+arrowright", {
-      label: "Next module",
+      label: t("Next module"),
       group: "Navigation",
       handler: () => this.cycleModule(1),
     });
     this.shortcuts.register("alt+arrowleft", {
-      label: "Previous module",
+      label: t("Previous module"),
       group: "Navigation",
       handler: () => this.cycleModule(-1),
     });
     this.shortcuts.register("alt+m", {
-      label: "Cycle intent mode",
+      label: t("Cycle intent mode"),
       group: "Workspace",
       allowInInput: true,
       handler: () => this.cycleMode(),
     });
     this.shortcuts.register("alt+p", {
-      label: "Open pipeboard",
+      label: t("Open pipeboard"),
       group: "Workspace",
       allowInInput: true,
       handler: () => openPipeboard(this.kernel),
     });
     this.shortcuts.register("alt+t", {
-      label: "Open time travel",
+      label: t("Open time travel"),
       group: "Workspace",
       allowInInput: true,
       handler: () => openTimeline(this.kernel),
     });
     this.shortcuts.register("?", {
-      label: "Show keymap",
+      label: t("Show keymap"),
       group: "System",
       handler: () => this.openKeymap(),
     });
     apps.forEach((app, index) => {
       this.shortcuts.register(`alt+${index + 1}`, {
-        label: `Open ${app.name}`,
+        label: t("Open {name}", { name: app.name }),
         group: "Modules",
         hidden: true,
         allowInInput: true,
@@ -882,8 +891,8 @@ export class Shell {
   private registerIntents(): void {
     this.kernel.intents.register({
       id: "system:pipes",
-      title: "Open pipes",
-      detail: "Route live outputs between modules",
+      title: t("Open pipes"),
+      detail: t("Route live outputs between modules"),
       group: "Workspace",
       glyph: "link",
       keywords: ["pipe", "link", "connect", "route", "live", "data"],
@@ -893,8 +902,8 @@ export class Shell {
     });
     this.kernel.intents.register({
       id: "system:timeline",
-      title: "Time travel",
-      detail: "Browse and restore workspace snapshots",
+      title: t("Time travel"),
+      detail: t("Browse and restore workspace snapshots"),
       group: "Workspace",
       glyph: "clock",
       keywords: ["history", "snapshot", "undo", "redo", "restore", "time"],
@@ -904,8 +913,8 @@ export class Shell {
     });
     this.kernel.intents.register({
       id: "system:keymap",
-      title: "Show keyboard shortcuts",
-      detail: "Complete keymap for the shell",
+      title: t("Show keyboard shortcuts"),
+      detail: t("Complete keymap for the shell"),
       group: "System",
       glyph: "keyboard",
       keywords: ["keys", "keymap", "help", "reference"],
@@ -915,7 +924,7 @@ export class Shell {
     });
     this.kernel.intents.register({
       id: "navigation:next",
-      title: "Next module",
+      title: t("Next module"),
       group: "Processes",
       glyph: "arrow-right",
       keywords: ["cycle", "switch", "next"],
@@ -925,7 +934,7 @@ export class Shell {
     });
     this.kernel.intents.register({
       id: "navigation:previous",
-      title: "Previous module",
+      title: t("Previous module"),
       group: "Processes",
       glyph: "chevron-right",
       keywords: ["cycle", "switch", "back"],
@@ -935,8 +944,8 @@ export class Shell {
     });
     this.kernel.intents.register({
       id: "system:pipes",
-      title: "Open pipeboard",
-      detail: "Link a module output to another module input",
+      title: t("Open pipeboard"),
+      detail: t("Link a module output to another module input"),
       group: "Workspace",
       glyph: "link",
       keywords: ["pipe", "link", "connect", "route", "stream", "live"],
@@ -947,8 +956,8 @@ export class Shell {
     });
     this.kernel.intents.register({
       id: "system:timeline",
-      title: "Open time travel",
-      detail: "Browse and restore workspace snapshots",
+      title: t("Open time travel"),
+      detail: t("Browse and restore workspace snapshots"),
       group: "Workspace",
       glyph: "clock",
       keywords: ["history", "snapshot", "restore", "undo", "redo", "timeline"],
@@ -959,12 +968,13 @@ export class Shell {
     });
     this.kernel.intents.register({
       id: "system:mode",
-      title: "Switch intent mode",
-      detail: "deep · command · canvas",
+      title: t("Switch intent mode"),
+      detail: t("deep · command · canvas"),
       group: "Workspace",
       glyph: "mode",
       keywords: ["mode", "adaptive", "deep", "command", "lab", "canvas", "focus"],
       prefix: "mode",
+      prefixAliases: ["modalità", "modo"],
       shortcut: "Alt+M",
       priority: 40,
       run: (arg) => {
@@ -975,7 +985,7 @@ export class Shell {
         }
         const mode = MODE_ALIASES[value];
         if (!mode) {
-          this.kernel.notify('Mode must be "deep", "command" or "canvas".', "warn");
+          this.kernel.notify(t("Mode must be deep, command or canvas."), "warn");
           return;
         }
         this.setMode(mode);
@@ -984,7 +994,7 @@ export class Shell {
     for (const mode of ["deep", "command", "canvas"] as const) {
       this.kernel.intents.register({
         id: `mode:${mode}`,
-        title: `Mode: ${MODE_LABELS[mode]}`,
+        title: t("Mode: {mode}", { mode: MODE_LABELS[mode] }),
         detail: MODE_HINTS[mode],
         group: "Workspace",
         glyph: "mode",
@@ -997,15 +1007,15 @@ export class Shell {
 }
 
 const MODE_LABELS: Record<Settings["mode"], string> = {
-  deep: "DEEP WORK",
-  command: "COMMAND / LAB",
-  canvas: "CANVAS",
+  deep: t("DEEP WORK"),
+  command: t("COMMAND / LAB"),
+  canvas: t("CANVAS"),
 };
 
 const MODE_HINTS: Record<Settings["mode"], string> = {
-  deep: "Quiet chrome, maximum focus on the active module",
-  command: "Dense workspace, telemetry and pipes within reach",
-  canvas: "Wide stage, context rail folded away",
+  deep: t("Quiet chrome, maximum focus on the active module"),
+  command: t("Dense workspace, telemetry and pipes within reach"),
+  canvas: t("Wide stage, context rail folded away"),
 };
 
 const MODE_ALIASES: Record<string, Settings["mode"]> = {
@@ -1014,4 +1024,7 @@ const MODE_ALIASES: Record<string, Settings["mode"]> = {
   command: "command",
   lab: "command",
   canvas: "canvas",
+  profondo: "deep",
+  comando: "command",
+  tavolo: "canvas",
 };

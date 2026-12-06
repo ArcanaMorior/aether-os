@@ -13,6 +13,7 @@ import {
   sanitizeFileName,
 } from "@/shared/util";
 import "./files.css";
+import { t } from "@/shared/i18n";
 
 function mount(ctx: AppContext): () => void {
   const { kernel } = ctx;
@@ -31,8 +32,8 @@ function mount(ctx: AppContext): () => void {
     className: "input files-filter",
     attrs: {
       type: "search",
-      placeholder: "Filter paths…",
-      "aria-label": "Filter paths",
+      placeholder: t("Filter paths…"),
+      "aria-label": t("Filter paths"),
       autocomplete: "off",
       spellcheck: "false",
     },
@@ -40,7 +41,7 @@ function mount(ctx: AppContext): () => void {
   const createBar = el("form", { className: "files-create", attrs: { hidden: true } });
   const createInput = el("input", {
     className: "input",
-    attrs: { placeholder: "name.md", "aria-label": "New item name", autocomplete: "off" },
+    attrs: { placeholder: t("name.md"), "aria-label": t("New item name"), autocomplete: "off" },
   });
   createBar.append(createInput);
   const createHint = el("span", { className: "files-create-hint mono" });
@@ -49,15 +50,15 @@ function mount(ctx: AppContext): () => void {
   const newFileBtn = el("button", {
     className: "icon-btn",
     html: icon("plus", 15),
-    attrs: { type: "button", title: "New file", "aria-label": "New file" },
+    attrs: { type: "button", title: t("New file"), "aria-label": t("New file") },
   });
   const newFolderBtn = el("button", {
     className: "icon-btn",
     html: icon("folder", 15),
-    attrs: { type: "button", title: "New folder", "aria-label": "New folder" },
+    attrs: { type: "button", title: t("New folder"), "aria-label": t("New folder") },
   });
 
-  const breadcrumbEl = el("nav", { className: "files-crumbs", attrs: { "aria-label": "Path" } });
+  const breadcrumbEl = el("nav", { className: "files-crumbs", attrs: { "aria-label": t("Path") } });
   const metaEl = el("div", { className: "files-meta" });
   const previewEl = el("div", { className: "files-preview" });
   const statusEl = el("div", { className: "files-status" });
@@ -65,7 +66,7 @@ function mount(ctx: AppContext): () => void {
   const root = el("div", { className: "app files-app" }, [
     el("aside", { className: "files-side" }, [
       el("div", { className: "files-side-head" }, [
-        el("span", { className: "micro", text: "Files" }),
+        el("span", { className: "micro", text: t("Files") }),
         treeCount,
         el("span", { className: "spacer" }),
         newFileBtn,
@@ -75,8 +76,8 @@ function mount(ctx: AppContext): () => void {
       createBar,
       treeEl,
       el("div", { className: "files-side-foot" }, [
-        el("span", { className: "micro", text: "VFS" }),
-        el("span", { className: "mono faint", text: "memory · persisted" }),
+        el("span", { className: "micro", text: t("VFS") }),
+        el("span", { className: "mono faint", text: t("memory · persisted") }),
       ]),
     ]),
     el("section", { className: "files-main" }, [
@@ -107,20 +108,20 @@ function mount(ctx: AppContext): () => void {
       if (!value) return;
       const path = normalizePath(value);
       if (fs.exists(path)) select(path);
-      else ctx.notify(`Pipe: path not found — ${path}`, "warn");
+      else ctx.notify(t("Pipe: path not found — {path}", { path }), "warn");
     },
   );
 
   const stopRenameCommand = ctx.commands.register({
     id: "rename",
-    title: "Files: rename selection",
+    title: t("Files: rename selection"),
     prefix: "rename",
-    detail: "rename <name> renames the selected node in place",
+    detail: t("rename <name> renames the selected node in place"),
     keywords: ["files", "rename", "move", "name"],
     glyph: "edit",
     run: (arg) => {
       if (!selectedPath) {
-        ctx.notify("Select a path in Files first.", "warn");
+        ctx.notify(t("Select a path in Files first."), "warn");
         return;
       }
       const name = arg.trim();
@@ -175,13 +176,13 @@ function mount(ctx: AppContext): () => void {
   /** Rename a node in place: Arrow keys + F2 inside the tree, or the buttons. */
   const beginRename = (path: string): void => {
     if (path === "/") {
-      ctx.notify("The workspace root cannot be renamed.", "warn");
+      ctx.notify(t("The workspace root cannot be renamed."), "warn");
       return;
     }
     const button = buttonFor(path);
     const label = button?.querySelector<HTMLElement>(".tree-name");
     if (!button || !label) {
-      ctx.notify("Reveal the node in the tree, then rename it.", "info");
+      ctx.notify(t("Reveal the node in the tree, then rename it."), "info");
       return;
     }
     const original = basename(path);
@@ -189,7 +190,7 @@ function mount(ctx: AppContext): () => void {
       className: "tree-rename",
       attrs: {
         type: "text",
-        "aria-label": `New name for ${original}`,
+        "aria-label": t("New name for {name}", { name: original }),
         autocomplete: "off",
         spellcheck: "false",
       },
@@ -248,7 +249,7 @@ function mount(ctx: AppContext): () => void {
   /** Shared by inline rename and the `rename <name>` intent. */
   const renameTo = (path: string, rawName: string): boolean => {
     if (path === "/") {
-      ctx.notify("The workspace root cannot be renamed.", "warn");
+      ctx.notify(t("The workspace root cannot be renamed."), "warn");
       return false;
     }
     const nextName = sanitizeFileName(rawName);
@@ -256,7 +257,7 @@ function mount(ctx: AppContext): () => void {
     const target = parent === "/" ? `/${nextName}` : `${parent}/${nextName}`;
     if (target === path) return true;
     if (fs.exists(target)) {
-      ctx.notify(`“${nextName}” already exists in ${parent}.`, "warn");
+      ctx.notify(t("“{name}” already exists in {parent}.", { name: nextName, parent }), "warn");
       return false;
     }
     try {
@@ -268,12 +269,15 @@ function mount(ctx: AppContext): () => void {
         }
       }
       fs.move(path, target);
-      ctx.notify(`Renamed ${basename(path)} → ${basename(target)}`, "success");
+      ctx.notify(
+        t("Renamed {from} → {to}", { from: basename(path), to: basename(target) }),
+        "success",
+      );
       select(target);
       focusRow(target);
       return true;
     } catch (error) {
-      ctx.notify(`Rename failed: ${(error as Error).message}`, "error");
+      ctx.notify(t("Rename failed: {error}", { error: (error as Error).message }), "error");
       return false;
     }
   };
@@ -297,7 +301,7 @@ function mount(ctx: AppContext): () => void {
     if (node.kind === "file") {
       actions.push({
         id: "open-notes",
-        label: "Open in Notes",
+        label: t("Open in Notes"),
         glyph: "notes",
         run: () => {
           ctx.kernel.launch("notes", { path });
@@ -306,26 +310,29 @@ function mount(ctx: AppContext): () => void {
     }
     actions.push({
       id: "copy-path",
-      label: "Copy path",
+      label: t("Copy path"),
       glyph: "copy",
       run: async () => {
         const ok = await copyText(path);
-        ctx.notify(ok ? `Copied ${path}` : "Clipboard is unavailable.", ok ? "success" : "warn");
+        ctx.notify(
+          ok ? t("Copied {path}", { path }) : t("Clipboard is unavailable."),
+          ok ? "success" : "warn",
+        );
       },
     });
     if (path !== "/") {
       actions.push({
         id: "rename",
-        label: "Rename",
+        label: t("Rename"),
         glyph: "edit",
         run: () => beginRename(path),
       });
     }
     actions.push({
       id: "pipe",
-      label: "Pipe path",
+      label: t("Pipe path"),
       glyph: "link",
-      run: () => ctx.notify("Open Pipes (Alt+P) to route this path into another module.", "info"),
+      run: () => ctx.notify(t("Open Pipes (Alt+P) to route this path into another module."), "info"),
     });
     ctx.halo.show({ text: path, kind: "path", anchor: { ...anchor, width: 0, height: 0 }, actions });
   };
@@ -352,11 +359,11 @@ function mount(ctx: AppContext): () => void {
       .getState()
       .links.filter((link) => link.from.startsWith("files::") || link.to.startsWith("files::")).length;
     ctx.setWidgets([
-      { id: "files", label: "Files", value: String(files) },
-      { id: "dirs", label: "Directories", value: String(dirs) },
-      { id: "size", label: "On disk", value: formatBytes(bytes) },
-      { id: "selected", label: "Selected", value: selected, hint: selectedPath ?? undefined },
-      { id: "pipes", label: "Pipes", value: String(ownLinks), hint: ownLinks ? "live routing" : "Alt+P to connect" },
+      { id: "files", label: t("Files"), value: String(files) },
+      { id: "dirs", label: t("Directories"), value: String(dirs) },
+      { id: "size", label: t("On disk"), value: formatBytes(bytes) },
+      { id: "selected", label: t("Selected"), value: selected, hint: selectedPath ?? undefined },
+      { id: "pipes", label: t("Pipes"), value: String(ownLinks), hint: ownLinks ? "live routing" : "Alt+P to connect" },
     ]);
   };
   const updateWidgets = debounce(pushWidgets, 120);
@@ -532,8 +539,8 @@ function mount(ctx: AppContext): () => void {
       previewEl.append(
         el("div", { className: "empty files-empty" }, [
           el("span", { html: icon("layers", 24) }),
-          el("strong", { text: "No path selected" }),
-          el("span", { text: "Choose a node in the tree, or type “find” in the intent bar." }),
+          el("strong", { text: t("No path selected") }),
+          el("span", { text: t("Choose a node in the tree, or type “find” in the intent bar.") }),
         ]),
       );
       return;
@@ -561,7 +568,7 @@ function mount(ctx: AppContext): () => void {
     if (node.kind === "file") {
       const openBtn = el("button", {
         className: "btn btn--sm",
-        html: `${icon("edit", 13)}<span>Open in Notes</span>`,
+        html: `${icon("edit", 13)}<span>${t("Open in Notes")}</span>`,
         attrs: { type: "button" },
       });
       openBtn.addEventListener("click", () => kernel.launch("notes", { path: selectedPath ?? "/" }));
@@ -570,8 +577,8 @@ function mount(ctx: AppContext): () => void {
 
     const haloBtn = el("button", {
       className: "btn btn--sm",
-      html: `${icon("copy", 13)}<span>Actions</span>`,
-      attrs: { type: "button", "aria-label": "Show contextual actions" },
+      html: `${icon("copy", 13)}<span>${t("Actions")}</span>`,
+      attrs: { type: "button", "aria-label": t("Show contextual actions") },
     });
     haloBtn.addEventListener("click", () => {
       if (!selectedPath) return;
@@ -582,10 +589,10 @@ function mount(ctx: AppContext): () => void {
 
     const renameBtn = el("button", {
       className: "btn btn--sm",
-      html: `${icon("edit", 13)}<span>Rename</span>`,
+      html: `${icon("edit", 13)}<span>${t("Rename")}</span>`,
       attrs: {
         type: "button",
-        "aria-label": "Rename selected node",
+        "aria-label": t("Rename selected node"),
         disabled: selectedPath === "/",
         title: selectedPath === "/" ? "The workspace root cannot be renamed" : "Rename (F2 in the tree)",
       },
@@ -597,10 +604,10 @@ function mount(ctx: AppContext): () => void {
 
     const deleteBtn = el("button", {
       className: "btn btn--sm",
-      html: `${icon("trash", 13)}<span>Delete</span>`,
+      html: `${icon("trash", 13)}<span>${t("Delete")}</span>`,
       attrs: {
         type: "button",
-        "aria-label": "Delete selected node",
+        "aria-label": t("Delete selected node"),
         disabled: selectedPath === "/",
         title: selectedPath === "/" ? "The workspace root cannot be deleted" : undefined,
       },
@@ -610,12 +617,12 @@ function mount(ctx: AppContext): () => void {
       if (!deleteArmed) {
         deleteArmed = true;
         deleteBtn.dataset.variant = "danger";
-        deleteBtn.innerHTML = `${icon("trash", 13)}<span>Confirm delete</span>`;
+        deleteBtn.innerHTML = `${icon("alert", 13)}<span>${t("Confirm delete")}</span>`;
         if (deleteTimer !== undefined) clearTimeout(deleteTimer);
         deleteTimer = setTimeout(() => {
           resetDeleteArm();
           deleteBtn.removeAttribute("data-variant");
-          deleteBtn.innerHTML = `${icon("trash", 13)}<span>Delete</span>`;
+          deleteBtn.innerHTML = `${icon("trash", 13)}<span>${t("Delete")}</span>`;
         }, 3200);
         return;
       }
@@ -623,11 +630,16 @@ function mount(ctx: AppContext): () => void {
       const parent = dirname(target);
       try {
         const removed = fs.remove(target, { recursive: true });
-        ctx.notify(`Deleted ${target} · ${removed} node${removed === 1 ? "" : "s"}`, "success");
+        ctx.notify(
+          removed === 1
+            ? t("Deleted {path} · {count} node", { path: target, count: removed })
+            : t("Deleted {path} · {count} nodes", { path: target, count: removed }),
+          "success",
+        );
         resetDeleteArm();
         select(fs.stat(parent) ? parent : "/");
       } catch (error) {
-        ctx.notify(`Delete failed: ${(error as Error).message}`, "error");
+        ctx.notify(t("Delete failed: {error}", { error: (error as Error).message }), "error");
       }
     });
     actions.append(deleteBtn);
@@ -637,7 +649,7 @@ function mount(ctx: AppContext): () => void {
       previewEl.append(
         el("div", { className: "files-dir-summary" }, [
           el("span", { className: "mono", text: `${children.length} entries` }),
-          el("span", { className: "faint", text: "Click a row to descend." }),
+          el("span", { className: "faint", text: t("Click a row to descend.") }),
         ]),
       );
       const table = el("div", { className: "files-table" });
@@ -665,7 +677,7 @@ function mount(ctx: AppContext): () => void {
         table.append(row);
       }
       previewEl.append(table);
-      setText(statusEl, `${children.length} entries · ${selectedPath}`);
+      setText(statusEl, t("{count} entries · {path}", { count: children.length, path: selectedPath }));
       return;
     }
 
@@ -675,12 +687,18 @@ function mount(ctx: AppContext): () => void {
       el("div", { className: "files-doc" }, [
         kind === "markdown"
           ? el("article", { className: "files-doc-md", html: renderMarkdown(content) })
-          : el("pre", { className: "files-code" }, [el("code", { text: content || "(empty file)" })]),
+          : el("pre", { className: "files-code" }, [
+              el("code", { text: content || t("(empty file)") }),
+            ]),
       ]),
     );
     setText(
       statusEl,
-      `${formatBytes(new TextEncoder().encode(content).length)} · updated ${formatRelative(node.updatedAt)} · ${kind}`,
+      t("{size} · updated {time} · {kind}", {
+        size: formatBytes(new TextEncoder().encode(content).length),
+        time: formatRelative(node.updatedAt),
+        kind,
+      }),
     );
   };
 
@@ -690,8 +708,8 @@ function mount(ctx: AppContext): () => void {
     expandAncestors(parent);
     createBar.hidden = false;
     createInput.value = "";
-    createInput.placeholder = kind === "file" ? "name.md" : "folder-name";
-    setText(createHint, `in ${parent}`);
+    createInput.placeholder = kind === "file" ? t("name.md") : t("folder-name");
+    setText(createHint, t("in {parent}", { parent }));
     createInput.focus();
   };
 
@@ -714,16 +732,16 @@ function mount(ctx: AppContext): () => void {
     const path = parent === "/" ? `/${name}` : `${parent}/${name}`;
     try {
       if (fs.exists(path)) {
-        ctx.notify(`“${name}” already exists.`, "warn");
+        ctx.notify(t("“{name}” already exists.", { name }), "warn");
         return;
       }
       if (createKind === "file") fs.write(path, "");
       else fs.mkdir(path);
-      ctx.notify(`Created ${path}`, "success");
+      ctx.notify(t("Created {path}", { path }), "success");
       cancelCreate();
       select(path);
     } catch (error) {
-      ctx.notify(`Could not create: ${(error as Error).message}`, "error");
+      ctx.notify(t("Could not create: {error}", { error: (error as Error).message }), "error");
     }
   };
 

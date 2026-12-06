@@ -12,6 +12,7 @@ import {
   rememberIntent,
   type RecentIntent,
 } from "./recents";
+import { t } from "@/shared/i18n";
 
 type BarRow =
   | { kind: "result"; result: IntentResult }
@@ -48,8 +49,8 @@ export class CommandBar {
         "aria-expanded": "false",
         "aria-controls": "aether-intent-results",
         "aria-autocomplete": "list",
-        "aria-label": "Command and intent bar",
-        placeholder: "Ask AETHER — open notes, theme light, find welcome…",
+        "aria-label": t("Command and intent bar"),
+        placeholder: t("Ask AETHER — open notes, theme light, find welcome…"),
         autocomplete: "off",
         autocapitalize: "off",
         spellcheck: "false",
@@ -60,7 +61,7 @@ export class CommandBar {
       attrs: {
         id: "aether-intent-results",
         role: "listbox",
-        "aria-label": "Intent results",
+        "aria-label": t("Intent results"),
       },
     });
     this.resultsEl.hidden = true;
@@ -70,27 +71,27 @@ export class CommandBar {
       el("div", { className: "intent-bar" }, [
         this.markEl,
         this.input,
-        el("span", { className: "intent-mode micro", text: "Intent" }),
+        el("span", { className: "intent-mode micro", text: t("Intent") }),
         el("kbd", { className: "kbd intent-key", text: `${modLabel()}K` }),
       ]),
       this.resultsEl,
     ]);
 
-    this.element = el("footer", { className: "console", attrs: { "aria-label": "Command bar" } }, [
+    this.element = el("footer", { className: "console", attrs: { "aria-label": t("Command bar") } }, [
       el("div", { className: "console-meta" }, [
         el("span", { className: "console-led", attrs: { "aria-hidden": "true" } }),
-        el("span", { className: "micro", text: "Kernel online" }),
+        el("span", { className: "micro", text: t("Kernel online") }),
         this.statsEl,
       ]),
       intentShell,
       el("div", { className: "console-keys" }, [
         el("span", { className: "console-hint" }, [
           el("kbd", { className: "kbd", text: `${modLabel()}K` }),
-          el("span", { text: "intent" }),
+          el("span", { text: t("intent") }),
         ]),
         el("span", { className: "console-hint" }, [
           el("kbd", { className: "kbd", text: "?" }),
-          el("span", { text: "keys" }),
+          el("span", { text: t("keys") }),
         ]),
       ]),
     ]);
@@ -175,16 +176,18 @@ export class CommandBar {
       this.appendGroup(
         "Recent",
         recents.map((recent) => ({ kind: "recent", recent })),
-        { label: "clear", run: () => { forgetRecents(this.store); this.render(true); } },
+        { label: t("clear"), run: () => { forgetRecents(this.store); this.render(true); } },
       );
       const known = new Set(recents.map((recent) => recent.id));
       this.appendResults(results, known);
     } else if (results.length === 0) {
       this.resultsEl.append(
         el("div", { className: "intent-empty" }, [
-          el("span", { className: "micro", text: "No intent" }),
+          el("span", { className: "micro", text: t("No intent") }),
           el("p", {
-            text: `Nothing matches “${query.trim()}”. Try “find welcome”, “new note Field log” or “theme light”.`,
+            text: t("Nothing matches “{query}”. Try “find welcome”, “new note Field log” or “theme light”.", {
+              query: query.trim(),
+            }),
           }),
         ]),
       );
@@ -202,11 +205,11 @@ export class CommandBar {
 
     this.resultsEl.append(
       el("div", { className: "intent-footnote" }, [
-        el("span", { text: "↑↓ navigate" }),
-        el("span", { text: "↵ run" }),
-        el("span", { text: "esc dismiss" }),
+        el("span", { text: t("↑↓ navigate") }),
+        el("span", { text: t("↵ run") }),
+        el("span", { text: t("esc dismiss") }),
         el("span", { className: "spacer" }),
-        el("span", { className: "mono", text: `${this.rows.length} results` }),
+        el("span", { className: "mono", text: t("{count} results", { count: this.rows.length }) }),
       ]),
     );
 
@@ -293,7 +296,11 @@ export class CommandBar {
     const bodyChildren: Array<Node | string> = [
       el("span", { className: "intent-result-title" }),
     ];
-    const detail = command ? command.detail : recent ? `Recall · ${recent.input}` : undefined;
+    const detail = command
+      ? command.detail
+      : recent
+        ? t("Recall · {input}", { input: recent.input })
+        : undefined;
     if (detail) {
       bodyChildren.push(
         el("span", { className: "intent-result-detail truncate", text: detail }),
@@ -378,11 +385,11 @@ export class CommandBar {
       const outcome = result.command.run(result.arg ?? "");
       if (outcome instanceof Promise) {
         outcome.catch((error: unknown) => {
-          this.kernel.notify(`Intent failed: ${String(error)}`, "error");
+          this.kernel.notify(t("Intent failed: {error}", { error: String(error) }), "error");
         });
       }
     } catch (error) {
-      this.kernel.notify(`Intent failed: ${(error as Error).message}`, "error");
+      this.kernel.notify(t("Intent failed: {error}", { error: (error as Error).message }), "error");
     }
   }
 

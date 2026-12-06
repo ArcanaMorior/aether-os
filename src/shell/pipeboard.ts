@@ -5,6 +5,7 @@ import { debounce, formatRelative } from "@/shared/util";
 import { clear, el } from "@/design/dom";
 import { icon } from "@/design/icons";
 import { closeModal, openModal } from "@/design/platform";
+import { t } from "@/shared/i18n";
 
 const DIALOG_CLASS = "pipeboard-dialog";
 
@@ -22,19 +23,19 @@ export function openPipeboard(kernel: Kernel): void {
   const status = el("p", { className: "pipeboard-status" });
   const outputsEl = el("div", {
     className: "pipe-ports",
-    attrs: { role: "group", "aria-label": "Available outputs" },
+    attrs: { role: "group", "aria-label": t("Available outputs") },
   });
   const inputsEl = el("div", {
     className: "pipe-ports",
-    attrs: { role: "group", "aria-label": "Available inputs" },
+    attrs: { role: "group", "aria-label": t("Available inputs") },
   });
   const linksEl = el("div", { className: "pipe-links" });
-  const countEl = el("span", { className: "pipeboard-count mono", text: "0 links" });
+  const countEl = el("span", { className: "pipeboard-count mono", text: t("0 links") });
 
   const closeBtn = el("button", {
     className: "icon-btn",
     html: icon("close", 16),
-    attrs: { type: "button", "aria-label": "Close pipeboard" },
+    attrs: { type: "button", "aria-label": t("Close pipeboard") },
   });
 
   const apply = (): void => {
@@ -45,7 +46,7 @@ export function openPipeboard(kernel: Kernel): void {
     const state = kernel.pipes.getState();
     const port = state.outputs.find((item) => item.key === selectedOutput);
     status.textContent = port
-      ? `Source armed: ${port.appName} · ${port.name}. Pick a target.`
+      ? t("Source armed: {app} · {port}. Pick a target.", { app: port.appName, port: port.name })
       : "Source is no longer available.";
   };
 
@@ -54,7 +55,10 @@ export function openPipeboard(kernel: Kernel): void {
     clear(outputsEl);
     clear(inputsEl);
     clear(linksEl);
-    countEl.textContent = `${state.links.length} link${state.links.length === 1 ? "" : "s"}`;
+    countEl.textContent =
+      state.links.length === 1
+        ? t("{count} link", { count: state.links.length })
+        : t("{count} links", { count: state.links.length });
 
     if (!selectedOutput && state.outputs.length > 0) {
       status.textContent = "Select an output on the left, then an input on the right.";
@@ -89,7 +93,7 @@ export function openPipeboard(kernel: Kernel): void {
             const outcome = kernel.pipes.connect(selectedOutput, port.key);
             if (typeof outcome === "string") kernel.notify(outcome, "warn");
             else {
-              kernel.notify(`Linked ${port.appName} · ${port.name}`, "success");
+              kernel.notify(t("Linked {app} · {port}", { app: port.appName, port: port.name }), "success");
               render();
             }
           }),
@@ -101,7 +105,7 @@ export function openPipeboard(kernel: Kernel): void {
       linksEl.append(
         el("p", {
           className: "pipe-links-empty faint",
-          text: "No links yet. A link is live: change the source and the target reacts immediately.",
+          text: t("No links yet. A link is live: change the source and the target reacts immediately."),
         }),
       );
     } else {
@@ -121,11 +125,14 @@ export function openPipeboard(kernel: Kernel): void {
         const remove = el("button", {
           className: "icon-btn pipe-link-remove",
           html: icon("close", 13),
-          attrs: { type: "button", "aria-label": `Disconnect ${from?.name ?? "link"}` },
+          attrs: {
+            type: "button",
+            "aria-label": t("Disconnect {name}", { name: from?.name ?? t("link") }),
+          },
         });
         remove.addEventListener("click", () => {
           kernel.pipes.disconnect(link.id);
-          kernel.notify("Link disconnected.", "info");
+          kernel.notify(t("Link disconnected."), "info");
         });
         row.append(remove);
         linksEl.append(row);
@@ -141,11 +148,11 @@ export function openPipeboard(kernel: Kernel): void {
     [
       el("header", { className: "pipeboard-head" }, [
         el("div", {}, [
-          el("span", { className: "micro", text: "Live routing" }),
-          el("h2", { className: "pipeboard-title", text: "Pipes" }),
+          el("span", { className: "micro", text: t("Live routing") }),
+          el("h2", { className: "pipeboard-title", text: t("Pipes") }),
           el("p", {
             className: "pipeboard-lede",
-            text: "Connect an output to an input. Values move through the kernel event bus the moment the source changes.",
+            text: t("Connect an output to an input. Values move through the kernel event bus the moment the source changes."),
           }),
         ]),
         el("div", { className: "pipeboard-head-tools" }, [countEl, closeBtn]),
@@ -153,23 +160,23 @@ export function openPipeboard(kernel: Kernel): void {
       el("div", { className: "pipeboard-body" }, [
         el("section", { className: "pipe-section" }, [
           el("div", { className: "pipe-section-head" }, [
-            el("span", { className: "micro", text: "Outputs" }),
-            el("span", { className: "pipe-section-hint", text: "sources" }),
+            el("span", { className: "micro", text: t("Outputs") }),
+            el("span", { className: "pipe-section-hint", text: t("sources") }),
           ]),
           outputsEl,
         ]),
         el("section", { className: "pipe-section" }, [
           el("div", { className: "pipe-section-head" }, [
-            el("span", { className: "micro", text: "Inputs" }),
-            el("span", { className: "pipe-section-hint", text: "targets" }),
+            el("span", { className: "micro", text: t("Inputs") }),
+            el("span", { className: "pipe-section-hint", text: t("targets") }),
           ]),
           inputsEl,
         ]),
         status,
         el("section", { className: "pipe-links-wrap" }, [
           el("div", { className: "pipe-section-head" }, [
-            el("span", { className: "micro", text: "Links" }),
-            el("span", { className: "pipe-section-hint", text: "live · synchronous" }),
+            el("span", { className: "micro", text: t("Links") }),
+            el("span", { className: "pipe-section-hint", text: t("live · synchronous") }),
           ]),
           linksEl,
         ]),
@@ -177,11 +184,11 @@ export function openPipeboard(kernel: Kernel): void {
       el("footer", { className: "pipeboard-foot" }, [
         el("span", {
           className: "pipeboard-hint",
-          text: "Alt+P opens this board. Links close with their module.",
+          text: t("Alt+P opens this board. Links close with their module."),
         }),
         el("button", {
           className: "btn",
-          text: "Done",
+          text: t("Done"),
           attrs: { type: "button" },
         }),
       ]),
@@ -270,5 +277,9 @@ function emptyPort(title: string, hint: string): HTMLElement {
 
 /** Used by tests and future panels. */
 export function pipeSummary(state: PipeState): string {
-  return `${state.outputs.length} out · ${state.inputs.length} in · ${state.links.length} links`;
+  return t("{out} out · {in} in · {links} links", {
+    out: state.outputs.length,
+    in: state.inputs.length,
+    links: state.links.length,
+  });
 }

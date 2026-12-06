@@ -19,6 +19,7 @@ import { icon } from "@/design/icons";
 import { copyText } from "@/design/platform";
 import { formatClock } from "@/shared/util";
 import "./lab.css";
+import { t } from "@/shared/i18n";
 
 const DIR = "/notes";
 
@@ -33,17 +34,17 @@ function mount(ctx: AppContext): () => void {
   const logEl = el("div", { className: "lab-log", attrs: { role: "log", "aria-live": "polite" } });
   const payloadInput = el("textarea", {
     className: "lab-input",
-    attrs: { rows: 3, "aria-label": "Payload to publish" },
+    attrs: { rows: 3, "aria-label": t("Payload to publish") },
   });
   payloadInput.value = payload;
   const countEl = el("span", { className: "lab-count mono", text: "0" });
-  const statusEl = el("span", { className: "lab-status mono", text: "IDLE" });
+  const statusEl = el("span", { className: "lab-status mono", text: t("IDLE") });
 
   const renderLog = (): void => {
     clear(logEl);
     if (log.length === 0) {
       logEl.append(
-        el("p", { className: "lab-empty faint", text: "No traffic yet. Publish or connect a pipe." }),
+        el("p", { className: "lab-empty faint", text: t("No traffic yet. Publish or connect a pipe.") }),
       );
       return;
     }
@@ -60,14 +61,14 @@ function mount(ctx: AppContext): () => void {
 
   const pushWidgets = (): void => {
     ctx.setWidgets([
-      { id: "channel", label: "Channel", value: String(payload.length), hint: "chars queued" },
-      { id: "received", label: "Received", value: String(received) },
-      { id: "traffic", label: "Traffic", value: String(log.length) },
+      { id: "channel", label: t("Channel"), value: String(payload.length), hint: t("chars queued") },
+      { id: "received", label: t("Received"), value: String(received) },
+      { id: "traffic", label: t("Traffic"), value: String(log.length) },
       {
         id: "mode",
-        label: "Extension",
+        label: t("Extension"),
         value: "reference",
-        hint: "kernel untouched",
+        hint: t("kernel untouched"),
         tone: "accent",
       },
     ]);
@@ -115,24 +116,24 @@ function mount(ctx: AppContext): () => void {
   const disposers = [
     ctx.commands.register({
       id: "publish",
-      title: "Lab: publish channel",
-      detail: "Broadcast the current payload to every connected pipe",
+      title: t("Lab: publish channel"),
+      detail: t("Broadcast the current payload to every connected pipe"),
       keywords: ["lab", "emit", "send", "pipe"],
       glyph: "link",
       run: () => publish(),
     }),
     ctx.commands.register({
       id: "append",
-      title: "Lab: append log note",
+      title: t("Lab: append log note"),
       prefix: "lab",
-      detail: "lab <text> adds a note to the lab transcript",
+      detail: t("lab <text> adds a note to the lab transcript"),
       keywords: ["lab", "note", "transcript"],
       run: (arg) => addEntry("note", arg.trim() || "empty note"),
     }),
     ctx.commands.register({
       id: "save",
-      title: "Lab: save transcript",
-      detail: "Write the last entries to /notes/lab-session.md",
+      title: t("Lab: save transcript"),
+      detail: t("Write the last entries to /notes/lab-session.md"),
       keywords: ["lab", "save", "vfs", "export"],
       glyph: "save",
       run: () => saveTranscript(),
@@ -148,29 +149,32 @@ function mount(ctx: AppContext): () => void {
       ...log.map((entry) => `- ${entry.direction.toUpperCase()} · ${entry.text}`),
     ].join("\n");
     kernel.fs.write(`${DIR}/lab-session.md`, body, { createParents: true });
-    ctx.notify("Lab transcript saved to /notes/lab-session.md", "success");
+    ctx.notify(t("Lab transcript saved to /notes/lab-session.md"), "success");
   };
 
   const sendBtn = el("button", {
     className: "btn btn--primary",
-    html: `${icon("play", 13)}<span>Publish</span>`,
+    html: `${icon("play", 13)}<span>${t("Publish")}</span>`,
     attrs: { type: "button" },
   });
   sendBtn.addEventListener("click", publish);
 
   const copyBtn = el("button", {
     className: "btn",
-    html: `${icon("copy", 13)}<span>Copy payload</span>`,
+    html: `${icon("copy", 13)}<span>${t("Copy payload")}</span>`,
     attrs: { type: "button" },
   });
   copyBtn.addEventListener("click", async () => {
     const ok = await copyText(payloadInput.value);
-    ctx.notify(ok ? "Payload copied." : "Clipboard is unavailable.", ok ? "success" : "warn");
+    ctx.notify(
+      ok ? t("Payload copied.") : t("Clipboard is unavailable."),
+      ok ? "success" : "warn",
+    );
   });
 
   const sampleBtn = el("button", {
     className: "btn",
-    html: `${icon("spark", 13)}<span>Sample</span>`,
+    html: `${icon("spark", 13)}<span>${t("Sample")}</span>`,
     attrs: { type: "button" },
   });
   sampleBtn.addEventListener("click", () => {
@@ -182,37 +186,37 @@ function mount(ctx: AppContext): () => void {
   const root = el("div", { className: "lab-app" }, [
     el("div", { className: "lab-scroll" }, [
       el("header", { className: "lab-head" }, [
-        el("span", { className: "micro", text: "Extension · reference module" }),
-        el("h1", { className: "lab-title", text: "Build on AETHER." }),
+        el("span", { className: "micro", text: t("Extension · reference module") }),
+        el("h1", { className: "lab-title", text: t("Build on AETHER.") }),
         el("p", {
           className: "lab-lede",
-          text: "This module is the contract. It owns its DOM, exposes a pipe, registers commands and writes to the VFS — without a single kernel change.",
+          text: t("This module is the contract. It owns its DOM, exposes a pipe, registers commands and writes to the VFS — without a single kernel change."),
         }),
       ]),
       el("div", { className: "lab-grid" }, [
         el("section", { className: "lab-card lab-card--wide" }, [
           el("div", { className: "lab-card-head" }, [
-            el("span", { className: "micro", text: "Channel" }),
+            el("span", { className: "micro", text: t("Channel") }),
             statusEl,
           ]),
           payloadInput,
           el("div", { className: "lab-actions" }, [sendBtn, sampleBtn, copyBtn]),
           el("p", {
             className: "lab-hint",
-            text: "Publish pushes the payload through the “Lab channel” output. Open Pipes (Alt+P) and connect it to another module.",
+            text: t("Publish pushes the payload through the “Lab channel” output. Open Pipes (Alt+P) and connect it to another module."),
           }),
         ]),
         el("section", { className: "lab-card" }, [
           el("div", { className: "lab-card-head" }, [
-            el("span", { className: "micro", text: "Traffic" }),
+            el("span", { className: "micro", text: t("Traffic") }),
             countEl,
           ]),
           logEl,
         ]),
         el("section", { className: "lab-card lab-card--code" }, [
           el("div", { className: "lab-card-head" }, [
-            el("span", { className: "micro", text: "Contract" }),
-            el("span", { className: "lab-chip mono", text: "ctx" }),
+            el("span", { className: "micro", text: t("Contract") }),
+            el("span", { className: "lab-chip mono", text: t("ctx") }),
           ]),
           el("pre", { className: "lab-pre" }, [
             el("code", {
@@ -238,11 +242,11 @@ function mount(ctx: AppContext): () => void {
       el("footer", { className: "lab-foot" }, [
         el("span", {
           className: "faint",
-          text: "Try: select text anywhere in this module, or run “Lab: save transcript” from the intent bar.",
+          text: t("Try: select text anywhere in this module, or run “Lab: save transcript” from the intent bar."),
         }),
         el("button", {
           className: "btn btn--sm",
-          text: "Save transcript",
+          text: t("Save transcript"),
           attrs: { type: "button" },
         }),
       ]),
@@ -253,7 +257,7 @@ function mount(ctx: AppContext): () => void {
   saveBtn?.addEventListener("click", saveTranscript);
 
   ctx.root.append(root);
-  ctx.setTitle("Lab");
+  ctx.setTitle(t("Lab"));
 
   renderLog();
   pushWidgets();

@@ -4,6 +4,7 @@ import { formatCombo } from "@/kernel/shortcuts";
 import { el } from "@/design/dom";
 import { icon } from "@/design/icons";
 import { closeModal, openModal } from "@/design/platform";
+import { t } from "@/shared/i18n";
 
 interface HelpOptions {
   shortcuts: ShortcutBinding[];
@@ -24,7 +25,7 @@ export function openHelp({ shortcuts, apps }: HelpOptions): void {
 
   const closeBtn = el("button", {
     className: "btn",
-    text: "Close",
+    text: t("Close"),
     attrs: { type: "button", autofocus: true },
   });
 
@@ -47,7 +48,7 @@ export function openHelp({ shortcuts, apps }: HelpOptions): void {
   }
 
   const moduleSection = el("section", { className: "keymap-section" }, [
-    el("span", { className: "micro", text: "Modules" }),
+    el("span", { className: "micro", text: t("Modules") }),
   ]);
   const moduleList = el("div", { className: "keymap-list" });
   apps.forEach((app, index) => {
@@ -64,24 +65,24 @@ export function openHelp({ shortcuts, apps }: HelpOptions): void {
   const dialog = el("dialog", { className: "keymap-dialog" }, [
     el("header", { className: "keymap-head" }, [
       el("div", {}, [
-        el("span", { className: "micro", text: "Reference" }),
-        el("h2", { className: "keymap-title", text: "Keymap" }),
+        el("span", { className: "micro", text: t("Reference") }),
+        el("h2", { className: "keymap-title", text: t("Keymap") }),
         el("p", {
           className: "keymap-lede",
-          text: "The intent bar is the primary control. Everything below is a faster path to the same actions.",
+          text: t("The intent bar is the primary control. Everything below is a faster path to the same actions."),
         }),
       ]),
       el("button", {
         className: "icon-btn",
         html: icon("close", 16),
-        attrs: { type: "button", "aria-label": "Close keymap" },
+        attrs: { type: "button", "aria-label": t("Close keymap") },
       }),
     ]),
     content,
     el("footer", { className: "keymap-foot" }, [
       el("span", {
         className: "keymap-hint",
-        text: "Type “?” while the stage is focused. Escape always closes this panel.",
+        text: t("Type “?” while the stage is focused. Escape always closes this panel."),
       }),
       closeBtn,
     ]),

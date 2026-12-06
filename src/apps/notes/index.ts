@@ -12,6 +12,7 @@ import {
 } from "@/shared/util";
 import { basename, dirname, normalizePath } from "@/kernel/vfs";
 import "./notes.css";
+import { t } from "@/shared/i18n";
 
 const DIR = "/notes";
 
@@ -27,13 +28,13 @@ function mount(ctx: AppContext): () => void {
 
   const listEl = el("div", {
     className: "notes-items",
-    attrs: { role: "group", "aria-label": "Notes" },
+    attrs: { role: "group", "aria-label": t("Notes") },
   });
   const countEl = el("span", { className: "notes-count mono", text: "0" });
   const titleInput = el("input", {
     className: "notes-title",
     attrs: {
-      "aria-label": "Note title",
+      "aria-label": t("Note title"),
       spellcheck: "false",
       autocomplete: "off",
     },
@@ -43,9 +44,9 @@ function mount(ctx: AppContext): () => void {
   const textarea = el("textarea", {
     className: "notes-textarea",
     attrs: {
-      "aria-label": "Note content",
+      "aria-label": t("Note content"),
       spellcheck: "true",
-      placeholder: "Begin writing. Markdown is welcome.",
+      placeholder: t("Begin writing. Markdown is welcome."),
     },
   });
   const previewEl = el("article", { className: "notes-preview", attrs: { "aria-live": "off" } });
@@ -63,40 +64,40 @@ function mount(ctx: AppContext): () => void {
   ]);
   const previewBtn = el("button", {
     className: "btn btn--sm",
-    html: `${icon("eye", 14)}<span>Preview</span>`,
-    attrs: { type: "button", "aria-pressed": "false", title: "Toggle preview (Ctrl/Cmd + Enter)" },
+    html: `${icon("eye", 14)}<span>${t("Preview")}</span>`,
+    attrs: { type: "button", "aria-pressed": "false", title: t("Toggle preview (Ctrl/Cmd + Enter)") },
   });
   const saveBtn = el("button", {
     className: "icon-btn",
     html: icon("save", 16),
-    attrs: { type: "button", title: "Save now (Ctrl/Cmd + S)", "aria-label": "Save note" },
+    attrs: { type: "button", title: t("Save now (Ctrl/Cmd + S)"), "aria-label": t("Save note") },
   });
   const haloBtn = el("button", {
     className: "icon-btn",
     html: icon("copy", 15),
     attrs: {
       type: "button",
-      title: "Actions for the selected text",
-      "aria-label": "Show actions for selected text",
+      title: t("Actions for the selected text"),
+      "aria-label": t("Show actions for selected text"),
     },
   });
   const newBtn = el("button", {
     className: "icon-btn notes-new",
     html: icon("plus", 16),
-    attrs: { type: "button", title: "New note", "aria-label": "Create a new note" },
+    attrs: { type: "button", title: t("New note"), "aria-label": t("Create a new note") },
   });
 
   const root = el("div", { className: "app notes-app" }, [
     el("aside", { className: "notes-side" }, [
       el("div", { className: "notes-side-head" }, [
-        el("span", { className: "micro", text: "Notes" }),
+        el("span", { className: "micro", text: t("Notes") }),
         countEl,
         el("span", { className: "spacer" }),
         newBtn,
       ]),
       listEl,
       el("div", { className: "notes-side-foot" }, [
-        el("span", { className: "micro", text: "Vault" }),
+        el("span", { className: "micro", text: t("Vault") }),
         el("span", { className: "mono faint", text: DIR }),
       ]),
     ]),
@@ -125,11 +126,11 @@ function mount(ctx: AppContext): () => void {
       updateSavedLabel();
       renderList();
       updateStats();
-      if (announce) ctx.notify(`Saved ${basename(selectedPath)}`, "success");
+      if (announce) ctx.notify(t("Saved {name}", { name: basename(selectedPath) }), "success");
       return true;
     } catch (error) {
       console.error(error);
-      ctx.notify(`Could not save: ${(error as Error).message}`, "error");
+      ctx.notify(t("Could not save: {error}", { error: (error as Error).message }), "error");
       return false;
     }
   };
@@ -172,7 +173,10 @@ function mount(ctx: AppContext): () => void {
       updateStats();
       publishNote(textarea.value);
       saveSoon();
-      ctx.notify(`Piped from ${envelope.fromApp} · ${envelope.fromPort}`, "info");
+      ctx.notify(
+        t("Piped from {app} · {port}", { app: envelope.fromApp, port: envelope.fromPort }),
+        "info",
+      );
     },
   );
 
@@ -181,7 +185,7 @@ function mount(ctx: AppContext): () => void {
       setText(savedEl, "unsaved");
       return;
     }
-    setText(savedEl, `saved ${formatRelative(savedAt)}`);
+    setText(savedEl, t("saved {time}", { time: formatRelative(savedAt) }));
   };
 
   const pushWidgets = debounce(() => {
@@ -194,18 +198,18 @@ function mount(ctx: AppContext): () => void {
       .getState()
       .links.filter((link) => link.from.startsWith("notes::") || link.to.startsWith("notes::")).length;
     const widgets: Widget[] = [
-      { id: "words", label: "Words", value: String(words) },
-      { id: "chars", label: "Characters", value: String(textarea.value.length) },
+      { id: "words", label: t("Words"), value: String(words) },
+      { id: "chars", label: t("Characters"), value: String(textarea.value.length) },
       {
         id: "state",
-        label: "State",
+        label: t("State"),
         value: dirty ? "Modified" : "Saved",
         tone: dirty ? "warn" : "accent",
         hint: basename(selectedPath),
       },
       {
         id: "pipes",
-        label: "Pipes",
+        label: t("Pipes"),
         value: String(ownLinks),
         hint: ownLinks > 0 ? "live routing" : "Alt+P to connect",
       },
@@ -215,10 +219,10 @@ function mount(ctx: AppContext): () => void {
 
   const updateStats = (): void => {
     const words = countWords(textarea.value);
-    setText(wordsEl, `${words} words`);
-    setText(charsEl, `${textarea.value.length} chars`);
+    setText(wordsEl, t("{count} words", { count: words }));
+    setText(charsEl, t("{count} chars", { count: textarea.value.length }));
     const minutes = Math.max(1, Math.ceil(words / 220));
-    setText(readingEl, `${minutes} min read`);
+    setText(readingEl, t("{count} min read", { count: minutes }));
     pushWidgets();
   };
 
@@ -254,10 +258,14 @@ function mount(ctx: AppContext): () => void {
     button.dataset.armed = String(armed);
     button.classList.toggle("note-delete--armed", armed);
     button.innerHTML = icon(armed ? "alert" : "trash", 14);
-    button.title = armed ? `Click again to delete ${title}` : `Delete ${title}`;
+    button.title = armed
+      ? t("Click again to delete {title}", { title })
+      : t("Delete {title}", { title });
     button.setAttribute(
       "aria-label",
-      armed ? `Confirm delete note ${title}` : `Delete note ${title}`,
+      armed
+        ? t("Confirm delete note {title}", { title })
+        : t("Delete note {title}", { title }),
     );
   };
 
@@ -283,10 +291,13 @@ function mount(ctx: AppContext): () => void {
     try {
       kernel.fs.remove(normalized);
     } catch (error) {
-      ctx.notify(`Could not delete ${title}: ${(error as Error).message}`, "error");
+      ctx.notify(
+        t("Could not delete {title}: {error}", { title, error: (error as Error).message }),
+        "error",
+      );
       return;
     }
-    ctx.notify(`Deleted ${title}`, "success");
+    ctx.notify(t("Deleted {title}", { title }), "success");
     listEl
       .querySelector<HTMLButtonElement>(".note-item")
       ?.focus({ preventScroll: true });
@@ -304,7 +315,7 @@ function mount(ctx: AppContext): () => void {
     const button = deleteButtons.get(normalized);
     const title = button?.dataset.title ?? fileTitle(basename(normalized));
     if (button) paintDelete(button, title, true);
-    ctx.notify(`Click again to delete “${title}”.`, "warn");
+    ctx.notify(t("Click again to delete “{title}”.", { title }), "warn");
     armTimer = setTimeout(disarmDelete, 3200);
   };
 
@@ -321,8 +332,8 @@ function mount(ctx: AppContext): () => void {
         if (notes.length === 0) {
       listEl.append(
         el("div", { className: "notes-empty" }, [
-          el("p", { className: "muted", text: "No notes yet." }),
-          el("p", { className: "faint", text: "Press + or type “new note”." }),
+          el("p", { className: "muted", text: t("No notes yet.") }),
+          el("p", { className: "faint", text: t("Press + or type “new note”.") }),
         ]),
       );
       return;
@@ -390,7 +401,10 @@ function mount(ctx: AppContext): () => void {
       renderList();
       updateStats();
     } catch (error) {
-      ctx.notify(`Cannot open ${normalized}: ${(error as Error).message}`, "error");
+      ctx.notify(
+        t("Cannot open {path}: {error}", { path: normalized, error: (error as Error).message }),
+        "error",
+      );
     }
   };
 
@@ -414,9 +428,9 @@ function mount(ctx: AppContext): () => void {
       openNote(path);
       titleInput.focus();
       titleInput.select();
-      ctx.notify(`Created ${basename(path)}`, "success");
+      ctx.notify(t("Created {name}", { name: basename(path) }), "success");
     } catch (error) {
-      ctx.notify(`Could not create note: ${(error as Error).message}`, "error");
+      ctx.notify(t("Could not create note: {error}", { error: (error as Error).message }), "error");
     }
   };
 
@@ -430,7 +444,7 @@ function mount(ctx: AppContext): () => void {
       return;
     }
     if (kernel.fs.exists(nextPath)) {
-      ctx.notify(`A file named “${clean}${extension}” already exists.`, "warn");
+      ctx.notify(t("A file named “{name}” already exists.", { name: `${clean}${extension}` }), "warn");
       titleInput.value = fileTitle(basename(selectedPath));
       return;
     }
@@ -440,9 +454,9 @@ function mount(ctx: AppContext): () => void {
       selectedPath = normalizePath(nextPath);
       setText(pathEl, selectedPath);
       renderList();
-      ctx.notify(`Renamed to ${clean}${extension}`, "success");
+      ctx.notify(t("Renamed to {name}", { name: `${clean}${extension}` }), "success");
     } catch (error) {
-      ctx.notify(`Rename failed: ${(error as Error).message}`, "error");
+      ctx.notify(t("Rename failed: {error}", { error: (error as Error).message }), "error");
       titleInput.value = fileTitle(basename(selectedPath));
     }
   };
@@ -459,7 +473,7 @@ function mount(ctx: AppContext): () => void {
       textarea.focus();
     }
     previewBtn.setAttribute("aria-pressed", String(preview));
-    previewBtn.innerHTML = `${icon(preview ? "edit" : "eye", 14)}<span>${preview ? "Write" : "Preview"}</span>`;
+    previewBtn.innerHTML = `${icon(preview ? "edit" : "eye", 14)}<span>${preview ? t("Write") : t("Preview")}</span>`;
   };
 
   textarea.addEventListener("input", () => {
@@ -475,7 +489,7 @@ function mount(ctx: AppContext): () => void {
     const end = textarea.selectionEnd;
     const text = textarea.value.slice(start, end).trim();
     if (!text) {
-      if (announce) ctx.notify("Select some text first.", "info");
+      if (announce) ctx.notify(t("Select some text first."), "info");
       return;
     }
     publishSelection(text);
@@ -508,13 +522,13 @@ function mount(ctx: AppContext): () => void {
 
   const stopDeleteCommand = ctx.commands.register({
     id: "delete-note",
-    title: "Notes: delete current note",
-    detail: "Asks for a second confirmation before removing the file",
+    title: t("Notes: delete current note"),
+    detail: t("Asks for a second confirmation before removing the file"),
     keywords: ["notes", "delete", "remove", "trash"],
     glyph: "trash",
     run: () => {
       if (!selectedPath) {
-        ctx.notify("No note is open.", "warn");
+        ctx.notify(t("No note is open."), "warn");
         return;
       }
       requestDelete(selectedPath);
@@ -552,7 +566,7 @@ function mount(ctx: AppContext): () => void {
       clear(previewEl);
       dirty = false;
       updateStats();
-      ctx.setTitle("Notes");
+      ctx.setTitle(t("Notes"));
       const next = listNotes()[0];
       if (next) {
         openNote(next.path);

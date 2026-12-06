@@ -6,6 +6,7 @@ import { icon } from "@/design/icons";
 import { AETHER_VERSION } from "@/kernel/kernel";
 import { formatBytes, formatDuration, formatRelative } from "@/shared/util";
 import "./monitor.css";
+import { localeDateLocale, t } from "@/shared/i18n";
 
 interface Sparkline {
   svg: SVGSVGElement;
@@ -62,8 +63,8 @@ function mount(ctx: AppContext): () => void {
   const fpsValue = el("span", { className: "stat-value mono", text: "—" });
   const eventValue = el("span", { className: "stat-value mono", text: "0" });
   const moduleValue = el("span", { className: "stat-value mono", text: "0" });
-  const heapValue = el("span", { className: "stat-value mono", text: "n/a" });
-  const storageValue = el("span", { className: "stat-value mono", text: "0 B" });
+  const heapValue = el("span", { className: "stat-value mono", text: t("n/a") });
+  const storageValue = el("span", { className: "stat-value mono", text: t("0 B") });
   const frameValue = el("span", { className: "stat-value mono", text: "—" });
   const fpsSpark = createSparkline();
   const eventSpark = createSparkline();
@@ -93,10 +94,10 @@ function mount(ctx: AppContext): () => void {
   const root = el("div", { className: "app monitor-app" }, [
     el("header", { className: "monitor-head" }, [
       el("div", { className: "monitor-title" }, [
-        el("span", { className: "micro", text: "Telemetry" }),
-        el("h2", { className: "monitor-heading", text: "Live system" }),
+        el("span", { className: "micro", text: t("Telemetry") }),
+        el("h2", { className: "monitor-heading", text: t("Live system") }),
       ]),
-      el("span", { className: "monitor-live" }, [liveDot, el("span", { text: "sampling" })]),
+      el("span", { className: "monitor-live" }, [liveDot, el("span", { text: t("sampling") })]),
     ]),
     el("div", { className: "monitor-scroll" }, [
       el("section", { className: "stat-grid" }, [
@@ -109,18 +110,18 @@ function mount(ctx: AppContext): () => void {
       ]),
       el("section", { className: "monitor-section" }, [
         el("div", { className: "monitor-section-head" }, [
-          el("span", { className: "micro", text: "Modules" }),
+          el("span", { className: "micro", text: t("Modules") }),
           processCount,
           el("span", { className: "spacer" }),
-          el("span", { className: "faint monitor-hint", text: "focus or terminate" }),
+          el("span", { className: "faint monitor-hint", text: t("focus or terminate") }),
         ]),
         processList,
       ]),
       el("section", { className: "monitor-section" }, [
         el("div", { className: "monitor-section-head" }, [
-          el("span", { className: "micro", text: "Event stream" }),
+          el("span", { className: "micro", text: t("Event stream") }),
           el("span", { className: "spacer" }),
-          el("span", { className: "faint monitor-hint", text: "last 12" }),
+          el("span", { className: "faint monitor-hint", text: t("last 12") }),
         ]),
         eventsList,
       ]),
@@ -141,11 +142,11 @@ function mount(ctx: AppContext): () => void {
       .getState()
       .links.filter((link) => link.from.startsWith("monitor::") || link.to.startsWith("monitor::")).length;
     ctx.setWidgets([
-      { id: "fps", label: "Frame rate", value: `${fpsValue.textContent ?? "—"} fps`, tone: "accent" },
-      { id: "events", label: "Events / s", value: String(eventRate) },
-      { id: "modules", label: "Modules", value: String(kernel.processes.list().length) },
-      { id: "storage", label: "Workspace", value: formatBytes(kernel.fs.byteSize) },
-      { id: "pipes", label: "Pipes", value: String(ownLinks), hint: ownLinks ? "live routing" : "Alt+P to connect" },
+      { id: "fps", label: t("Frame rate"), value: `${fpsValue.textContent ?? "—"} fps`, tone: "accent" },
+      { id: "events", label: t("Events / s"), value: String(eventRate) },
+      { id: "modules", label: t("Modules"), value: String(kernel.processes.list().length) },
+      { id: "storage", label: t("Workspace"), value: formatBytes(kernel.fs.byteSize) },
+      { id: "pipes", label: t("Pipes"), value: String(ownLinks), hint: ownLinks ? "live routing" : "Alt+P to connect" },
     ]);
   };
 
@@ -155,7 +156,7 @@ function mount(ctx: AppContext): () => void {
     setText(moduleValue, String(processes.length));
     clear(processList);
     if (processes.length === 0) {
-      processList.append(el("div", { className: "monitor-empty faint", text: "No modules running." }));
+      processList.append(el("div", { className: "monitor-empty faint", text: t("No modules running.") }));
       return;
     }
     for (const process of processes) {
@@ -182,8 +183,8 @@ function mount(ctx: AppContext): () => void {
       if (process.state !== "active") {
         const focusBtn = el("button", {
           className: "btn btn--sm",
-          text: "Focus",
-          attrs: { type: "button", "aria-label": `Focus ${process.name}` },
+          text: t("Focus"),
+          attrs: { type: "button", "aria-label": t("Focus {name}", { name: process.name }) },
         });
         focusBtn.addEventListener("click", () => kernel.focus(process.appId));
         row.append(focusBtn);
@@ -193,7 +194,11 @@ function mount(ctx: AppContext): () => void {
       const killBtn = el("button", {
         className: "icon-btn process-kill",
         html: icon("close", 13),
-        attrs: { type: "button", title: `Terminate ${process.name}`, "aria-label": `Terminate ${process.name}` },
+        attrs: {
+          type: "button",
+          title: t("Terminate {name}", { name: process.name }),
+          "aria-label": t("Terminate {name}", { name: process.name }),
+        },
       });
       killBtn.addEventListener("click", () => kernel.closeApp(process.appId));
       row.append(killBtn);
@@ -204,7 +209,7 @@ function mount(ctx: AppContext): () => void {
   const pushEvent = (event: TapEvent<KernelEventMap>): void => {
     if (!visible) return;
     eventCount += 1;
-    const time = new Date(event.at).toLocaleTimeString("en-GB", {
+    const time = new Date(event.at).toLocaleTimeString(localeDateLocale(), {
       hour: "2-digit",
       minute: "2-digit",
       second: "2-digit",

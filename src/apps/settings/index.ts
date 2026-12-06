@@ -6,29 +6,37 @@ import { icon } from "@/design/icons";
 import { AETHER_VERSION } from "@/kernel/kernel";
 import { formatBytes, formatDuration } from "@/shared/util";
 import "./settings.css";
+import {
+  getLocale,
+  getLocaleSetting,
+  LOCALE_OPTIONS,
+  setLocaleSetting,
+  t,
+  type LocaleSetting,
+} from "@/shared/i18n";
 
 const THEMES: Array<{ id: ThemeMode; label: string }> = [
-  { id: "system", label: "System" },
-  { id: "dark", label: "Dark" },
-  { id: "light", label: "Light" },
+  { id: "system", label: t("System") },
+  { id: "dark", label: t("Dark") },
+  { id: "light", label: t("Light") },
 ];
 
 const ACCENTS: Array<{ id: Accent; label: string }> = [
-  { id: "signal", label: "Signal" },
-  { id: "cobalt", label: "Cobalt" },
-  { id: "moss", label: "Moss" },
-  { id: "amber", label: "Amber" },
+  { id: "signal", label: t("Signal") },
+  { id: "cobalt", label: t("Cobalt") },
+  { id: "moss", label: t("Moss") },
+  { id: "amber", label: t("Amber") },
 ];
 
 const DENSITIES: Array<{ id: Density; label: string }> = [
-  { id: "comfortable", label: "Comfortable" },
-  { id: "compact", label: "Compact" },
+  { id: "comfortable", label: t("Comfortable") },
+  { id: "compact", label: t("Compact") },
 ];
 
 const MODES: Array<{ id: WorkspaceMode; label: string }> = [
-  { id: "deep", label: "Deep work" },
-  { id: "command", label: "Command / Lab" },
-  { id: "canvas", label: "Canvas" },
+  { id: "deep", label: t("Deep work") },
+  { id: "command", label: t("Command / Lab") },
+  { id: "canvas", label: t("Canvas") },
 ];
 
 function mount(ctx: AppContext): () => void {
@@ -38,34 +46,70 @@ function mount(ctx: AppContext): () => void {
   let pendingImport: { name: string; text: string } | null = null;
   let importTimer: ReturnType<typeof setTimeout> | undefined;
 
-  const themeGroup = el("div", { className: "segmented", attrs: { role: "group", "aria-label": "Theme" } });
+  const themeGroup = el("div", { className: "segmented", attrs: { role: "group", "aria-label": t("Theme") } });
   const densityGroup = el("div", {
     className: "segmented",
-    attrs: { role: "group", "aria-label": "Density" },
+    attrs: { role: "group", "aria-label": t("Density") },
   });
-  const accentGrid = el("div", { className: "accent-grid", attrs: { role: "group", "aria-label": "Accent" } });
-  const modeGroup = el("div", { className: "segmented", attrs: { role: "group", "aria-label": "Workspace mode" } });
-  const packGrid = el("div", { className: "theme-pack-grid", attrs: { role: "group", "aria-label": "Theme pack" } });
+  const accentGrid = el("div", { className: "accent-grid", attrs: { role: "group", "aria-label": t("Accent") } });
+  const modeGroup = el("div", { className: "segmented", attrs: { role: "group", "aria-label": t("Workspace mode") } });
+  const packGrid = el("div", { className: "theme-pack-grid", attrs: { role: "group", "aria-label": t("Theme pack") } });
+  const languageGroup = el("div", {
+    className: "segmented",
+    attrs: { role: "group", "aria-label": t("Language") },
+  });
+  const languageButtons = new Map<LocaleSetting, HTMLButtonElement>();
+  for (const option of LOCALE_OPTIONS) {
+    const button = el("button", {
+      className: "segment",
+      attrs: { type: "button" },
+      dataset: { option: option.id },
+      text: t(option.label),
+    });
+    button.setAttribute("aria-pressed", "false");
+    button.addEventListener("click", () => {
+      if (getLocaleSetting() === option.id) return;
+      const before = getLocale();
+      setLocaleSetting(option.id);
+      if (getLocale() !== before) {
+        // Labels are built once at boot; a reload re-renders every module.
+        window.location.reload();
+        return;
+      }
+      kernel.notify(t("Language set to {name}.", { name: t(option.label) }), "success");
+      syncLanguage();
+    });
+    languageButtons.set(option.id, button);
+    languageGroup.append(button);
+  }
+  const syncLanguage = (): void => {
+    const active = getLocaleSetting();
+    for (const [id, button] of languageButtons) {
+      button.setAttribute("aria-pressed", String(active === id));
+      button.dataset.active = String(active === id);
+    }
+  };
+  syncLanguage();
   const packButtons = new Map<string, HTMLButtonElement>();
   let activePack = getSavedThemePack();
   const motionSwitch = el("button", {
     className: "switch",
-    attrs: { type: "button", role: "switch", "aria-checked": "false", "aria-label": "Reduce motion" },
+    attrs: { type: "button", role: "switch", "aria-checked": "false", "aria-label": t("Reduce motion") },
   }, [el("span", { className: "switch-knob" })]);
   const statsEl = el("dl", { className: "settings-stats" });
   const resetBtn = el("button", {
     className: "btn",
-    html: `${icon("trash", 14)}<span>Reset workspace…</span>`,
+    html: `${icon("trash", 14)}<span>${t("Reset workspace…")}</span>`,
     attrs: { type: "button" },
   });
   const exportBtn = el("button", {
     className: "btn",
-    html: `${icon("download", 14)}<span>Export JSON</span>`,
+    html: `${icon("download", 14)}<span>${t("Export JSON")}</span>`,
     attrs: { type: "button" },
   });
   const importBtn = el("button", {
     className: "btn",
-    html: `${icon("upload", 14)}<span>Import JSON…</span>`,
+    html: `${icon("upload", 14)}<span>${t("Import JSON…")}</span>`,
     attrs: { type: "button" },
   });
   const fileInput = el("input", {
@@ -111,7 +155,7 @@ function mount(ctx: AppContext): () => void {
   for (const accent of ACCENTS) {
     const button = el("button", {
       className: "accent-button",
-      attrs: { type: "button", "aria-label": `${accent.label} accent` },
+      attrs: { type: "button", "aria-label": t("{name} accent", { name: accent.label }) },
       dataset: { accent: accent.id },
     }, [
       el("span", { className: "accent-dot" }),
@@ -171,14 +215,17 @@ function mount(ctx: AppContext): () => void {
       swatch,
       el("span", { className: "theme-pack-text" }, [
         el("span", { className: "theme-pack-label", text: pack.label }),
-        el("span", { className: "theme-pack-description", text: pack.description }),
+        el("span", { className: "theme-pack-description", text: t(pack.description) }),
       ]),
       el("span", { className: "accent-check", html: icon("check", 13) }),
     ]);
     button.setAttribute("aria-pressed", "false");
     button.setAttribute(
       "aria-label",
-      `${pack.label} theme pack. ${pack.description}`,
+      t("{name} theme pack. {description}", {
+        name: pack.label,
+        description: t(pack.description),
+      }),
     );
     const preview = (): void => {
       if (activePack !== pack.id) applyThemePack(pack.id, currentAppearance());
@@ -212,7 +259,7 @@ function mount(ctx: AppContext): () => void {
     if (importTimer !== undefined) clearTimeout(importTimer);
     importTimer = undefined;
     importBtn.removeAttribute("data-variant");
-    importBtn.innerHTML = `${icon("upload", 14)}<span>Import JSON…</span>`;
+    importBtn.innerHTML = `${icon("upload", 14)}<span>${t("Import JSON…")}</span>`;
     importStatus.textContent = "";
   };
 
@@ -225,8 +272,8 @@ function mount(ctx: AppContext): () => void {
     clearPendingImport();
     const result = kernel.importWorkspace(snapshot.text);
     if (!result.ok) {
-      importStatus.textContent = `Import failed: ${result.error}`;
-      kernel.notify(`Import failed: ${result.error}`, "error");
+      importStatus.textContent = t("Import failed: {error}", { error: result.error });
+      kernel.notify(t("Import failed: {error}", { error: result.error }), "error");
     }
   });
 
@@ -236,21 +283,21 @@ function mount(ctx: AppContext): () => void {
     if (!file) return;
     if (file.size > 5 * 1024 * 1024) {
       importStatus.textContent = "That file is larger than the 5 MB import limit.";
-      kernel.notify("Import failed: file is larger than 5 MB.", "error");
+      kernel.notify(t("Import failed: file is larger than 5 MB."), "error");
       return;
     }
     try {
       const text = await readTextFile(file);
       pendingImport = { name: file.name, text };
       importBtn.dataset.variant = "danger";
-      importBtn.innerHTML = `${icon("alert", 14)}<span>Replace with ${file.name}?</span>`;
+      importBtn.innerHTML = `${icon("alert", 14)}<span>${t("Replace with {name}?", { name: file.name })}</span>`;
       importStatus.textContent =
         "Click again to replace the current workspace. Export a backup first if it matters.";
       if (importTimer !== undefined) clearTimeout(importTimer);
       importTimer = setTimeout(clearPendingImport, 7000);
     } catch {
       importStatus.textContent = "Could not read that file.";
-      kernel.notify("Import failed: the file could not be read.", "error");
+      kernel.notify(t("Import failed: the file could not be read."), "error");
     }
   });
 
@@ -258,12 +305,12 @@ function mount(ctx: AppContext): () => void {
     if (!resetArmed) {
       resetArmed = true;
       resetBtn.dataset.variant = "danger";
-      resetBtn.innerHTML = `${icon("alert", 14)}<span>Confirm reset: erase everything</span>`;
+      resetBtn.innerHTML = `${icon("alert", 14)}<span>${t("Confirm reset: erase everything")}</span>`;
       if (resetTimer !== undefined) clearTimeout(resetTimer);
       resetTimer = setTimeout(() => {
         resetArmed = false;
         resetBtn.removeAttribute("data-variant");
-        resetBtn.innerHTML = `${icon("trash", 14)}<span>Reset workspace…</span>`;
+        resetBtn.innerHTML = `${icon("trash", 14)}<span>${t("Reset workspace…")}</span>`;
       }, 4000);
       return;
     }
@@ -283,25 +330,25 @@ function mount(ctx: AppContext): () => void {
       anchor.click();
       anchor.remove();
       URL.revokeObjectURL(url);
-      ctx.notify("Workspace exported as JSON.", "success");
+      ctx.notify(t("Workspace exported as JSON."), "success");
     } catch (error) {
-      ctx.notify(`Export failed: ${(error as Error).message}`, "error");
+      ctx.notify(t("Export failed: {error}", { error: (error as Error).message }), "error");
     }
   });
 
   resetSection.append(
     el("div", { className: "settings-card-head" }, [
-      el("span", { className: "micro", text: "Data & danger zone" }),
+      el("span", { className: "micro", text: t("Data & danger zone") }),
     ]),
     el("p", {
       className: "settings-copy",
-      text: "Export a JSON backup, or import one. Import replaces the whole virtual file system and the session; it asks for a second click and never accepts a malformed or oversized file.",
+      text: t("Export a JSON backup, or import one. Import replaces the whole virtual file system and the session; it asks for a second click and never accepts a malformed or oversized file."),
     }),
     el("div", { className: "settings-actions" }, [exportBtn, importBtn, fileInput]),
     importStatus,
     el("p", {
       className: "settings-copy",
-      text: "Reset replaces the entire virtual file system with the seed content and restores default appearance. It cannot be undone; export first if the workspace matters.",
+      text: t("Reset replaces the entire virtual file system with the seed content and restores default appearance. It cannot be undone; export first if the workspace matters."),
     }),
     el("div", { className: "settings-actions" }, [resetBtn]),
   );
@@ -309,23 +356,23 @@ function mount(ctx: AppContext): () => void {
   const root = el("div", { className: "app settings-app" }, [
     el("div", { className: "settings-scroll" }, [
       el("header", { className: "settings-head" }, [
-        el("span", { className: "micro", text: "Config" }),
-        el("h2", { className: "settings-heading", text: "System settings" }),
+        el("span", { className: "micro", text: t("Config") }),
+        el("h2", { className: "settings-heading", text: t("System settings") }),
         el("p", {
           className: "settings-lede",
-          text: "Appearance is a token layer, not a skin. Mode changes how the shell behaves; both apply instantly and persist locally.",
+          text: t("Appearance is a token layer, not a skin. Mode changes how the shell behaves; both apply instantly and persist locally."),
         }),
       ]),
       el("section", { className: "settings-card" }, [
         el("div", { className: "settings-card-head" }, [
-          el("span", { className: "micro", text: "Intent mode" }),
+          el("span", { className: "micro", text: t("Intent mode") }),
         ]),
         el("div", { className: "settings-field" }, [
           el("div", { className: "settings-label" }, [
-            el("span", { text: "Workspace posture" }),
+            el("span", { text: t("Workspace posture") }),
             el("span", {
               className: "settings-field-hint",
-              text: "Deep work removes context and softens chrome; canvas maximises the stage; command keeps every instrument visible.",
+              text: t("Deep work removes context and softens chrome; canvas maximises the stage; command keeps every instrument visible."),
             }),
           ]),
           modeGroup,
@@ -333,35 +380,35 @@ function mount(ctx: AppContext): () => void {
       ]),
       el("section", { className: "settings-card" }, [
         el("div", { className: "settings-card-head" }, [
-          el("span", { className: "micro", text: "Appearance" }),
+          el("span", { className: "micro", text: t("Appearance") }),
         ]),
         el("div", { className: "settings-field" }, [
           el("div", { className: "settings-label" }, [
-            el("span", { text: "Theme" }),
-            el("span", { className: "settings-field-hint", text: "Follow the OS or pin a preference." }),
+            el("span", { text: t("Theme") }),
+            el("span", { className: "settings-field-hint", text: t("Follow the OS or pin a preference.") }),
           ]),
           themeGroup,
         ]),
         el("div", { className: "settings-field" }, [
           el("div", { className: "settings-label" }, [
-            el("span", { text: "Accent" }),
-            el("span", { className: "settings-field-hint", text: "Four calibrated signal colours." }),
+            el("span", { text: t("Accent") }),
+            el("span", { className: "settings-field-hint", text: t("Four calibrated signal colours.") }),
           ]),
           accentGrid,
         ]),
         el("div", { className: "settings-field" }, [
           el("div", { className: "settings-label" }, [
-            el("span", { text: "Density" }),
-            el("span", { className: "settings-field-hint", text: "Row height and control rhythm." }),
+            el("span", { text: t("Density") }),
+            el("span", { className: "settings-field-hint", text: t("Row height and control rhythm.") }),
           ]),
           densityGroup,
         ]),
         el("div", { className: "settings-field settings-field--row" }, [
           el("div", { className: "settings-label" }, [
-            el("span", { text: "Reduce motion" }),
+            el("span", { text: t("Reduce motion") }),
             el("span", {
               className: "settings-field-hint",
-              text: "Overrides transitions on top of the OS setting.",
+              text: t("Overrides transitions on top of the OS setting."),
             }),
           ]),
           motionSwitch,
@@ -369,14 +416,14 @@ function mount(ctx: AppContext): () => void {
       ]),
       el("section", { className: "settings-card" }, [
         el("div", { className: "settings-card-head" }, [
-          el("span", { className: "micro", text: "Theme pack" }),
+          el("span", { className: "micro", text: t("Theme pack") }),
         ]),
         el("div", { className: "settings-field" }, [
           el("div", { className: "settings-label" }, [
-            el("span", { text: "Palette overlay" }),
+            el("span", { text: t("Palette overlay") }),
             el("span", {
               className: "settings-field-hint",
-              text: "Packs change neutrals only; accent and semantics stay token-driven.",
+              text: t("Packs change neutrals only; accent and semantics stay token-driven."),
             }),
           ]),
           packGrid,
@@ -384,14 +431,31 @@ function mount(ctx: AppContext): () => void {
       ]),
       el("section", { className: "settings-card" }, [
         el("div", { className: "settings-card-head" }, [
-          el("span", { className: "micro", text: "Workspace" }),
+          el("span", { className: "micro", text: t("Workspace") }),
         ]),
         statsEl,
       ]),
       resetSection,
       el("section", { className: "settings-card" }, [
         el("div", { className: "settings-card-head" }, [
-          el("span", { className: "micro", text: "About" }),
+          el("span", { className: "micro", text: t("Language") }),
+        ]),
+        el("div", { className: "settings-field" }, [
+          el("div", { className: "settings-label" }, [
+            el("span", { text: t("Interface language") }),
+            el("span", {
+              className: "settings-field-hint",
+              text: t(
+                "Automatic follows the browser. Changing the effective language reloads the workspace; notes and files stay.",
+              ),
+            }),
+          ]),
+          languageGroup,
+        ]),
+      ]),
+      el("section", { className: "settings-card" }, [
+        el("div", { className: "settings-card-head" }, [
+          el("span", { className: "micro", text: t("About") }),
         ]),
         aboutEl,
       ]),
@@ -448,34 +512,34 @@ function mount(ctx: AppContext): () => void {
   aboutEl.append(
     el("p", {
       className: "settings-copy",
-      text: "A spatial, intent-driven workspace built as an operating-system exercise. Zero runtime dependencies; the kernel, shell and modules are separated by contract.",
+      text: t("A spatial, intent-driven workspace built as an operating-system exercise. Zero runtime dependencies; the kernel, shell and modules are separated by contract."),
     }),
     el("div", { className: "settings-about-grid" }, [
       el("div", {}, [
-        el("span", { className: "micro", text: "Kernel" }),
-        el("p", { className: "mono", text: "event bus · vfs · processes · intents · persistence" }),
+        el("span", { className: "micro", text: t("Kernel") }),
+        el("p", { className: "mono", text: t("event bus · vfs · processes · intents · persistence") }),
       ]),
       el("div", {}, [
-        el("span", { className: "micro", text: "Shell" }),
-        el("p", { className: "mono", text: "stage · rail · context · intent bar · toasts" }),
+        el("span", { className: "micro", text: t("Shell") }),
+        el("p", { className: "mono", text: t("stage · rail · context · intent bar · toasts") }),
       ]),
       el("div", {}, [
-        el("span", { className: "micro", text: "Modules" }),
-        el("p", { className: "mono", text: "notes · files · monitor · terminal · settings · lab" }),
+        el("span", { className: "micro", text: t("Modules") }),
+        el("p", { className: "mono", text: t("notes · files · monitor · terminal · settings · lab") }),
       ]),
     ]),
-    el("p", { className: "settings-hint", text: "Press ? anywhere outside a text field for the full keymap." }),
+    el("p", { className: "settings-hint", text: t("Press ? anywhere outside a text field for the full keymap.") }),
   );
 
   const updateWidgets = (): void => {
     ctx.setWidgets([
-      { id: "theme", label: "Theme", value: kernel.settings.theme, tone: "accent" },
-      { id: "accent", label: "Accent", value: kernel.settings.accent },
-      { id: "density", label: "Density", value: kernel.settings.density },
-      { id: "mode", label: "Mode", value: kernel.settings.mode, tone: "accent" },
+      { id: "theme", label: t("Theme"), value: kernel.settings.theme, tone: "accent" },
+      { id: "accent", label: t("Accent"), value: kernel.settings.accent },
+      { id: "density", label: t("Density"), value: kernel.settings.density },
+      { id: "mode", label: t("Mode"), value: kernel.settings.mode, tone: "accent" },
       {
         id: "motion",
-        label: "Motion",
+        label: t("Motion"),
         value: kernel.settings.reduceMotion ? "reduced" : "full",
       },
     ]);

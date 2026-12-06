@@ -24,9 +24,28 @@ import { PipeHub } from "./pipes";
 import { ProcessManager } from "./processes";
 import { seedWorkspace } from "./seed";
 import { mediaOf, VirtualFileSystem, type VfsSnapshot } from "./vfs";
+import { t } from "@/shared/i18n";
 
 export { STATE_SCHEMA, STATE_KEY };
 export const AETHER_VERSION = "0.1.0";
+
+const THEME_ALIASES: Record<string, Settings["theme"]> = {
+  dark: "dark",
+  light: "light",
+  system: "system",
+  scuro: "dark",
+  chiaro: "light",
+  sistema: "system",
+};
+
+const MODE_ALIASES: Record<string, Settings["mode"]> = {
+  deep: "deep",
+  command: "command",
+  canvas: "canvas",
+  profondo: "deep",
+  comando: "command",
+  tavolo: "canvas",
+};
 
 export type WorkspaceImportResult =
   | { ok: true; nodes: number; modules: number }
@@ -121,7 +140,7 @@ export class Kernel {
     }
 
     this.registerBuiltins();
-    this.history.reset("Workspace ready");
+    this.history.reset(t("Workspace ready"));
     this.booted = true;
     this.bus.emit("kernel:ready", {
       nodes: this.fs.nodeCount,
@@ -151,10 +170,19 @@ export class Kernel {
     this.apps.set(definition.id, definition);
     this.intents.register({
       id: `open:${definition.id}`,
-      title: `Open ${definition.name}`,
+      title: t("Open {name}", { name: definition.name }),
+      titleAliases: [t("Apri {name}", { name: definition.name })],
       detail: definition.tagline,
       group: "Modules",
-      keywords: [definition.id, ...(definition.keywords ?? []), "open", "launch", "go"],
+      keywords: [
+        definition.id,
+        ...(definition.keywords ?? []),
+        "open",
+        "launch",
+        "go",
+        "apri",
+        "avvia",
+      ],
       glyph: definition.glyph,
       shortcut: `Alt+${index}`,
       priority: 100 - index,
@@ -175,7 +203,7 @@ export class Kernel {
   launch(appId: string, params: Record<string, string> = {}): ProcessRecord | null {
     const app = this.apps.get(appId);
     if (!app) {
-      this.notify(`Unknown module: ${appId}`, "error");
+      this.notify(t("Unknown module: {id}", { id: appId }), "error");
       return null;
     }
 
@@ -232,29 +260,29 @@ export class Kernel {
    */
   importWorkspace(json: string): WorkspaceImportResult {
     if (new TextEncoder().encode(json).length > MAX_IMPORT_BYTES) {
-      return { ok: false, error: "File is larger than the 5 MB import limit." };
+      return { ok: false, error: t("File is larger than the 5 MB import limit.") };
     }
 
     let parsed: unknown;
     try {
       parsed = JSON.parse(json);
     } catch {
-      return { ok: false, error: "Not valid JSON." };
+      return { ok: false, error: t("Not valid JSON.") };
     }
     if (!isRecord(parsed) || parsed.version !== 1) {
-      return { ok: false, error: "Unsupported workspace version." };
+      return { ok: false, error: t("Unsupported workspace version.") };
     }
     if (parsed.schema !== undefined) {
       const schema = parsed.schema;
       if (typeof schema !== "number" || !Number.isInteger(schema) || schema < 0) {
-        return { ok: false, error: "Malformed workspace schema." };
+        return { ok: false, error: t("Malformed workspace schema.") };
       }
       if (schema > STATE_SCHEMA) {
-        return { ok: false, error: "Workspace was written by a newer AETHER version." };
+        return { ok: false, error: t("Workspace was written by a newer AETHER version.") };
       }
     }
     if (!isRecord(parsed.vfs) || !isRecord(parsed.settings)) {
-      return { ok: false, error: "Workspace is missing its filesystem or settings." };
+      return { ok: false, error: t("Workspace is missing its filesystem or settings.") };
     }
 
     const vfs = parsed.vfs as unknown as VfsSnapshot;
@@ -265,7 +293,7 @@ export class Kernel {
     try {
       probe.hydrate(vfs);
     } catch {
-      return { ok: false, error: "Workspace filesystem is malformed." };
+      return { ok: false, error: t("Workspace filesystem is malformed.") };
     }
 
     this.processes.closeAll();
@@ -276,14 +304,17 @@ export class Kernel {
     this.persistBlocked = null;
     this.persistNotices.clear();
     this.bus.emit("settings:change", { ...this.settingsState });
-    this.history.reset("Workspace imported");
+    this.history.reset(t("Workspace imported"));
     this.bus.emit("kernel:reset", {});
 
     const restored = this.restoreSession();
     if (restored === 0) this.launch("notes");
     this.scheduleSave();
     this.notify(
-      `Workspace imported — ${this.fs.nodeCount} nodes, ${restored} modules restored.`,
+      t("Workspace imported — {nodes} nodes, {modules} modules restored.", {
+        nodes: this.fs.nodeCount,
+        modules: restored,
+      }),
       "success",
     );
     return { ok: true, nodes: this.fs.nodeCount, modules: restored };
@@ -346,9 +377,9 @@ export class Kernel {
       console.warn("[aether] could not clear persisted state", error);
     }
     this.bus.emit("settings:change", { ...this.settingsState });
-    this.history.reset("Workspace reset");
+    this.history.reset(t("Workspace reset"));
     this.bus.emit("kernel:reset", {});
-    this.notify("Workspace reset. Seed content restored.", "success");
+    this.notify(t("Workspace reset. Seed content restored."), "success");
     this.launch("notes", { path: "/notes/Welcome.md" });
     this.scheduleSave();
   }
@@ -364,12 +395,22 @@ export class Kernel {
 
     this.intents.register({
       id: "workspace:new-note",
-      title: "New note",
-      detail: "Create a markdown note and open it",
+      title: t("New note"),
+      detail: t("Create a markdown note and open it"),
       group: "Create",
       glyph: "notes",
       prefix: "new note",
-      keywords: ["create", "write", "scratch", "markdown"],
+      prefixAliases: ["nuova nota", "nuovo nota"],
+      titleAliases: ["Nuova nota"],
+      keywords: [
+        "create",
+        "write",
+        "scratch",
+        "markdown",
+        "crea",
+        "scrivi",
+        "nota",
+      ],
       priority: 80,
       run: (arg) => {
         this.launch("notes", arg ? { new: "1", title: arg } : { new: "1" });
@@ -378,12 +419,14 @@ export class Kernel {
 
     this.intents.register({
       id: "workspace:new-file",
-      title: "New file",
-      detail: "Create a file in the explorer",
+      title: t("New file"),
+      detail: t("Create a file in the explorer"),
       group: "Create",
       glyph: "files",
       prefix: "new file",
-      keywords: ["create", "touch"],
+      prefixAliases: ["nuovo file"],
+      titleAliases: ["Nuovo file"],
+      keywords: ["create", "touch", "crea", "file"],
       priority: 60,
       run: () => {
         this.launch("files", { create: "file" });
@@ -392,12 +435,13 @@ export class Kernel {
 
     this.intents.register({
       id: "workspace:find",
-      title: "Find in workspace",
-      detail: "Search every path in the virtual file system",
+      title: t("Find in workspace"),
+      detail: t("Search every path in the virtual file system"),
       group: "Files",
       glyph: "search",
       prefix: "find",
-      keywords: ["search", "locate", "filter"],
+      prefixAliases: ["trova", "cerca"],
+      keywords: ["search", "locate", "filter", "cerca", "trova"],
       priority: 55,
       run: (arg) => {
         this.launch("files", arg ? { query: arg } : { focusSearch: "1" });
@@ -406,12 +450,13 @@ export class Kernel {
 
     this.intents.register({
       id: "workspace:run",
-      title: "Run shell command",
-      detail: "Execute a command in the terminal",
+      title: t("Run shell command"),
+      detail: t("Execute a command in the terminal"),
       group: "System",
       glyph: "terminal",
       prefix: "run",
-      keywords: ["terminal", "exec", "shell", "command"],
+      prefixAliases: ["esegui"],
+      keywords: ["terminal", "exec", "shell", "command", "comando"],
       priority: 50,
       run: (arg) => {
         this.launch("terminal", arg ? { command: arg } : {});
@@ -420,54 +465,76 @@ export class Kernel {
 
     this.intents.register({
       id: "appearance:theme",
-      title: "Switch theme",
-      detail: "theme dark · theme light · theme system",
+      title: t("Switch theme"),
+      detail: t("theme dark · theme light · theme system"),
       group: "Appearance",
       glyph: "sun",
       prefix: "theme",
-      keywords: ["dark", "light", "system", "appearance", "colour"],
+      prefixAliases: ["tema", "colore"],
+      keywords: [
+        "dark",
+        "light",
+        "system",
+        "appearance",
+        "colour",
+        "scuro",
+        "chiaro",
+        "sistema",
+      ],
       priority: 40,
       run: (arg) => {
-        const value = arg.trim().toLowerCase();
-        if (value === "dark" || value === "light" || value === "system") {
+        const value = THEME_ALIASES[arg.trim().toLowerCase()];
+        if (value) {
           this.setSettings({ theme: value });
-          this.notify(`Theme set to ${value}.`, "success");
+          this.notify(t("Theme set to {theme}.", { theme: t(value) }), "success");
         } else if (!value) {
           this.toggleTheme();
         } else {
-          this.notify('Use "theme dark", "theme light" or "theme system".', "warn");
+          this.notify(t("Use “theme dark”, “theme light” or “theme system”."), "warn");
         }
       },
     });
 
     this.intents.register({
       id: "appearance:mode",
-      title: "Switch intent mode",
-      detail: "mode deep · mode command · mode canvas",
+      title: t("Switch intent mode"),
+      detail: t("mode deep · mode command · mode canvas"),
       group: "Workspace",
       glyph: "mode",
       prefix: "mode",
-      keywords: ["deep", "work", "command", "lab", "canvas", "density", "posture"],
+      prefixAliases: ["modalità", "modo"],
+      keywords: [
+        "deep",
+        "work",
+        "command",
+        "lab",
+        "canvas",
+        "density",
+        "posture",
+        "profondo",
+        "comando",
+        "tavolo",
+      ],
       priority: 45,
       run: (arg) => {
-        const value = arg.trim().toLowerCase();
-        if (value === "deep" || value === "command" || value === "canvas") {
+        const value = MODE_ALIASES[arg.trim().toLowerCase()];
+        if (value) {
           this.setSettings({ mode: value });
-          this.notify(`Mode set to ${value}.`, "success");
+          this.notify(t("Mode set to {mode}.", { mode: value }), "success");
         } else if (!value) {
           const index = WORKSPACE_MODES.indexOf(this.settingsState.mode);
           const next = WORKSPACE_MODES[(index + 1) % WORKSPACE_MODES.length] ?? "deep";
           this.setSettings({ mode: next });
-          this.notify(`Mode set to ${next}.`, "success");
+          this.notify(t("Mode set to {mode}.", { mode: next }), "success");
         } else {
-          this.notify('Use "mode deep", "mode command" or "mode canvas".', "warn");
+          this.notify(t("Use “mode deep”, “mode command” or “mode canvas”."), "warn");
         }
       },
     });
 
     this.intents.register({
       id: "appearance:toggle-theme",
-      title: "Toggle light / dark",
+      title: t("Toggle light / dark"),
       group: "Appearance",
       glyph: "moon",
       keywords: ["theme", "appearance", "night"],
@@ -477,7 +544,7 @@ export class Kernel {
 
     this.intents.register({
       id: "appearance:motion",
-      title: "Toggle reduced motion",
+      title: t("Toggle reduced motion"),
       group: "Appearance",
       glyph: "bolt",
       keywords: ["animation", "accessibility", "motion", "reduce"],
@@ -485,13 +552,13 @@ export class Kernel {
       run: () => {
         const reduceMotion = !this.settingsState.reduceMotion;
         this.setSettings({ reduceMotion });
-        this.notify(reduceMotion ? "Motion reduced." : "Motion restored.", "success");
+        this.notify(reduceMotion ? t("Motion reduced.") : t("Motion restored."), "success");
       },
     });
 
     this.intents.register({
       id: "process:close",
-      title: "Close current module",
+      title: t("Close current module"),
       group: "Processes",
       glyph: "close",
       keywords: ["quit", "exit", "dismiss"],
@@ -499,14 +566,14 @@ export class Kernel {
       priority: 30,
       run: () => {
         const closed = this.closeApp();
-        if (!closed) this.notify("No module is open.", "warn");
+        if (!closed) this.notify(t("No module is open."), "warn");
       },
     });
 
     this.intents.register({
       id: "system:reset",
-      title: "Reset workspace…",
-      detail: "Restore seed content — opens Settings",
+      title: t("Reset workspace…"),
+      detail: t("Restore seed content — opens Settings"),
       group: "System",
       glyph: "settings",
       keywords: ["clear", "erase", "factory", "delete"],
@@ -518,15 +585,19 @@ export class Kernel {
 
     this.intents.register({
       id: "system:about",
-      title: "About AETHER",
-      detail: `Version ${AETHER_VERSION} · zero runtime dependencies`,
+      title: t("About AETHER"),
+      detail: t("Version {version} · zero runtime dependencies", { version: AETHER_VERSION }),
       group: "System",
       glyph: "spark",
       keywords: ["version", "info", "help"],
       priority: 5,
       run: () => {
         this.notify(
-          `AETHER OS ${AETHER_VERSION} — ${this.processes.list().length} modules live, ${this.fs.nodeCount} fs nodes.`,
+          t("AETHER OS {version} — {modules} modules live, {nodes} fs nodes.", {
+            version: AETHER_VERSION,
+            modules: this.processes.list().length,
+            nodes: this.fs.nodeCount,
+          }),
           "info",
         );
       },
@@ -567,7 +638,7 @@ export class Kernel {
     const current = this.settingsState.theme;
     const next = current === "dark" ? "light" : current === "light" ? "dark" : "light";
     this.setSettings({ theme: next });
-    this.notify(`Theme set to ${next}.`, "success");
+    this.notify(t("Theme set to {theme}.", { theme: t(next) }), "success");
   }
 
   private readState(): PersistedState | null {
@@ -648,14 +719,14 @@ function sanitizeSettings(input: unknown): Settings {
 }
 
 function describeSettingsChange(previous: Settings, next: Settings): string {
-  if (previous.mode !== next.mode) return `Mode → ${next.mode.toUpperCase()}`;
-  if (previous.theme !== next.theme) return `Theme → ${next.theme}`;
-  if (previous.accent !== next.accent) return `Accent → ${next.accent}`;
-  if (previous.density !== next.density) return `Density → ${next.density}`;
+  if (previous.mode !== next.mode) return t("Mode → {mode}", { mode: next.mode.toUpperCase() });
+  if (previous.theme !== next.theme) return t("Theme → {theme}", { theme: next.theme });
+  if (previous.accent !== next.accent) return t("Accent → {accent}", { accent: next.accent });
+  if (previous.density !== next.density) return t("Density → {density}", { density: next.density });
   if (previous.reduceMotion !== next.reduceMotion) {
-    return next.reduceMotion ? "Motion reduced" : "Motion restored";
+    return next.reduceMotion ? t("Motion reduced") : t("Motion restored");
   }
-  return "Appearance updated";
+  return t("Appearance updated");
 }
 
 function describeFsChange(
@@ -663,13 +734,16 @@ function describeFsChange(
 ): { label: string; kind: "create" | "update" | "delete" | "move" } | null {
   switch (change.type) {
     case "create":
-      return { label: `Created ${change.path}`, kind: "create" };
+      return { label: t("Created {path}", { path: change.path }), kind: "create" };
     case "update":
-      return { label: `Edited ${change.path}`, kind: "update" };
+      return { label: t("Edited {path}", { path: change.path }), kind: "update" };
     case "delete":
-      return { label: `Deleted ${change.path}`, kind: "delete" };
+      return { label: t("Deleted {path}", { path: change.path }), kind: "delete" };
     case "move":
-      return { label: `Moved ${change.from ?? "?"} → ${change.path}`, kind: "move" };
+      return {
+        label: t("Moved {from} → {to}", { from: change.from ?? "?", to: change.path }),
+        kind: "move",
+      };
   }
 }
 

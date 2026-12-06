@@ -11,7 +11,7 @@ runtime dependencies**.
 ```bash
 npm install
 npm run dev        # http://localhost:5173
-npm run verify     # typecheck + 103 tests + production build + gzip budget
+npm run verify     # typecheck + 114 tests + production build + gzip budget
 ```
 
 Node 22.12+ is required by Vite 8. The app targets ES2019 output and modern
@@ -61,11 +61,11 @@ Screenshots come from the production build. Regenerate them with
 | Script | What it does |
 | --- | --- |
 | `npm run dev` | Vite dev server with HMR |
-| `npm test` | 103 unit tests (kernel, VFS, pipes, history, SDK, themes, markdown, fuzzy, WCAG contrast) |
+| `npm test` | 114 unit tests (kernel, VFS, pipes, history, SDK, themes, markdown, fuzzy, WCAG contrast) |
 | `npm run typecheck` | `tsc --noEmit` over `src` and `tests` |
 | `npm run build` | Typecheck + production bundle in `dist/` |
 | `npm run budget` | Gzip budget gate over `dist/assets` |
-| `npm run test:e2e` | 41 Playwright tests on Chromium + Firefox against the production build |
+| `npm run test:e2e` | 43 Playwright tests on Chromium + Firefox against the production build |
 | `npm run test:e2e:all` | The same suite on Chromium, Firefox and WebKit (Linux CI) |
 | `npm run test:e2e:ui` | Playwright interactive UI |
 | `npm run verify` | The full local gate: typecheck + unit tests + build + budget |
@@ -88,7 +88,7 @@ state persists in `localStorage` and is flushed on `pagehide`.
 | **Files** | Tree and fuzzy search, directory listing, Markdown/JSON preview, create/rename/copy/move/delete |
 | **Monitor** | Frame rate and frame time, event rate, process table, storage, heap, event stream, JSON frame output |
 | **Terminal** | Real shell over the VFS: `ls cd cat write mkdir rm mv find tree stat open theme clear help`, `echo … > file` |
-| **Settings** | Mode, theme, accent, density, motion, theme packs with hover preview, JSON export/import, guarded reset, live counters |
+| **Settings** | Mode, theme, accent, density, motion, language, theme packs with hover preview, JSON export/import, guarded reset, live counters |
 | **Lab** | The commented reference extension: ports, commands, VFS, halo, local state |
 
 ### Keyboard
@@ -383,6 +383,38 @@ See [`docs/THEMES.md`](docs/THEMES.md) for a worked example and contrast notes.
 
 ---
 
+## Languages
+
+The interface ships in English and Italian. Settings → Lingua offers
+**Automatic** (follows the browser), **English** and **Italiano**. The choice
+lives in `aether.locale.v1`; switching it reloads the workspace once, because
+labels are built at boot. Notes, files, theme, mode and session survive the
+reload.
+
+How it works:
+
+- `t("English source", { params })` translates by English source string. A
+  missing entry falls back to the source, so a partial translation never breaks
+  the UI.
+- Dictionaries live in `src/locales/<id>.ts` and are **lazy chunks**: the entry
+  bundle stays small, and a locale is fetched only when it is resolved.
+- Intent aliases are localised too: `apri files`, `nuova nota Field log`,
+  `modalità tavolo` and `tema chiaro` work like their English counterparts.
+- Clickable and assistive labels, dialogs, toasts, the terminal transcript and
+  relative dates are all translated; app names too (`Impostazioni`, `Terminale`).
+
+Adding a language:
+
+1. Add the id to `LocaleId` and `LOCALE_OPTIONS` in `src/shared/i18n.ts`.
+2. Copy `src/locales/it.ts` to `src/locales/<id>.ts` and translate the values.
+3. Add a `case` for the new id in `loadTranslations()` (one dynamic import).
+4. Add the language's intents aliases where they belong (`prefixAliases`,
+   `titleAliases`, `keywords`).
+5. Run `npm test`; the coverage test fails on missing or mismatched
+   placeholders.
+
+---
+
 ## Performance and compatibility
 
 - **Zero runtime dependencies.** Vite and Vitest are dev-only.
@@ -398,11 +430,11 @@ See [`docs/THEMES.md`](docs/THEMES.md) for a worked example and contrast notes.
   stops its clock; terminal output is capped at 360 lines; history at 50 states;
   pipe previews are bounded.
 - **Budget gate.** `npm run budget` fails CI if gzip sizes exceed the contract:
-  entry JS 32 KB, entry CSS 12 KB, module JS 12 KB, module CSS 10 KB, totals
+  entry JS 34 KB, entry CSS 12 KB, module JS 12 KB, module CSS 10 KB, totals
   90 KB JS / 40 KB CSS.
 
-Current production output (gzip): shell **≈ 30 KB JS + 7 KB CSS**, modules
-**2–5 KB JS + 0.6–1.5 KB CSS**, total **≈ 53 KB JS + 14 KB CSS**.
+Current production output (gzip): shell **≈ 33 KB JS + 7 KB CSS**, modules
+**2–5 KB JS + 0.6–1.5 KB CSS**, total **≈ 65 KB JS + 14 KB CSS**.
 
 Fallbacks:
 
@@ -433,13 +465,13 @@ npx playwright install chromium
 `verify` runs:
 
 1. `tsc --noEmit` — strict, `noUncheckedIndexedAccess`, no unused symbols.
-2. `vitest run` — 103 unit tests across event bus, VFS, pipes, history, kernel,
+2. `vitest run` — 114 unit tests across event bus, VFS, pipes, history, kernel,
    persistence and migrations, markdown, fuzzy matching, SDK contracts, theme
    packs, WCAG contrast and stress sizes (1 MB note, 1,000 files, 50 states).
 3. `vite build` — production chunks.
 4. `node scripts/check-budget.mjs` — gzip limits, PASS/FAIL per asset.
 
-`test:e2e` starts `vite preview` itself (IPv4, port 4173) and runs 41 Playwright
+`test:e2e` starts `vite preview` itself (IPv4, port 4173) and runs 43 Playwright
 specs on Chromium and Firefox. `test:e2e:all` adds WebKit; it needs the host
 libraries installed by `npx playwright install --with-deps` (the Ubuntu CI does
 this automatically).
@@ -456,6 +488,7 @@ this automatically).
 | `notes` | trash arms once, Delete key, next note opens, empty state |
 | `files` | arrow/Home/End tree navigation, collapse, F2 rename, cancel, clash, Enter to Notes |
 | `toasts` | a burst keeps the last three without blocking the page |
+| `locale` | Italian reloads the shell, localised intents work, English restores |
 | `command-bar` | recents across reload, recall vs replay, clear, no-match fallbacks |
 | `persistence` | full quota toast without a crash, newer schema left untouched |
 | `stress` | 5 open/close rounds leak nothing; 10,000 terminal lines stay capped |

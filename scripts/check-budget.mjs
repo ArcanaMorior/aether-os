@@ -18,7 +18,9 @@ if (!statSafe(assets)) {
 
 const KB = 1024;
 const limits = {
-  entryJs: 32,
+  // i18n adds ~2 KB of lookup/alias machinery to the entry; the dictionaries
+  // live in per-locale chunks and never count against it.
+  entryJs: 34,
   entryCss: 12,
   moduleJs: 12,
   moduleCss: 10,

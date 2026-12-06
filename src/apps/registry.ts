@@ -1,6 +1,7 @@
 import type { AppDefinition } from "@/kernel/apps";
 import type { Kernel } from "@/kernel/kernel";
 import { defineApp } from "@/sdk";
+import { t } from "@/shared/i18n";
 
 const MODULES: AppDefinition[] = [
   {
@@ -8,7 +9,7 @@ const MODULES: AppDefinition[] = [
     name: "Notes",
     tagline: "Markdown notes over the virtual filesystem",
     glyph: "notes",
-    keywords: ["editor", "markdown", "write", "text", "journal"],
+    keywords: ["editor", "markdown", "write", "text", "journal", "nota", "appunti", "scrivi"],
     load: () => import("@/apps/notes").then((module) => module.module),
   },
   {
@@ -16,7 +17,7 @@ const MODULES: AppDefinition[] = [
     name: "Files",
     tagline: "Explore and manage the workspace tree",
     glyph: "files",
-    keywords: ["explorer", "browser", "data", "folder", "path"],
+    keywords: ["explorer", "browser", "data", "folder", "path", "file", "cartella", "percorso"],
     load: () => import("@/apps/files").then((module) => module.module),
   },
   {
@@ -24,7 +25,7 @@ const MODULES: AppDefinition[] = [
     name: "Monitor",
     tagline: "Live processes, frame timing and bus telemetry",
     glyph: "monitor",
-    keywords: ["system", "performance", "fps", "processes", "telemetry", "resources"],
+    keywords: ["system", "performance", "fps", "processes", "telemetry", "resources", "monitor", "prestazioni"],
     load: () => import("@/apps/monitor").then((module) => module.module),
   },
   {
@@ -32,7 +33,7 @@ const MODULES: AppDefinition[] = [
     name: "Terminal",
     tagline: "A real shell over the AETHER file system",
     glyph: "terminal",
-    keywords: ["shell", "command", "cli", "console", "run"],
+    keywords: ["shell", "command", "cli", "console", "run", "terminale", "comando"],
     load: () => import("@/apps/terminal").then((module) => module.module),
   },
   {
@@ -40,7 +41,7 @@ const MODULES: AppDefinition[] = [
     name: "Settings",
     tagline: "Appearance, workspace and system information",
     glyph: "settings",
-    keywords: ["config", "theme", "accent", "preferences", "reset"],
+    keywords: ["config", "theme", "accent", "preferences", "reset", "impostazioni", "tema"],
     load: () => import("@/apps/settings").then((module) => module.module),
   },
   {
@@ -48,7 +49,7 @@ const MODULES: AppDefinition[] = [
     name: "Lab",
     tagline: "A commented reference module for building extensions",
     glyph: "spark",
-    keywords: ["extension", "sdk", "example", "plugin", "develop", "template"],
+    keywords: ["extension", "sdk", "example", "plugin", "develop", "template", "lab", "estensione"],
     load: () => import("@/apps/lab").then((module) => module.module),
   },
 ];
@@ -56,5 +57,11 @@ const MODULES: AppDefinition[] = [
 export const APP_DEFINITIONS: AppDefinition[] = MODULES.map(defineApp);
 
 export function registerApps(kernel: Kernel): void {
-  for (const definition of APP_DEFINITIONS) kernel.registerApp(definition);
+  for (const definition of APP_DEFINITIONS) {
+    kernel.registerApp({
+      ...definition,
+      name: t(definition.name),
+      tagline: t(definition.tagline),
+    });
+  }
 }

@@ -11,6 +11,10 @@ export interface IntentCommand {
   shortcut?: string;
   /** Enables `new note <title>` style verb parsing. */
   prefix?: string;
+  /** Alternative prefixes, e.g. the localised verb for the same command. */
+  prefixAliases?: string[];
+  /** Alternative spellings the command answers to, without the prefix. */
+  titleAliases?: string[];
   /** Higher wins when the query is empty. */
   priority?: number;
   run: (arg: string) => void | Promise<void>;
@@ -63,11 +67,30 @@ export class IntentRegistry {
     const results: IntentResult[] = [];
     const matchedPrefixes = new Set<string>();
 
+    const prefixes = (command: IntentCommand): string[] =>
+      [command.prefix, ...(command.prefixAliases ?? [])]
+        .filter((item): item is string => typeof item === "string" && item.length > 0)
+        .map((item) => item.toLowerCase());
+
+    const parsePrefix = (
+      command: IntentCommand,
+      lower: string,
+      original: string,
+    ): string | null => {
+      for (const prefix of prefixes(command)) {
+        if (lower === prefix) return "";
+        if (lower.startsWith(`${prefix} `)) {
+          const at = original.toLowerCase().indexOf(prefix);
+          return original.slice(at + prefix.length).trim();
+        }
+      }
+      return null;
+    };
+
     if (query) {
       for (const command of this.commands.values()) {
-        const prefix = command.prefix?.toLowerCase();
-        if (prefix && (lower === prefix || lower.startsWith(`${prefix} `))) {
-          const arg = lower === prefix ? "" : query.slice(command.prefix?.length ?? 0).trim();
+        const arg = parsePrefix(command, lower, query);
+        if (arg !== null) {
           results.push({ command, score: 1000, indices: [], arg });
           matchedPrefixes.add(command.id);
         }
@@ -81,7 +104,13 @@ export class IntentRegistry {
         continue;
       }
       const match = fuzzyBest(query, command.title, command.keywords);
-      if (match) results.push({ command, score: match.score, indices: match.indices });
+      const aliasMatch =
+        match ??
+        command.titleAliases
+          ?.map((alias) => fuzzyBest(query, alias))
+          .find((candidate) => candidate !== null) ??
+        null;
+      if (aliasMatch) results.push({ command, score: aliasMatch.score, indices: aliasMatch.indices });
     }
 
     if (query) {
