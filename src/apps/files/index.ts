@@ -945,6 +945,8 @@ function mount(ctx: AppContext): () => void {
         beginRename(currentPath);
         break;
       }
+      default:
+        break;
     }
   });
   newFileBtn.addEventListener("click", () => beginCreate("file"));

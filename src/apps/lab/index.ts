@@ -48,7 +48,10 @@ function mount(ctx: AppContext): () => void {
       );
       return;
     }
-    for (const entry of log.slice(-18).reverse()) {
+    const tailStart = Math.max(0, log.length - 18);
+    for (let i = log.length - 1; i >= tailStart; i -= 1) {
+      const entry = log[i];
+      if (!entry) continue;
       logEl.append(
         el("div", { className: "lab-log-row", dataset: { direction: entry.direction } }, [
           el("span", { className: "lab-log-time mono", text: formatClock(new Date(entry.at)) }),

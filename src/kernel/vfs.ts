@@ -348,8 +348,9 @@ export class VirtualFileSystem {
       parts.push(node.name);
       node = node.parentId ? this.nodes.get(node.parentId) : undefined;
     }
-    const path = parts.map((part) => `/${part}`).reverse();
-    return path.join("") || "/";
+    let path = "";
+    for (let i = parts.length - 1; i >= 0; i -= 1) path += `/${parts[i] ?? ""}`;
+    return path || "/";
   }
 
   get nodeCount(): number {
