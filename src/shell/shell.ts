@@ -16,8 +16,7 @@ import {
 } from "./commands";
 import { startClock, startSessionStats, updateSessionStats } from "./session";
 import { Stage } from "./stage";
-import { openPipeboard } from "./pipeboard";
-import { openTimeline } from "./timeline";
+import { openPipeboardLazy, openTimelineLazy } from "./overlays";
 import "./shell.css";
 
 /**
@@ -55,8 +54,8 @@ export class Shell {
       launch: (appId) => kernel.launch(appId),
       toggleTheme: () => this.toggleTheme(),
       cycleMode: () => this.cycleMode(),
-      openPipeboard: () => openPipeboard(kernel),
-      openTimeline: () => openTimeline(kernel),
+      openPipeboard: () => void openPipeboardLazy(kernel),
+      openTimeline: () => void openTimelineLazy(kernel),
       openLink: () => this.describeLink(),
     });
 
@@ -229,11 +228,18 @@ export class Shell {
       this.kernel.notify(t("Linked sessions are not supported by this browser."), "warn");
       return;
     }
+    const conflicts = link.mergedConflicts;
     this.kernel.notify(
-      t("{peers} peer session(s) · {ops} change(s) mirrored", {
-        peers: link.peers,
-        ops: link.mirroredOps,
-      }),
+      conflicts > 0
+        ? t("{peers} peer session(s) · {ops} change(s) mirrored · {conflicts} merge(s) with markers", {
+            peers: link.peers,
+            ops: link.mirroredOps,
+            conflicts,
+          })
+        : t("{peers} peer session(s) · {ops} change(s) mirrored", {
+            peers: link.peers,
+            ops: link.mirroredOps,
+          }),
       link.peers > 0 ? "success" : "info",
     );
   }

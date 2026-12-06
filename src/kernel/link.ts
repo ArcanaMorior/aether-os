@@ -1,8 +1,10 @@
-import type { FsChange, Settings } from "@/shared/types";
+import type { FsChange, Settings, ToastTone } from "@/shared/types";
 import { uid } from "@/shared/util";
 import type { EventBus } from "./event-bus";
 import type { KernelEventMap } from "./events";
+import { merge3, orderSides } from "./merge";
 import type { VirtualFileSystem } from "./vfs";
+import { t } from "@/shared/i18n";
 
 /**
  * Sessions: one workspace, many windows.
@@ -22,7 +24,7 @@ const DEFAULT_HEARTBEAT_MS = 4_000;
 const DEFAULT_PEER_TTL_MS = 12_000;
 
 type LinkOp =
-  | { op: "write"; path: string; content: string }
+  | { op: "write"; path: string; content: string; base: string }
   | { op: "mkdir"; path: string }
   | { op: "remove"; path: string; recursive: boolean }
   | { op: "move"; from: string; to: string };
@@ -49,6 +51,7 @@ export interface LinkDeps {
   bus: EventBus<KernelEventMap>;
   fs: LinkFs;
   setSettings: (patch: Partial<Settings>) => void;
+  notify?: (message: string, tone: ToastTone) => void;
   now?: () => number;
 }
 
@@ -63,6 +66,19 @@ export class SessionLink {
   private readonly peerMap = new Map<string, number>();
   private readonly offs: Array<() => void> = [];
   private readonly remoteSeq = new Map<string, number>();
+  /**
+   * Per path, the content both sessions are known to share: the base of the
+   * next three-way merge. It advances only on what arrives, never on what is
+   * sent, because a sent change is not yet a common one.
+   */
+  private readonly shadow = new Map<string, string>();
+  /**
+   * The content this session had *before* its current change, per path. This is
+   * the merge ancestor it offers the peer: the peer's shadow is not usable for
+   * that, because a session cannot know whether its own writes ever arrived.
+   */
+  private readonly observed = new Map<string, string>();
+  private conflicts = 0;
   private channel: BroadcastChannel | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
   private seq = 0;
@@ -85,6 +101,11 @@ export class SessionLink {
   /** Ops this session received from a peer — the counter the UI reports. */
   get mirroredOps(): number {
     return this.mirrored;
+  }
+
+  /** How many merges ended with conflict markers. */
+  get mergedConflicts(): number {
+    return this.conflicts;
   }
 
   get sessionId(): string {
@@ -131,10 +152,29 @@ export class SessionLink {
   /* ——— Outbound ——————————————————————————————————————— */
 
   private onFsChange(change: FsChange): void {
-    if (this.applying) return;
-    const op = this.opFor(change);
-    if (!op) return;
-    this.post({ t: "ops", id: this.id, seq: ++this.seq, ops: [op] });
+    const mirrored = this.applying ? null : this.opFor(change);
+
+    if (change.type === "delete") {
+      this.shadow.delete(change.path);
+      this.observed.delete(change.path);
+    }
+    if (change.type === "move" && change.from) {
+      const known = this.shadow.get(change.from);
+      const seen = this.observed.get(change.from);
+      this.shadow.delete(change.from);
+      this.observed.delete(change.from);
+      if (known !== undefined) this.shadow.set(change.path, known);
+      if (seen !== undefined) this.observed.set(change.path, seen);
+    }
+    if (change.type === "create" || change.type === "update") {
+      try {
+        this.observed.set(change.path, this.deps.fs.read(change.path));
+      } catch {
+        // Removed between the event and the read: the delete branch handles it.
+      }
+    }
+
+    if (mirrored) this.post({ t: "ops", id: this.id, seq: ++this.seq, ops: [mirrored] });
   }
 
   private opFor(change: FsChange): LinkOp | null {
@@ -153,7 +193,12 @@ export class SessionLink {
 
   private writeOp(path: string): LinkOp | null {
     try {
-      return { op: "write", path, content: this.deps.fs.read(path) };
+      const content = this.deps.fs.read(path);
+      // The ancestor we hand the peer: the content we had before this change.
+      // `observed` is updated after this call, so it still holds the previous
+      // version here.
+      const base = this.observed.get(path) ?? this.shadow.get(path) ?? "";
+      return { op: "write", path, content, base };
     } catch {
       // A binary or vanished node: nothing meaningful to mirror.
       return null;
@@ -195,7 +240,7 @@ export class SessionLink {
     try {
       for (const op of message.ops) {
         try {
-          this.applyOp(op);
+          this.applyOp(op, message.id);
           this.mirrored += 1;
         } catch (error) {
           console.warn("[aether] could not mirror a remote change", op, error);
@@ -206,24 +251,68 @@ export class SessionLink {
     }
   }
 
-  private applyOp(op: LinkOp): void {
+  private applyOp(op: LinkOp, peerId: string): void {
     switch (op.op) {
       case "write":
-        this.deps.fs.write(op.path, op.content);
+        this.applyWrite(op, peerId);
         return;
       case "mkdir":
         if (!this.deps.fs.exists(op.path)) this.deps.fs.mkdir(op.path, { recursive: true });
         return;
       case "remove":
+        this.shadow.delete(op.path);
         if (this.deps.fs.exists(op.path)) this.deps.fs.remove(op.path, { recursive: op.recursive });
         return;
       case "move":
         if (this.deps.fs.exists(op.from) && !this.deps.fs.exists(op.to)) {
+          const known = this.shadow.get(op.from);
+          this.shadow.delete(op.from);
+          if (known !== undefined) this.shadow.set(op.to, known);
           this.deps.fs.move(op.from, op.to);
         }
         return;
       default:
         return;
+    }
+  }
+
+  /**
+   * Applies a remote write: fast-forward when this session has nothing of its
+   * own, three-way merge when both sides changed the same file.
+   */
+  private applyWrite(op: Extract<LinkOp, { op: "write" }>, peerId: string): void {
+    const { path, content } = op;
+    if (!this.deps.fs.exists(path)) {
+      this.deps.fs.write(path, content);
+      this.shadow.set(path, content);
+      return;
+    }
+    const local = this.deps.fs.read(path);
+    if (local === content) {
+      this.shadow.set(path, content);
+      return;
+    }
+    const known = this.shadow.get(path);
+    if (known !== undefined && local === known) {
+      this.deps.fs.write(path, content);
+      this.shadow.set(path, content);
+      return;
+    }
+    if (known !== undefined && content === known) return; // nothing new
+
+    // Both sides moved. Order the sides by session id so both windows compute
+    // byte-identical text from the same arguments.
+    const sides = orderSides(this.id, local, peerId, content);
+    const merged = merge3(op.base, sides.local, sides.remote, sides.labels);
+    if (merged.text !== local) this.deps.fs.write(path, merged.text);
+    this.shadow.set(path, merged.text);
+
+    if (!merged.clean) {
+      this.conflicts += 1;
+      this.deps.notify?.(
+        t("Conflicting edits in {path}: both versions kept, markers added.", { path }),
+        "warn",
+      );
     }
   }
 

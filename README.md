@@ -71,11 +71,11 @@ Screenshots come from the production build. Regenerate them with
 | Script | What it does |
 | --- | --- |
 | `npm run dev` | Vite dev server with HMR |
-| `npm test` | 126 unit tests (kernel, VFS, pipes, history, links, SDK, themes, markdown, fuzzy, WCAG contrast) |
+| `npm test` | 160 unit tests (kernel, VFS, pipes, history, links, merge, disk, SDK, themes, markdown, fuzzy, WCAG contrast) |
 | `npm run typecheck` | `tsc --noEmit` over `src` and `tests` |
 | `npm run build` | Typecheck + production bundle in `dist/` |
 | `npm run budget` | Gzip budget gate over `dist/assets` |
-| `npm run test:e2e` | 45 Playwright tests on Chromium + Firefox against the production build |
+| `npm run test:e2e` | 54 Playwright tests on Chromium + Firefox against the production build |
 | `npm run test:e2e:all` | The same suite on Chromium, Firefox and WebKit (Linux CI) |
 | `npm run test:e2e:ui` | Playwright interactive UI |
 | `npm run verify` | The full local gate: typecheck + unit tests + build + budget |
@@ -221,6 +221,13 @@ cursors fighting over one stage would be a bug, so the split is deliberate.
   peer count and turns accent-coloured when another window joins.
 - Remotely applied changes are replayed with the link muted, so they never echo.
 - Each session keeps its own timeline: you can undo a mirrored change locally.
+- **Concurrent edits are merged, not overwritten.** Every write carries the
+  ancestor the sender had before it, so the receiver can run a real three-way
+  line merge. Disjoint edits merge silently; two edits to the same line keep
+  both versions, wrapped in `<<<<<<< / ||||||| / ======= / >>>>>>>` markers, and
+  raise a warning toast. Both windows compute the same merge from the same
+  canonical order, so they converge on byte-identical text without asking a
+  server who won.
 - Ops are deduplicated per sender with a sequence number; an unknown feature
   (no `BroadcastChannel`, e.g. a locked-down webview) degrades to today's
   isolated behaviour and says so.
@@ -264,6 +271,7 @@ src/
 │   ├── pipes.ts            typed ports, links, cache, cascade guard
 │   ├── history.ts          diff snapshots, restore, branching
 │   ├── link.ts             linked sessions: BroadcastChannel mirror + presence
+│   ├── merge.ts            three-way line merge: ancestors, markers, convergence
 │   └── pipe-ops.ts         the operator language a link can run
 │   ├── persistence.ts      envelope version, schema migration
 │   ├── shortcuts.ts        combo parsing, input guards
@@ -283,6 +291,7 @@ src/
 │   ├── pipeboard.ts        visual routing board
 │   ├── timeline.ts         time-travel dialog
 │   ├── halo.ts             contextual action toolbar
+│   ├── overlays.ts     lazy entries for the three dialogs
 │   ├── help-dialog.ts      native dialog keymap
 │   └── toasts.ts           notification stack
 ├── design/
@@ -546,14 +555,15 @@ npx playwright install chromium
 `verify` runs:
 
 1. `tsc --noEmit` — strict, `noUncheckedIndexedAccess`, no unused symbols.
-2. `vitest run` — 126 unit tests across event bus, VFS, pipes, history, linked
-   sessions, kernel, persistence and migrations, markdown, fuzzy matching, SDK
+2. `vitest run` — 160 unit tests across event bus, VFS, pipes and their
+   operators, history, linked sessions and their three-way merge, disk import
+   rules, kernel, persistence and migrations, markdown, fuzzy matching, SDK
    contracts, theme packs, WCAG contrast and stress sizes (1 MB note, 1,000
    files, 50 states).
 3. `vite build` — production chunks.
 4. `node scripts/check-budget.mjs` — gzip limits, PASS/FAIL per asset.
 
-`test:e2e` starts `vite preview` itself (IPv4, port 4173) and runs 45 Playwright
+`test:e2e` starts `vite preview` itself (IPv4, port 4173) and runs 54 Playwright
 specs on Chromium and Firefox. `test:e2e:all` adds WebKit; it needs the host
 libraries installed by `npx playwright install --with-deps` (the Ubuntu CI does
 this automatically).
@@ -641,8 +651,12 @@ works; keep the copyright notice.
 - Pipes are session-only by design; they close with their modules.
 - Linked sessions mirror the workspace, not the desktop: modules and focus stay
   per window. Two windows on one origin also share the same `localStorage` key,
-  so persistence is last-writer-wins — the live mirror makes that converge, but
-  a change made in two windows within the same millisecond can be dropped.
+  so persistence is last-writer-wins; the live mirror converges the state, but a
+  reload at the wrong instant can read a state that is one write behind.
+- Conflict handling is a line merge, not a CRDT. It matches version control, not
+  collaborative typing: two people editing the same paragraph produce markers to
+  reconcile, and merges above 4,000 lines fall back to a whole-file conflict
+  block rather than building a giant diff table.
 - History covers VFS and settings, not process layout.
 - The custom halo uses native selection events, so exotic IME edge cases are not
   covered.

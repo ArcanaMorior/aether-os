@@ -4,9 +4,7 @@ import type { ShortcutManager } from "@/kernel/shortcuts";
 import { t } from "@/shared/i18n";
 import { MODE_ALIASES, MODE_HINTS, MODE_LABELS } from "./appearance";
 import type { CommandBar } from "./command-bar";
-import { openHelp } from "./help-dialog";
-import { openPipeboard } from "./pipeboard";
-import { openTimeline } from "./timeline";
+import { openKeymapLazy, openPipeboardLazy, openTimelineLazy } from "./overlays";
 import { canInstall, isStandalone, promptInstall } from "@/design/pwa";
 
 /** Shell capabilities the keymap and the intent registry are allowed to call. */
@@ -70,13 +68,13 @@ export function bindShortcuts(wiring: CommandWiring): () => void {
     label: t("Open pipeboard"),
     group: "Workspace",
     allowInInput: true,
-    handler: () => openPipeboard(kernel),
+    handler: () => void openPipeboardLazy(kernel),
   });
   shortcuts.register("alt+t", {
     label: t("Open time travel"),
     group: "Workspace",
     allowInInput: true,
-    handler: () => openTimeline(kernel),
+    handler: () => void openTimelineLazy(kernel),
   });
   shortcuts.register("?", {
     label: t("Show keymap"),
@@ -101,7 +99,7 @@ export function bindShortcuts(wiring: CommandWiring): () => void {
 }
 
 export function openKeymap(wiring: CommandWiring): void {
-  openHelp({
+  void openKeymapLazy({
     shortcuts: wiring.shortcuts.list().filter((binding) => !binding.hidden),
     apps: wiring.kernel.listApps(),
   });
@@ -151,7 +149,7 @@ export function registerIntents(wiring: CommandWiring): void {
     prefix: "pipe",
     shortcut: "Alt+P",
     priority: 44,
-    run: () => openPipeboard(kernel),
+    run: () => void openPipeboardLazy(kernel),
   });
   kernel.intents.register({
     id: "system:timeline",
@@ -163,7 +161,7 @@ export function registerIntents(wiring: CommandWiring): void {
     prefix: "time",
     shortcut: "Alt+T",
     priority: 42,
-    run: () => openTimeline(kernel),
+    run: () => void openTimelineLazy(kernel),
   });
   kernel.intents.register({
     id: "system:install",

@@ -111,3 +111,86 @@ describe("linked sessions", () => {
     expect(a.history.timeline().entries.length).toBe(mirrored.length);
   });
 });
+
+describe("linked sessions — conflicts", () => {
+  it("merges two simultaneous edits to different parts of one file", async () => {
+    const { a, b } = pair();
+    a.fs.write("/notes/Shared.md", "# Shared\n\nline two\n\nline three");
+    await settle();
+
+    // Both sides edit in the same tick, before either message is delivered.
+    a.fs.write("/notes/Shared.md", "# Shared\n\nline two edited in A\n\nline three");
+    b.fs.write("/notes/Shared.md", "# Shared\n\nline two\n\nline three edited in B");
+
+    await settle(120);
+
+    const fromA = a.fs.read("/notes/Shared.md");
+    const fromB = b.fs.read("/notes/Shared.md");
+    expect(fromA).toBe(fromB);
+    expect(fromA).toContain("edited in A");
+    expect(fromA).toContain("edited in B");
+    expect(fromA).not.toContain("<<<<<<<");
+  });
+
+  it("converges on identical conflict markers when the same line changed twice", async () => {
+    const { a, b } = pair();
+    a.fs.write("/notes/Conflict.md", "alpha\nbeta\ngamma");
+    await settle();
+
+    a.fs.write("/notes/Conflict.md", "alpha\nA wrote this\ngamma");
+    b.fs.write("/notes/Conflict.md", "alpha\nB wrote this\ngamma");
+
+    await settle(120);
+
+    const fromA = a.fs.read("/notes/Conflict.md");
+    const fromB = b.fs.read("/notes/Conflict.md");
+    expect(fromA).toBe(fromB);
+    expect(fromA).toContain("<<<<<<<");
+    expect(fromA).toContain("=======");
+    expect(fromA).toContain(">>>>>>>");
+    expect(fromA).toContain("A wrote this");
+    expect(fromA).toContain("B wrote this");
+    expect(fromA).toContain("beta"); // the ancestor survives in the base section
+  });
+
+  it("does not invent a conflict for a sequential edit", async () => {
+    const { a, b } = pair();
+    a.fs.write("/notes/Seq.md", "one\ntwo");
+    await settle();
+
+    a.fs.write("/notes/Seq.md", "one\ntwo\nthree");
+    await settle();
+    expect(b.fs.read("/notes/Seq.md")).toBe("one\ntwo\nthree");
+
+    b.fs.write("/notes/Seq.md", "one\ntwo\nthree\nfour");
+    await settle();
+    expect(a.fs.read("/notes/Seq.md")).toBe("one\ntwo\nthree\nfour");
+    expect(a.fs.read("/notes/Seq.md")).not.toContain("<<<<<<<");
+    expect(b.fs.read("/notes/Seq.md")).not.toContain("<<<<<<<");
+  });
+
+  it("keeps both appended lines instead of calling it a conflict", async () => {
+    const { a, b } = pair();
+    a.fs.write("/notes/Append.md", "head");
+    await settle();
+    a.fs.write("/notes/Append.md", "head\nfrom A");
+    b.fs.write("/notes/Append.md", "head\nfrom B");
+    await settle(120);
+    const text = a.fs.read("/notes/Append.md");
+    expect(text).toBe(b.fs.read("/notes/Append.md"));
+    expect(text).toContain("from A");
+    expect(text).toContain("from B");
+    expect(a.link.mergedConflicts + b.link.mergedConflicts).toBe(0);
+  });
+
+  it("counts a merge that really conflicted", async () => {
+    const { a, b } = pair();
+    a.fs.write("/notes/Counted.md", "x\noriginal line\ny");
+    await settle();
+    a.fs.write("/notes/Counted.md", "x\nA rewrote this\ny");
+    b.fs.write("/notes/Counted.md", "x\nB rewrote this\ny");
+    await settle(120);
+    expect(a.link.mergedConflicts + b.link.mergedConflicts).toBeGreaterThan(0);
+    expect(a.fs.read("/notes/Counted.md")).toBe(b.fs.read("/notes/Counted.md"));
+  });
+});

@@ -63,3 +63,44 @@ test("settings follow the workspace, focus does not", async ({ context }) => {
   await expect(second.locator('.stage-layer[data-app="files"]')).toHaveAttribute("data-state", "active");
   await expect(first.locator('.stage-layer[data-app="files"]')).toHaveCount(0);
 });
+
+test("simultaneous edits merge instead of clobbering", async ({ context }) => {
+  const first = await context.newPage();
+  await first.goto("/");
+  const second = await context.newPage();
+  await second.goto("/");
+  await expect(second.locator('.tool-chip[data-tool="link"]')).toHaveAttribute("data-state", "linked");
+
+  const path = "/notes/Merge check.md";
+  const seed = "one\ntwo\nthree";
+  await first.evaluate(({ path, seed }) => window.aether?.kernel.fs.write(path, seed), { path, seed });
+  await expect
+    .poll(async () => second.evaluate((p) => window.aether?.kernel.fs.exists(p) ?? false, path))
+    .toBe(true);
+
+  // Both windows edit the same file in the same instant, before either message
+  // is delivered: the case a last-writer-wins mirror would lose.
+  await Promise.all([
+    first.evaluate((p) => window.aether?.kernel.fs.write(p, "one\nA line\nthree"), path),
+    second.evaluate((p) => window.aether?.kernel.fs.write(p, "one\nB line\nthree"), path),
+  ]);
+
+  await expect
+    .poll(async () =>
+      second.evaluate((p) => {
+        const text = window.aether?.kernel.fs.read(p) ?? "";
+        return text.includes("A line") && text.includes("B line");
+      }, path),
+    )
+    .toBe(true);
+
+  const [textA, textB] = await Promise.all([
+    first.evaluate((p) => window.aether?.kernel.fs.read(p), path),
+    second.evaluate((p) => window.aether?.kernel.fs.read(p), path),
+  ]);
+  expect(textA).toBe(textB);
+  expect(textA).toContain("<<<<<<<");
+  expect(textA).toContain("two"); // the ancestor is preserved in the base section
+
+  await first.evaluate((p) => window.aether?.kernel.fs.remove(p), path);
+});

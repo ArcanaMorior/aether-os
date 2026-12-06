@@ -53,6 +53,8 @@ export const it: Record<string, string> = {
   "{peers} other session(s) now share this workspace.": "Altre sessioni ({peers}) condividono ora questo workspace.",
   "{peers} peer session(s) · {ops} change(s) mirrored": "Sessioni collegate: {peers} · modifiche rispecchiate: {ops}",
   "Linked sessions are not supported by this browser.": "Questo browser non supporta le sessioni collegate.",
+  "Conflicting edits in {path}: both versions kept, markers added.": "Modifiche in conflitto in {path}: entrambe le versioni conservate, con marcatori.",
+  "{peers} peer session(s) · {ops} change(s) mirrored · {conflicts} merge(s) with markers": "{peers} sessioni collegate · {ops} modifiche rispecchiate · {conflicts} merge con marcatori",
   // Disk & install
   "Open from disk…": "Apri dal disco…",
   "Open from disk": "Apri dal disco",

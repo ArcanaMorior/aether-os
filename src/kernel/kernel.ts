@@ -108,6 +108,7 @@ export class Kernel {
         bus: this.bus,
         fs: this.fs,
         setSettings: (patch) => this.setSettings(patch),
+        notify: (message, tone) => this.notify(message, tone),
         now: this.now,
       },
       options.link === false ? { enabled: false } : options.link,
