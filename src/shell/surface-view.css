@@ -1,0 +1,117 @@
+.surface {
+  display: flex;
+  min-width: 0;
+}
+
+.surface--column {
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  align-items: flex-start;
+}
+
+.surface--row {
+  gap: var(--space-2);
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.surface--list {
+  flex-direction: column;
+  width: 100%;
+  gap: 2px;
+}
+
+.surface-text {
+  margin: 0;
+  color: var(--ink);
+}
+
+.surface-text--sm {
+  font-size: 11px;
+}
+
+.surface-text--md {
+  font-size: 13px;
+}
+
+.surface-text--lg {
+  font-size: 18px;
+  letter-spacing: -0.01em;
+}
+
+.surface-text[data-tone="muted"] {
+  color: var(--ink-3);
+}
+
+.surface-text[data-tone="accent"] {
+  color: var(--accent);
+}
+
+.surface-text[data-tone="warn"] {
+  color: var(--warn);
+}
+
+.surface-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  padding: 4px 0;
+  border-bottom: var(--border) solid color-mix(in oklab, var(--line) 45%, transparent);
+  font-size: 11px;
+}
+
+.surface-item--action {
+  cursor: pointer;
+}
+
+.surface-item--action:hover {
+  color: var(--accent);
+}
+
+.surface-item-detail {
+  color: var(--ink-3);
+  font-size: 10px;
+}
+
+.surface-stat {
+  display: grid;
+  gap: 2px;
+  min-width: 72px;
+}
+
+.surface-stat-value {
+  color: var(--ink);
+  font-size: 16px;
+}
+
+.surface-stat-label {
+  color: var(--ink-3);
+}
+
+.surface-field {
+  display: grid;
+  gap: 4px;
+  min-width: 160px;
+}
+
+.surface-field-label {
+  color: var(--ink-3);
+}
+
+.surface-field-input {
+  height: 28px;
+  font-size: 11px;
+}
+
+.surface-divider {
+  width: 100%;
+  height: 1px;
+  background: var(--line);
+}
+
+.surface-empty {
+  margin: 0;
+  color: var(--ink-3);
+  font-size: 11px;
+}

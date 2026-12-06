@@ -10,6 +10,9 @@
 import type { AppContext, AppModule } from "@/kernel/apps";
 import type { Kernel } from "@/kernel/kernel";
 import type { InstalledModule, ModuleManifest } from "@/kernel/modules";
+import { el } from "@/design/dom";
+import { renderSurface } from "./surface-view";
+import { WorkerModuleHost } from "./module-worker";
 
 /** The subset of the filesystem a module is allowed to touch. */
 export function guardFs(fs: Kernel["fs"], manifest: ModuleManifest): Kernel["fs"] {
@@ -146,10 +149,40 @@ export async function importModuleSource(source: string): Promise<LoadedModule> 
   }
 }
 
+/**
+ * An isolated module: it runs in a worker, so it cannot block the tab and it
+ * cannot touch the DOM. Its surface arrives as data and the host renders it.
+ */
+function mountIsolated(kernel: Kernel, installed: InstalledModule, ctx: AppContext): () => void {
+  const body = el("div", { className: "surface-host" });
+  const errorPanel = el("div", { className: "surface-error", attrs: { hidden: true } });
+  ctx.root.append(body, errorPanel);
+
+  const source = kernel.fs.read(installed.path);
+  const code = source.slice(Math.max(0, source.indexOf("*/") + 2));
+  const host = new WorkerModuleHost({
+    manifest: installed.manifest,
+    code,
+    kernel,
+    onSurface: (node) => renderSurface(body, node, { action: (action, value) => host.send(action, value) }),
+    onTitle: (title) => ctx.setTitle(title),
+    onNotify: (message, tone) => ctx.notify(message, tone),
+    onError: (message) => {
+      body.replaceChildren();
+      errorPanel.hidden = false;
+      errorPanel.textContent = message;
+      ctx.notify(`${installed.manifest.name}: ${message}`, "error");
+    },
+  });
+  host.start();
+  return () => host.dispose();
+}
+
 /** The AppModule the kernel registers for an installed module. */
 export function moduleApp(kernel: Kernel, installed: InstalledModule): { mount: AppModule["mount"] } {
   return {
     mount: (ctx) => {
+      if (installed.manifest.runtime === "worker") return mountIsolated(kernel, installed, ctx);
       const source = kernel.fs.read(installed.path);
       const inner = {
         ctx: guardedContext(ctx, installed.manifest),

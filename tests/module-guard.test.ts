@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Kernel } from "../src/kernel/kernel";
 import { guardFs, guardedContext } from "../src/shell/module-loader";
+import { handleRpc } from "../src/shell/module-worker";
 import type { ModuleManifest } from "../src/kernel/modules";
 
 /**
@@ -71,5 +72,48 @@ describe("module filesystem guard", () => {
     expect(ctx.kernel.fs).toBeDefined();
     expect((ctx.kernel as { history?: unknown }).history).toBeUndefined();
     expect((ctx.kernel as { audit?: unknown }).audit).toBeUndefined();
+  });
+});
+
+describe("worker RPC boundary", () => {
+  const kernel = new Kernel({ link: false });
+  kernel.boot();
+  const call = (method: string, args: unknown[], manifest: ModuleManifest = bounded) =>
+    handleRpc(kernel.fs, manifest, { method, args }, () => []);
+
+  it("serves reads inside the grant and refuses outside", () => {
+    kernel.fs.write("/notes/ok.md", "hello", { createParents: true });
+    const inside = call("fs.read", ["/notes/ok.md"]);
+    expect(inside).toEqual({ ok: true, value: "hello" });
+
+    const outside = call("fs.read", ["/secrets/keys.txt"]);
+    expect(outside.ok).toBe(false);
+    if (!outside.ok) expect(outside.error).toContain("may not read");
+  });
+
+  it("lists a directory it was granted, and only that", () => {
+    const listed = call("fs.list", ["/notes"]);
+    expect(listed.ok).toBe(true);
+    expect(call("fs.list", ["/system"]).ok).toBe(false);
+  });
+
+  it("refuses writes outside the grant and leaves the kernel untouched", () => {
+    const denied = call("fs.write", ["/secrets/x", "pwn"]);
+    expect(denied.ok).toBe(false);
+    expect(kernel.fs.exists("/secrets/x")).toBe(false);
+    expect(call("fs.write", ["/notes/ok2.md", "fine"]).ok).toBe(true);
+    expect(kernel.fs.read("/notes/ok2.md")).toBe("fine");
+  });
+
+  it("answers an unknown method with an error, never with access", () => {
+    const unknown = call("process.exec", ["rm", "-rf", "/"]);
+    expect(unknown.ok).toBe(false);
+    if (!unknown.ok) expect(unknown.error).toContain("Unknown method");
+  });
+
+  it("gives a module with no grant nothing at all", () => {
+    const blind: ModuleManifest = { id: "blind", name: "Blind" };
+    expect(call("fs.read", ["/notes/ok.md"], blind).ok).toBe(false);
+    expect(call("fs.list", ["/notes"], blind).ok).toBe(false);
   });
 });

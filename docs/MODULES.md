@@ -58,6 +58,45 @@ process manager, the history, the recipes, the audit or the capability book.
 A module that reaches for them fails inside its own panel and cannot affect the
 workspace.
 
+## Two runtimes: page and worker
+
+| | `"runtime": "page"` (default) | `"runtime": "worker"` |
+| --- | --- | --- |
+| Draws | its own DOM | nothing: describes a **surface** |
+| File access | filtered filesystem (sync) | RPC, checked by the host |
+| Can block the tab | yes | **no**: a watchdog terminates it |
+| Good for | rich UI, the built-in modules | automation, extensions, compute |
+
+An isolated module gets no DOM and no kernel — only RPC and a surface:
+
+```js
+/* aether-module: { "id": "count", "name": "Counter",
+     "runtime": "worker", "capabilities": { "fsRead": ["/notes/**"] } } */
+export default {
+  async mount(ctx) {
+    const notes = await ctx.kernel.fs.list("/notes");
+    ctx.render({
+      type: "column",
+      children: [
+        { type: "text", text: `${notes.length} notes`, size: "lg" },
+        { type: "button", label: "Recount", action: "recount" },
+      ],
+    });
+  },
+  async onAction(action) { if (action === "recount") this.mount(this.ctx); },
+};
+```
+
+`ctx.render` takes **data**, not markup: the node vocabulary is `column`, `row`,
+`text`, `list`, `button`, `field`, `stat`, `divider`. The host validates it
+(unknown types are refused, depth and size are capped) and draws it with its own
+components. A module can therefore be written in forty lines with no framework,
+and cannot inject anything, because nothing it sends is HTML.
+
+Why this matters more than it looks: a worker cannot block the tab, so a mistake
+in someone else's module costs them a panel, not your session. The host watches a
+heartbeat and kills a module that stops answering.
+
 ## Rules of the house
 
 1. **No hidden writes.** The kernel records every write with the module as its

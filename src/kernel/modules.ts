@@ -37,6 +37,11 @@ export interface ModuleManifest {
   tagline?: string;
   glyph?: string;
   version?: string;
+  /**
+   * `page` (default) draws its own DOM with a filtered filesystem; `worker` runs
+   * in a separate thread, gets no DOM at all, and describes its surface as data.
+   */
+  runtime?: "page" | "worker";
   capabilities?: ModuleCapabilities;
 }
 
@@ -97,6 +102,7 @@ export function parseModule(raw: string): ManifestParse {
     tagline: isText(candidate.tagline) ? candidate.tagline.slice(0, 120) : undefined,
     glyph: isText(candidate.glyph) ? candidate.glyph : "spark",
     version: isText(candidate.version) ? candidate.version : "0.0.1",
+    runtime: candidate.runtime === "worker" ? "worker" : "page",
     capabilities,
   };
   return { ok: true, manifest, source: raw.slice(match[0].length) };

@@ -643,7 +643,19 @@ function mount(ctx: AppContext): () => void {
    * and an overlay that waits forever is worse than one that is 100 ms late.
    */
   let highlightTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Below this size the overlay is painted synchronously: no frame, no race. */
+  const SYNC_HIGHLIGHT_CHARS = 20_000;
+
   const scheduleHighlight = (): void => {
+    if (contentLength <= SYNC_HIGHLIGHT_CHARS) {
+      // A small document costs less than a frame to colour: paint it now, so the
+      // overlay can never lag behind the text someone is looking at.
+      if (highlightFrame !== 0) cancelAnimationFrame(highlightFrame);
+      if (highlightTimer !== undefined) clearTimeout(highlightTimer);
+      highlightTimer = undefined;
+      paintHighlight();
+      return;
+    }
     if (highlightFrame !== 0) return;
     highlightFrame = requestAnimationFrame(() => {
       if (highlightTimer !== undefined) clearTimeout(highlightTimer);

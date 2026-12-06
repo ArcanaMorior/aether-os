@@ -45,7 +45,23 @@ default:
 There is no `sh -c` in the daemon. A file name or a note title can never become a
 second command, because there is no parser to fool.
 
-### 3. Automation cannot run away
+### 3. A module cannot take the tab down
+
+Modules can run in a **worker** (`"runtime": "worker"`), where they have no DOM
+and no kernel: every file operation is an RPC the host checks against the same
+capabilities, and a watchdog terminates a module that stops answering (spin
+before mount → start timeout; spin after → missed heartbeats). The workspace
+keeps running; the module gets an error panel.
+
+`tests/e2e/isolation.spec.ts` proves it: a module with `while (true)` is killed
+and the intent bar still answers.
+
+Modules that draw their own DOM (`"runtime": "page"`) stay in the page and are
+guarded by capabilities only — they can still burn CPU. That is the trade: the
+page runtime exists for the built-in modules and for rich UI, not for code you
+downloaded.
+
+### 4. Automation cannot run away
 
 - A rule never fires on the write it just made.
 - Per-rule cooldown (250 ms – 60 s), chain depth 3, budget of 60 actions per
@@ -56,7 +72,7 @@ second command, because there is no parser to fool.
 - Modules run in the page: a module that throws is caught by its own panel. A
   module cannot be preempted mid-loop — see the limits below.
 
-### 4. Encryption at rest
+### 5. Encryption at rest
 
 Opt-in, per workspace: PBKDF2-SHA-256 (210k rounds) with a fresh salt, AES-GCM
 with a fresh IV per save. The passphrase is never stored. When the payload is
@@ -74,11 +90,10 @@ Say it plainly, because a security page that only lists wins is marketing:
   compromised browser, or another extension in the same profile can read the
   decrypted state while the workspace is unlocked. Nothing in a browser can fix
   that.
-- **Installed modules are not sandboxed from the page.** A module runs in the
-  same JavaScript realm: it cannot reach the kernel (it gets a filtered
-  filesystem), but it *can* consume CPU, and a module that loops forever will
-  hang the tab. Isolation would require a worker or an iframe boundary; it is not
-  implemented, and the README says so instead of implying otherwise.
+- **Page-runtime modules are not sandboxed from the CPU.** A module that draws
+  its own DOM runs in the page: it cannot reach the kernel (it gets a filtered
+  filesystem), but a loop in it hangs the tab. The worker runtime exists for
+  exactly that reason, and it is the one to choose for code you did not write.
 - **Capabilities are enforced at the API, not at the CPU.** A module cannot call
   `kernel.fs.write` outside its grant; it could still, in principle, use browser
   APIs directly (e.g. `fetch`) — which is why modules are installed from files
