@@ -15,6 +15,21 @@
   --text-xl: 1.625rem;
   --text-2xl: 2.25rem;
   --text-display: clamp(2.25rem, 4vw, 3.5rem);
+
+  /* The typographic contract. One idea: an interface has two voices, and they
+     never mix. Prose — notes, ledes, headings — is set in the text face at a
+     reading size. Data — paths, counts, output, code — is set in mono, smaller,
+     and never used for a paragraph. */
+  --font-prose: var(--font-sans);
+  --prose-size: 0.9375rem;
+  --prose-leading: 1.7;
+  --prose-measure: 68ch;
+  --ui-size: 0.8125rem;
+  --ui-leading: 1.5;
+  --micro-size: 0.625rem;
+  --micro-tracking: 0.08em;
+  --title-size: 1.0625rem;
+  --title-tracking: -0.012em;
   --leading-tight: 1.12;
   --leading-snug: 1.35;
   --leading: 1.6;

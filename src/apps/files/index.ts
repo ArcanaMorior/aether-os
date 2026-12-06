@@ -12,6 +12,8 @@ import {
   ensurePermission,
   loadMount,
   pickFolder,
+  listFolderInventory,
+  readFolderBlob,
   readFolderTree,
   removeDiskFile,
   saveMount,
@@ -313,6 +315,13 @@ function mount(ctx: AppContext): () => void {
   /* ——— Mounted folder ——————————————————————————————— */
 
   let mount: { record: MountRecord } | null = null;
+  /** Files the mirror cannot hold (images, PDFs, archives), by absolute path. */
+  let binaries = new Map<string, { relative: string; size: number }>();
+  let previewUrl: string | null = null;
+  const releasePreview = (): void => {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = null;
+  };
   let syncing = false;
 
   const writeThrough = async (path: string): Promise<void> => {
@@ -335,6 +344,10 @@ function mount(ctx: AppContext): () => void {
   }, 350);
 
   const applyTree = async (record: MountRecord, announce: boolean): Promise<void> => {
+    const inventory = await listFolderInventory(record.handle).catch(() => ({ entries: [], skipped: 0 }));
+    binaries = new Map(
+      inventory.entries.map((entry) => [`${record.mountPath}/${entry.path}`, { relative: entry.path, size: entry.size }]),
+    );
     const { entries, skipped, truncated } = await readFolderTree(record.handle);
     const mirror = new Map<string, string>();
     const walk = (path: string): void => {
@@ -776,6 +789,9 @@ function mount(ctx: AppContext): () => void {
         const childPath = path === "/" ? `/${child.name}` : `${path}/${child.name}`;
         renderRow(parent, child, childPath, depth + 1);
       }
+      // What the mirror cannot hold still belongs to the folder: images, PDFs,
+      // archives are listed here, read-only, at their real size.
+      renderBinaries(parent, path, depth + 1);
     }
   };
 
@@ -833,6 +849,40 @@ function mount(ctx: AppContext): () => void {
     applyRovingTabindex();
   };
 
+  /** Binary children of a directory, shown but never written. */
+  const renderBinaries = (parent: HTMLElement, dirPath: string, depth: number): void => {
+    if (!mount) return;
+    const prefix = dirPath === "/" ? "" : `${dirPath}/`;
+    const rows = [...binaries.entries()]
+      // The inventory lists every file; the tree shows the ones the mirror does
+      // not already hold, or a text file would appear twice.
+      .filter(([absolute]) => !fs.exists(absolute))
+      .filter(([absolute]) => absolute.startsWith(prefix) && !absolute.slice(prefix.length).includes("/"))
+      .sort(([a], [b]) => a.localeCompare(b));
+    for (const [absolute, entry] of rows) {
+      const row = el("div", {
+        className: "tree-row",
+        dataset: { active: String(absolute === selectedPath), binary: "true" },
+      });
+      row.style.setProperty("--depth", String(depth));
+      const button = el("button", {
+        className: "tree-item tree-item--binary",
+        attrs: { type: "button", role: "treeitem", "data-binary": "true" },
+        dataset: { path: absolute },
+        title: `${absolute} · ${formatBytes(entry.size)} · read-only`,
+      });
+      button.append(
+        el("span", { className: "tree-chevron" }),
+        el("span", { className: "tree-icon", html: icon("eye", 14) }),
+        el("span", { className: "tree-name truncate", text: absolute.slice(prefix.length) }),
+        el("span", { className: "tree-readonly mono", text: formatBytes(entry.size) }),
+      );
+      button.addEventListener("click", () => select(absolute));
+      row.append(button);
+      parent.append(row);
+    }
+  };
+
   const countDirs = (path: string): number => {
     let count = 1;
     for (const node of fs.list(path)) {
@@ -872,7 +922,73 @@ function mount(ctx: AppContext): () => void {
     });
   };
 
+  const renderBinaryPreview = async (absolute: string): Promise<void> => {
+    if (!mount) return;
+    const entry = binaries.get(absolute);
+    if (!entry) return;
+    releasePreview();
+    clear(metaEl);
+    clear(previewEl);
+    renderBreadcrumb(dirname(absolute));
+    const name = absolute.split("/").pop() ?? absolute;
+    metaEl.append(
+      el("div", { className: "files-meta-main" }, [
+        el("span", { className: "files-meta-kind micro", text: t("File · read-only") }),
+        el("h2", { className: "files-meta-name", text: name }),
+        el("span", { className: "files-meta-path mono truncate", text: absolute }),
+      ]),
+      el("div", { className: "files-meta-actions" }, [
+        el("span", { className: "mono faint", text: formatBytes(entry.size) }),
+      ]),
+    );
+
+    const blob = await readFolderBlob(mount.record.handle, entry.relative);
+    if (!blob) {
+      previewEl.append(
+        el("div", { className: "empty files-empty" }, [
+          el("strong", { text: t("Could not read this file") }),
+          el("span", { text: t("The browser may have lost access to the folder.") }),
+        ]),
+      );
+      return;
+    }
+    previewUrl = URL.createObjectURL(blob);
+    const lower = name.toLowerCase();
+    if (/\.(png|jpe?g|gif|webp|avif|svg|bmp|ico)$/.test(lower)) {
+      previewEl.append(
+        el("img", {
+          className: "files-image",
+          attrs: { src: previewUrl, alt: name, loading: "lazy" },
+        }),
+      );
+      return;
+    }
+    if (/\.pdf$/.test(lower)) {
+      previewEl.append(
+        el("iframe", {
+          className: "files-pdf",
+          attrs: { src: previewUrl, title: name },
+        }),
+      );
+      return;
+    }
+    previewEl.append(
+      el("div", { className: "empty files-empty" }, [
+        el("span", { html: icon("file", 24) }),
+        el("strong", { text: t("No preview for this file type") }),
+        el("span", { text: t("It is listed at its real size and can be opened from your file manager.") }),
+      ]),
+    );
+  };
+
   const renderPreview = (): void => {
+    // Same rule as the tree: a path the mirror holds is previewed from the VFS,
+    // not from the mount's binary inventory.
+    if (selectedPath && binaries.has(selectedPath) && !fs.exists(selectedPath)) {
+      void renderBinaryPreview(selectedPath);
+      return;
+    }
+    releasePreview();
     clear(metaEl);
     clear(previewEl);
     clear(statusEl);

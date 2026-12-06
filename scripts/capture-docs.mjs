@@ -67,6 +67,13 @@ async function shot(browser, name, run, options = {}) {
     colorScheme: options.colorScheme ?? "dark",
   });
   const page = await context.newPage();
+  await page.addInitScript(() => {
+    try {
+      localStorage.setItem("aether.firstRun.v1", "1");
+    } catch {
+      /* storage unavailable: the dialog simply does not appear */
+    }
+  });
   await page.goto(BASE, { waitUntil: "load" });
   await page.waitForTimeout(600);
   await run(page);
@@ -86,6 +93,13 @@ async function makeVideo(browser) {
     colorScheme: "dark",
   });
   const page = await context.newPage();
+  await page.addInitScript(() => {
+    try {
+      localStorage.setItem("aether.firstRun.v1", "1");
+    } catch {
+      /* storage unavailable: the dialog simply does not appear */
+    }
+  });
   await page.goto(BASE, { waitUntil: "load" });
   await page.waitForSelector(".notes-app");
   await sleep(1200);

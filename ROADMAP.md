@@ -32,3 +32,12 @@ binary allowlist.
 
 Marketplace with accounts · telemetry · a general-purpose scripting language ·
 window management of third-party apps · being the OS of the machine.
+
+## Closed in this pass
+
+Items 5 (images and PDFs, read-only preview from the mount handle) and 9 (the
+typographic pass: prose and data voices, one scale, titles and micro labels).
+
+Still open: 1 module signatures, 2 catalogs/updates, 3 WASM, 4 multi-cursor /
+drag & drop / split stage, 6 co-editing, 7 per-module memory quota, 8 search
+ranking, 10 accessibility audit of the new surfaces.

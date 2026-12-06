@@ -77,6 +77,9 @@
 }
 
 .layer-title {
+  font-family: var(--font-prose);
+  font-size: var(--title-size);
+  letter-spacing: var(--title-tracking);
   overflow: hidden;
   color: var(--ink);
   font-size: 18px;
@@ -205,6 +208,7 @@
 }
 
 .stage-headline {
+  font-family: var(--font-prose);
   margin: var(--space-3) 0 var(--space-4);
   font-size: clamp(2.5rem, 5vw, 4.4rem);
   font-weight: 600;

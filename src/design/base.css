@@ -162,6 +162,8 @@ svg {
 /* ——— Type helpers ————————————————————————————————————— */
 
 .micro {
+  font-size: var(--micro-size);
+  letter-spacing: var(--micro-tracking);
   font-size: var(--text-2xs);
   font-weight: 600;
   letter-spacing: var(--tracking-wider);

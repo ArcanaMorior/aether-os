@@ -54,6 +54,9 @@ Screenshots come from the production build. Regenerate them with
   named tool and run tomorrow from the intent bar. Mark it **live** and it runs
   on every publish with its target module closed, showing its output in the dock
   — the desktop stops being "apps you open" and becomes "flows you switched on".
+- **Two voices, one rule.** Prose is set in the text face at a reading size;
+  data — paths, counts, output — in mono, smaller. Headings, ledes and notes
+  share one scale, so the interface stops sounding like a terminal.
 - **A platform, not a program.** A module is one `.js` file with a manifest; it
   declares what it may touch (`fs:read /notes/**`) and receives exactly that.
   Install from the panel, see the grant first, revoke in one click.
@@ -108,11 +111,11 @@ Screenshots come from the production build. Regenerate them with
 | Script | What it does |
 | --- | --- |
 | `npm run dev` | Vite dev server with HMR |
-| `npm test` | 297 unit tests (kernel, VFS, pipes and operators, history, links, merge, mount, disk, store, crypto, bundles, identity, counters, SDK, themes, markdown, fuzzy, WCAG contrast) |
+| `npm test` | 312 unit tests (kernel, VFS, pipes and operators, history, links, merge, mount, disk, store, crypto, bundles, identity, counters, SDK, themes, markdown, fuzzy, WCAG contrast) |
 | `npm run typecheck` | `tsc --noEmit` over `src` and `tests` |
 | `npm run build` | Typecheck + production bundle in `dist/` |
 | `npm run budget` | Gzip budget gate over `dist/assets` |
-| `npm run test:e2e` | 81 Playwright tests on Chromium + Firefox against the production build |
+| `npm run test:e2e` | 85 Playwright tests on Chromium + Firefox against the production build |
 | `npm run test:e2e:all` | The same suite on Chromium, Firefox and WebKit (Linux CI) |
 | `npm run test:e2e:ui` | Playwright interactive UI |
 | `npm run verify` | The full local gate: typecheck + unit tests + build + budget |
@@ -810,6 +813,14 @@ Fallbacks:
 
 ---
 
+## Files beyond text
+
+The mirror holds text; the tree shows everything. A mounted folder lists its
+images, PDFs and archives next to the notes — **read-only**, at their real size,
+previewed straight from the folder handle (`<img>`, `<iframe>`) without ever
+entering the text filesystem or being written back. What the mirror already holds
+is never listed twice, and what it cannot hold is never touched.
+
 ## Modules: the platform
 
 A module is a single file with a header, installed from `modules` in the intent
@@ -858,7 +869,7 @@ npx playwright install chromium
 `verify` runs:
 
 1. `tsc --noEmit` — strict, `noUncheckedIndexedAccess`, no unused symbols.
-2. `vitest run` — 297 unit tests across event bus, VFS, pipes and their
+2. `vitest run` — 312 unit tests across event bus, VFS, pipes and their
    operators, history, linked sessions and their three-way merge, folder-mount
    rules, disk import, the IndexedDB store, at-rest encryption, signed bundles,
    device identity, recipes and their live runner, rules and their runner, the
@@ -892,7 +903,7 @@ interface. WebKit is
 run for correctness, not for this contract: the same code reports ~4x the frame
 time there on Linux, which says more about the build than about the interface.
 
-`test:e2e` starts `vite preview` itself (IPv4, port 4173) and runs 81 Playwright
+`test:e2e` starts `vite preview` itself (IPv4, port 4173) and runs 85 Playwright
 specs on Chromium and Firefox. `test:e2e:all` adds WebKit; it needs the host
 libraries installed by `npx playwright install --with-deps` (the Ubuntu CI does
 this automatically).

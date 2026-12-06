@@ -201,6 +201,73 @@ export async function removeDiskFile(handle: DirectoryHandle, relative: string):
   }
 }
 
+export interface InventoryEntry {
+  /** Path relative to the mounted folder. */
+  path: string;
+  size: number;
+}
+
+/** Every file in the folder, text or not: the mirror holds text, the tree shows all. */
+export async function listFolderInventory(handle: DirectoryHandle): Promise<{
+  entries: InventoryEntry[];
+  skipped: number;
+}> {
+  const entries: InventoryEntry[] = [];
+  let skipped = 0;
+
+  const walk = async (dir: DirectoryHandle, prefix: string, depth: number): Promise<void> => {
+    if (depth > MAX_MOUNT_DEPTH || entries.length >= MAX_MOUNT_FILES * 2) {
+      skipped += 1;
+      return;
+    }
+    for await (const child of dir.values()) {
+      const path = prefix ? `${prefix}/${child.name}` : child.name;
+      if (child.kind === "directory") {
+        if (shouldSkipDirectory(child.name)) {
+          skipped += 1;
+          continue;
+        }
+        await walk(child as DirectoryHandle, path, depth + 1);
+        continue;
+      }
+      if (shouldSkipDirectory(child.name) || child.name.startsWith(".")) {
+        skipped += 1;
+        continue;
+      }
+      try {
+        const file = await (child as FileHandle).getFile();
+        if (file.size > 40_000_000) {
+          skipped += 1;
+          continue;
+        }
+        entries.push({ path, size: file.size });
+      } catch (error) {
+        logWarn("[aether] could not stat a mounted file", path, error);
+        skipped += 1;
+      }
+    }
+  };
+
+  await walk(handle, "", 0);
+  return { entries, skipped };
+}
+
+/** Reads one file as a blob, for previewing what the mirror cannot hold. */
+export async function readFolderBlob(handle: DirectoryHandle, relative: string): Promise<Blob | null> {
+  try {
+    let dir = handle;
+    const parts = relative.split("/");
+    const name = parts.pop() ?? "";
+    for (const part of parts) dir = await dir.getDirectoryHandle(part);
+    const file = await dir.getFileHandle(name);
+    // A File *is* a Blob; no conversion needed.
+    return await file.getFile();
+  } catch (error) {
+    logWarn("[aether] could not read a mounted file", relative, error);
+    return null;
+  }
+}
+
 export async function saveMount(record: MountRecord): Promise<boolean> {
   return idbSet(MOUNT_KEY, record);
 }

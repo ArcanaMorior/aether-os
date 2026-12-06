@@ -170,3 +170,80 @@ test("rename is also reachable from the intent bar", async ({ page }) => {
   await page.keyboard.press("Escape");
   assertNoErrors();
 });
+
+test("a mounted folder shows its images and PDFs, read-only", async ({ page }) => {
+  const assertNoErrors = errorGuard(page, { ignore: [/Failed to load resource/] });
+  await page.addInitScript(() => {
+    const w = window as unknown as Record<string, unknown>;
+    // One byte of "png" is enough: the test is about listing and previewing,
+    // not about decoding.
+    const png = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+    const disk: Record<string, Uint8Array> = { "photo.png": png, "manual.pdf": new Uint8Array([37, 80, 68, 70]) };
+    const texts: Record<string, string> = { "notes.md": "# text side\n" };
+    w.__disk = { disk, texts };
+    const fileHandle = (name: string, base: string, binary: boolean) => {
+      const path = base ? `${base}/${name}` : name;
+      // A Blob is a valid File part; the bytes only matter for the *listing*,
+      // so the binary payload can be a placeholder.
+      const payload = binary
+        ? new Blob([disk[path] ? "binary" : ""], { type: "application/pdf" })
+        : new Blob([texts[path] ?? ""], { type: "text/plain" });
+      return {
+        name,
+        kind: "file" as const,
+        getFile: async () => new File([payload], name),
+        createWritable: async () => ({ write: async () => undefined, close: async () => undefined }),
+      };
+    };
+    const dirHandle = (name: string, base: string) => ({
+      name,
+      kind: "directory" as const,
+      async *values() {
+        for (const key of Object.keys(disk)) {
+          const rest = base ? key.slice(base.length + 1) : key;
+          if (!rest.includes("/") && (base ? key.startsWith(`${base}/`) : true)) yield fileHandle(rest, base, true);
+        }
+        for (const key of Object.keys(texts)) {
+          const rest = base ? key.slice(base.length + 1) : key;
+          if (!rest.includes("/") && (base ? key.startsWith(`${base}/`) : true)) yield fileHandle(rest, base, false);
+        }
+      },
+      async getDirectoryHandle(child: string) {
+        return dirHandle(child, base ? `${base}/${child}` : child);
+      },
+      async getFileHandle(child: string) {
+        const path = base ? `${base}/${child}` : child;
+        return fileHandle(child, base, path in disk);
+      },
+      async removeEntry() {
+        return;
+      },
+      async queryPermission() {
+        return "granted" as PermissionState;
+      },
+      async requestPermission() {
+        return "granted" as PermissionState;
+      },
+    });
+    w.showDirectoryPicker = async () => dirHandle("media", "");
+  });
+
+  await gotoApp(page);
+  await openModule(page, 2, "files");
+  await page.locator('[data-role="mount"]').click();
+  await expect(page.locator(".toast-message").filter({ hasText: "read-only" })).toBeVisible();
+
+  // The mount is expanded when it is selected, so its children are already
+  // visible: clicking the folder would collapse it.
+  const photo = page.locator('.files-tree-body [data-path="/mnt/media/photo.png"]');
+  await expect(photo).toBeVisible();
+  await expect(photo).toHaveAttribute("data-binary", "true");
+
+  await photo.click();
+  await expect(page.locator(".files-image")).toBeVisible();
+  await expect(page.locator(".files-meta-actions")).toContainText(/B|KB/);
+
+  await page.locator('.files-tree-body [data-path="/mnt/media/manual.pdf"]').click();
+  await expect(page.locator(".files-pdf")).toBeVisible();
+  assertNoErrors();
+});
