@@ -111,11 +111,11 @@ Screenshots come from the production build. Regenerate them with
 | Script | What it does |
 | --- | --- |
 | `npm run dev` | Vite dev server with HMR |
-| `npm test` | 312 unit tests (kernel, VFS, pipes and operators, history, links, merge, mount, disk, store, crypto, bundles, identity, counters, SDK, themes, markdown, fuzzy, WCAG contrast) |
+| `npm test` | 319 unit tests (kernel, VFS, pipes and operators, history, links, merge, mount, disk, store, crypto, bundles, identity, counters, SDK, themes, markdown, fuzzy, WCAG contrast) |
 | `npm run typecheck` | `tsc --noEmit` over `src` and `tests` |
 | `npm run build` | Typecheck + production bundle in `dist/` |
 | `npm run budget` | Gzip budget gate over `dist/assets` |
-| `npm run test:e2e` | 85 Playwright tests on Chromium + Firefox against the production build |
+| `npm run test:e2e` | 86 Playwright tests on Chromium + Firefox against the production build |
 | `npm run test:e2e:all` | The same suite on Chromium, Firefox and WebKit (Linux CI) |
 | `npm run test:e2e:ui` | Playwright interactive UI |
 | `npm run verify` | The full local gate: typecheck + unit tests + build + budget |
@@ -466,7 +466,21 @@ is evaluated, so a rule can produce text but never execute it.
 The evaluation primitives live in `kernel/rule-engine.ts`, loaded by the runner
 after boot; the rule book itself is kernel state, like recipes.
 
-### 18. Retroactive rules: verdict before action
+### 18. Retroactive rules: verdict, then adoption
+
+`whatif` answers what a rule *would* have done. The next click writes that answer
+— into a **new branch**, one write per past match, skipping any line that is
+already there. The main branch is untouched, so the decision stays reversible and
+comparable:
+
+> forty tasks you never collected, collected once, without the duplicates that
+> made you distrust the automation in the first place.
+
+The backfill is attributed in `why` as `rule · <name> (backfill)`, respects the
+same capabilities as a live rule, commits pending edits before planning (so the
+last few seconds of work are not lost to the fork), and refuses with one clear
+reason when there is nothing to do.
+
 
 Every automation system asks you to believe. This one can answer, because the
 timeline already holds the changes and a rule is a deterministic predicate:
@@ -869,7 +883,7 @@ npx playwright install chromium
 `verify` runs:
 
 1. `tsc --noEmit` — strict, `noUncheckedIndexedAccess`, no unused symbols.
-2. `vitest run` — 312 unit tests across event bus, VFS, pipes and their
+2. `vitest run` — 319 unit tests across event bus, VFS, pipes and their
    operators, history, linked sessions and their three-way merge, folder-mount
    rules, disk import, the IndexedDB store, at-rest encryption, signed bundles,
    device identity, recipes and their live runner, rules and their runner, the
@@ -903,7 +917,7 @@ interface. WebKit is
 run for correctness, not for this contract: the same code reports ~4x the frame
 time there on Linux, which says more about the build than about the interface.
 
-`test:e2e` starts `vite preview` itself (IPv4, port 4173) and runs 85 Playwright
+`test:e2e` starts `vite preview` itself (IPv4, port 4173) and runs 86 Playwright
 specs on Chromium and Firefox. `test:e2e:all` adds WebKit; it needs the host
 libraries installed by `npx playwright install --with-deps` (the Ubuntu CI does
 this automatically).

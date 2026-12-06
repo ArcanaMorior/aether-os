@@ -79,3 +79,60 @@ test("a rule that would never have fired says so", async ({ page }) => {
   await expect(dialog.locator(".whatif-row")).toHaveCount(0);
   assertNoErrors();
 });
+
+test("the verdict can be written into a branch, and the main branch stays clean", async ({ page }) => {
+  const assertNoErrors = errorGuard(page);
+  await gotoApp(page);
+
+  await page.evaluate(() => {
+    const kernel = window.aether?.kernel;
+    if (!kernel) throw new Error("no kernel");
+    kernel.fs.write("/notes/One.md", "- [ ] tetto #oggi\n", { createParents: true });
+    kernel.history.flush();
+    kernel.fs.write("/notes/Two.md", "- [ ] banca #oggi\n", { createParents: true });
+    kernel.history.flush();
+    const rule = kernel.rules.save({
+      name: "Collect",
+      when: { on: "fs:change", change: "update", path: "/notes/**", contains: "#oggi" },
+      actions: [{ kind: "append", path: "/notes/Inbox.md", template: "- {text}" }],
+    });
+    if (typeof rule === "string") throw new Error(rule);
+  });
+
+  await runIntent(page, "whatif Collect");
+  const dialog = page.locator(".whatif-dialog");
+  await expect(dialog).toBeVisible();
+  const backfill = dialog.locator('[data-role="whatif-backfill"]');
+  await expect(backfill).toBeVisible();
+  await expect(backfill).toContainText(/Backfill \d+/);
+
+  await backfill.click();
+  await expect(page.locator(".toast-message").filter({ hasText: "main branch is untouched" })).toBeVisible();
+
+  const state = await page.evaluate(() => {
+    const kernel = window.aether?.kernel;
+    if (!kernel) throw new Error("no kernel");
+    return {
+      wrote: kernel.fs.exists("/notes/Inbox.md"),
+      content: kernel.fs.exists("/notes/Inbox.md") ? kernel.fs.read("/notes/Inbox.md") : "",
+      branches: kernel.history.branchesSummary().map((branch) => branch.name),
+      cause: kernel.audit.recent(20).find((entry) => entry.path === "/notes/Inbox.md")?.cause,
+    };
+  });
+  expect(state.wrote).toBe(true);
+  expect(state.content).toContain("tetto #oggi");
+  expect(state.content).toContain("banca #oggi");
+  expect(state.branches.some((name) => name.startsWith("backfill"))).toBe(true);
+  expect(state.cause?.source).toBe("rule");
+
+  // Switching back to the main branch removes the backfilled inbox entirely.
+  const mainEmpty = await page.evaluate(() => {
+    const history = window.aether?.kernel.history;
+    const main = history?.branchesSummary().find((branch) => !branch.active);
+    if (!history || !main) return null;
+    history.switchBranch(main.id);
+    return !window.aether?.kernel.fs.exists("/notes/Inbox.md");
+  });
+  expect(mainEmpty).toBe(true);
+  assertNoErrors();
+});

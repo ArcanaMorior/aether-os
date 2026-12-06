@@ -46,6 +46,15 @@ export function openWhatIf(kernel: Kernel, requested = ""): void {
     className: "btn btn--sm",
     attrs: { type: "button", "data-role": "whatif-enable" },
   });
+  const backfillBtn = el("button", {
+    className: "btn btn--sm btn--primary",
+    html: `${icon("layers", 12)}<span>${t("Backfill into a branch")}</span>`,
+    attrs: {
+      type: "button",
+      "data-role": "whatif-backfill",
+      title: t("Write what the rule would have done, on a new branch, skipping duplicates"),
+    },
+  });
 
   const render = (rule: Rule | undefined): void => {
     clear(summary);
@@ -88,6 +97,13 @@ export function openWhatIf(kernel: Kernel, requested = ""): void {
     enableBtn.hidden = false;
     setText(enableBtn, rule.enabled ? t("Disable this rule") : t("Enable this rule"));
     enableBtn.dataset.rule = rule.id;
+
+    // The verdict becomes an action, on a branch, only when there is something
+    // to write and no duplicate in the way.
+    const writable = report.matches.filter((match) => match.duplicateOf === null).length;
+    backfillBtn.hidden = writable === 0;
+    backfillBtn.dataset.rule = rule.id;
+    setText(backfillBtn, t("Backfill {count} into a branch", { count: writable }));
   };
 
   const stat = (label: string, value: string, tone = "plain"): HTMLElement =>
@@ -95,6 +111,27 @@ export function openWhatIf(kernel: Kernel, requested = ""): void {
       el("span", { className: "whatif-value mono", text: value }),
       el("span", { className: "whatif-label micro", text: label }),
     ]);
+
+  backfillBtn.addEventListener("click", () => {
+    const ruleId = backfillBtn.dataset.rule ?? "";
+    void (async () => {
+      const { applyBackfill } = await import("@/kernel/backfill");
+      const result = applyBackfill(kernel, ruleId);
+      if (!result.ok) {
+        kernel.notify(result.error ?? t("Backfill did not run."), "warn");
+        return;
+      }
+      kernel.notify(
+        t("Backfilled {written} write(s) into “{branch}”. The main branch is untouched.", {
+          written: result.written ?? 0,
+          branch: result.branch ?? "",
+        }),
+        "success",
+      );
+      closeModal(dialog);
+      dialog.remove();
+    })();
+  });
 
   select.addEventListener("change", () => {
     render(kernel.rules.get(select.value));
@@ -126,7 +163,7 @@ export function openWhatIf(kernel: Kernel, requested = ""): void {
       el("div", { className: "whatif-tools" }, [select, closeBtn]),
     ]),
     el("div", { className: "whatif-body" }, [summary, risksEl, rowsEl]),
-    el("footer", { className: "whatif-foot" }, [enableBtn]),
+    el("footer", { className: "whatif-foot" }, [backfillBtn, enableBtn]),
   ]);
 
   closeBtn.addEventListener("click", () => closeModal(dialog));

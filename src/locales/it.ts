@@ -188,6 +188,11 @@ export const it: Record<string, string> = {
   "Rule enabled: {name}": "Regola attivata: {name}",
   "Rule disabled: {name}": "Regola disattivata: {name}",
   "Rule": "Regola",
+  "Backfill into a branch": "Riempi in un ramo",
+  "Write what the rule would have done, on a new branch, skipping duplicates": "Scrive ciò che la regola avrebbe fatto, su un nuovo ramo, saltando i duplicati",
+  "Backfill {count} into a branch": "Riempi {count} in un ramo",
+  "Backfill did not run.": "Il riempimento non è partito.",
+  "Backfilled {written} write(s) into “{branch}”. The main branch is untouched.": "Riempite {written} scritture in “{branch}”. Il ramo principale è intatto.",
   // Modules
   "Modules": "Moduli",
   "Install, inspect and revoke what runs inside the workspace": "Installa, ispeziona e revoca ciò che gira dentro il workspace",
