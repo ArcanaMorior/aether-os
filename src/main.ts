@@ -45,8 +45,15 @@ async function start(): Promise<void> {
   const kernel = new Kernel({ storage: store });
   registerApps(kernel);
 
-  const shell = new Shell(kernel, mount);
+  // Boot first: the workspace (and therefore the installed modules) only exist
+  // once persisted state has been hydrated. The shell comes after, so the rail
+  // already knows about them.
   kernel.boot();
+  kernel.modules.load();
+  const installed = kernel.registerInstalledModules();
+  if (installed > 0) kernel.notify(t("{count} module(s) loaded.", { count: installed }), "info");
+
+  const shell = new Shell(kernel, mount);
 
   const restored = kernel.restoreSession();
   if (restored === 0) {
@@ -54,6 +61,11 @@ async function start(): Promise<void> {
   }
 
   runIntentFromUrl(kernel);
+
+  // Two ways in, once. The tour is a note, not a wizard.
+  void import("@/shell/first-run").then(({ openFirstRun, shouldIntroduce }) => {
+    if (shouldIntroduce()) openFirstRun(kernel);
+  });
 
   window.addEventListener("pagehide", () => {
     kernel.persistNow();

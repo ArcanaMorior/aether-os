@@ -10,7 +10,6 @@ export interface ExecResult {
 export interface BridgeOptions {
   token?: string;
   allowlist?: string;
-  shell?: string;
   log?: (line: string) => void;
 }
 
@@ -25,5 +24,5 @@ export interface Bridge {
 export function tokenPath(home?: string): string;
 export function ensureToken(path?: string): string;
 export function parseAllowlist(value?: string): string[];
-export function isAllowed(command: string, allowlist: string[]): boolean;
+export function isAllowed(bin: string, args: string[], allowlist: string[]): boolean;
 export function createBridge(options?: BridgeOptions): Bridge;

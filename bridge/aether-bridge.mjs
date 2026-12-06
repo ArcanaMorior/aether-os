@@ -58,40 +58,36 @@ function corsHeaders(origin) {
 }
 
 /**
- * The allowlist is a list of literal command prefixes, comma separated:
- * `git status, git log, ls`. A command runs only when it equals a prefix or
- * continues it with a space. Empty means nothing runs.
+ * The allowlist is a list of **binaries**, comma separated: `git, ls, cat`.
+ * Nothing else. There is no shell anywhere in this daemon, so a file name, a
+ * tag, or a note title can never become a second command — the arguments are
+ * passed to `spawn` as an array and never concatenated into a string.
  *
- * Literal prefixes, not regular expressions: a pattern built from a string is a
- * parser for something the operator did not intend, and this bridge is the one
- * place where "the operator did not intend it" is expensive.
+ * Why binaries and not command lines: a prefix match on a string is a parser,
+ * and a parser for shell syntax is how `git status; rm -rf ~` gets in.
  */
 export function parseAllowlist(value) {
   if (!value) return [];
   return value
     .split(/[\n,]/)
     .map((item) => item.trim())
-    .filter(Boolean);
+    .filter((item) => item.length > 0 && !/[\s;&|`$<>]/.test(item));
 }
 
-/**
- * One command, no chaining. A prefix match alone would let
- * `git status; rm -rf ~` through, so anything that could chain, substitute or
- * redirect is refused outright — including pipes, which are refused on purpose
- * because a pipe is a way to run a second program the allowlist never saw.
- */
-const CHAINING = /[;&|`$<>\n\r]/;
-
-export function isAllowed(command, allowlist) {
-  const trimmed = command.trim();
-  if (!trimmed || CHAINING.test(trimmed)) return false;
-  return allowlist.some((prefix) => trimmed === prefix || trimmed.startsWith(`${prefix} `));
+/** Is this binary, with these arguments, allowed? */
+export function isAllowed(bin, args, allowlist) {
+  if (!bin || !allowlist.includes(bin)) return false;
+  if (!Array.isArray(args)) return false;
+  // No argument may carry a NUL byte, and none may be so long that it is really
+  // a payload rather than an argument.
+  return args.every((arg) => typeof arg === "string" && !arg.includes("\0") && arg.length <= 4096);
 }
 
-function runCommand(command, { cwd, timeoutMs, shell }) {
+function runCommand(bin, args, { cwd, timeoutMs }) {
   return new Promise((resolve) => {
     const started = Date.now();
-    const child = spawn(shell, ["-c", command], {
+    // No shell, ever: the binary and its arguments are separate values.
+    const child = spawn(bin, args, {
       cwd: cwd && existsSync(cwd) ? cwd : process.cwd(),
       env: { ...process.env, AETHER: "1" },
     });
@@ -122,7 +118,6 @@ function runCommand(command, { cwd, timeoutMs, shell }) {
 export function createBridge(options = {}) {
   const token = options.token ?? ensureToken();
   const allowlist = parseAllowlist(options.allowlist ?? process.env.AETHER_BRIDGE_ALLOW ?? "");
-  const shell = options.shell ?? process.env.SHELL ?? "/bin/sh";
   // pi-lens-ignore: no-console-except-error-js -- a CLI daemon's stdout is its interface
   const log = options.log ?? ((line) => console.log(line));
 
@@ -174,21 +169,22 @@ export function createBridge(options = {}) {
       return;
     }
 
-    const command = String(payload.cmd ?? "").trim();
-    if (!command) {
+    const bin = typeof payload.bin === "string" ? payload.bin : "";
+    const args = Array.isArray(payload.args) ? payload.args : [];
+    if (!bin) {
       response.writeHead(400, { ...headers, "Content-Type": "application/json" });
-      response.end(JSON.stringify({ error: "empty command" }));
+      response.end(JSON.stringify({ error: "missing binary" }));
       return;
     }
-    if (!isAllowed(command, allowlist)) {
-      log(`[refused] ${command}`);
+    if (!isAllowed(bin, args, allowlist)) {
+      log(`[refused] ${bin} ${args.join(" ")}`);
       response.writeHead(403, { ...headers, "Content-Type": "application/json" });
-      response.end(JSON.stringify({ error: "command not allowed", command }));
+      response.end(JSON.stringify({ error: "binary not allowed", bin }));
       return;
     }
 
-    const result = await runCommand(command, { cwd: payload.cwd, timeoutMs: payload.timeoutMs, shell });
-    log(`[exec ${result.code}] ${command} (${result.ms}ms)`);
+    const result = await runCommand(bin, args, { cwd: payload.cwd, timeoutMs: payload.timeoutMs });
+    log(`[exec ${result.code}] ${bin} ${args.join(" ")} (${result.ms}ms)`);
     response.writeHead(200, { ...headers, "Content-Type": "application/json" });
     response.end(JSON.stringify(result));
   });

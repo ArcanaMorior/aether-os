@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { errorGuard } from "./helpers";
+import { gotoApp, errorGuard } from "./helpers";
 
 /**
  * Linked sessions: two windows, one workspace, no server.
@@ -11,12 +11,12 @@ import { errorGuard } from "./helpers";
 test("a note written in one window appears live in the other", async ({ context }) => {
   const first = await context.newPage();
   const assertFirst = errorGuard(first);
-  await first.goto("/");
+  await gotoApp(first);
   await expect(first.locator(".notes-textarea")).toBeVisible();
 
   const second = await context.newPage();
   const assertSecond = errorGuard(second);
-  await second.goto("/");
+  await gotoApp(second);
   await expect(second.locator(".notes-textarea")).toBeVisible();
 
   // Presence: each window elects the other as a peer.
@@ -28,7 +28,7 @@ test("a note written in one window appears live in the other", async ({ context 
   // selection); align them on the note the first window is editing.
   const openPath = await first.locator('.note-row[data-active="true"]').getAttribute("data-path");
   expect(openPath).toBeTruthy();
-  await second.locator(`.note-row[data-path="${openPath}"]`).click();
+  await second.locator(`.note-row[data-path="${openPath}"] .note-item`).click();
   await expect(second.locator('.note-row[data-active="true"]')).toHaveAttribute("data-path", openPath ?? "");
 
   // Write in the first window only.
@@ -49,9 +49,9 @@ test("a note written in one window appears live in the other", async ({ context 
 
 test("settings follow the workspace, focus does not", async ({ context }) => {
   const first = await context.newPage();
-  await first.goto("/");
+  await gotoApp(first);
   const second = await context.newPage();
-  await second.goto("/");
+  await gotoApp(second);
   await expect(second.locator('.tool-chip[data-tool="link"]')).toHaveAttribute("data-state", "linked");
 
   // Theme is workspace state: it travels.
@@ -66,9 +66,9 @@ test("settings follow the workspace, focus does not", async ({ context }) => {
 
 test("simultaneous edits merge instead of clobbering", async ({ context }) => {
   const first = await context.newPage();
-  await first.goto("/");
+  await gotoApp(first);
   const second = await context.newPage();
-  await second.goto("/");
+  await gotoApp(second);
   await expect(second.locator('.tool-chip[data-tool="link"]')).toHaveAttribute("data-state", "linked");
 
   const path = "/notes/Merge check.md";

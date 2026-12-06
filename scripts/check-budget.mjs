@@ -22,7 +22,10 @@ const limits = {
   //
   // entryJs is the hot path: the code that must parse and run before anything
   // is on screen. It is the only size the user feels as "startup".
-  entryJs: 45,
+  // Raised for installable modules: the registry parses and registers them at
+  // boot because they are apps in the rail. Everything else (loader, panel,
+  // capability helpers) is lazy.
+  entryJs: 46,
   entryCss: 14,
   // moduleJs / localeJs are lazy chunks: fetched when a surface is used, and
   // never on the first paint.

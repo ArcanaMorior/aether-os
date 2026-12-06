@@ -149,7 +149,10 @@ test("a tick reaches the mounted folder on disk", async ({ page }) => {
   await waitForShell(page);
   await openModule(page, 2, "files");
   await page.locator('[data-role="mount"]').click();
-  await expect(page.locator(".toast-message").filter({ hasText: "Mounted mounted" })).toBeVisible();
+  await expect(page.locator(".toast-message").filter({ hasText: "Mounted mounted read-only" })).toBeVisible();
+  // This test is about the tick reaching the disk, so it opts into two-way.
+  await page.locator('[data-role="mount-mode"]').click();
+  await expect(page.locator(".toast-message").filter({ hasText: "Two-way" })).toBeVisible();
 
   await openModule(page, 7, "digest");
   await expect(page.locator('[data-role="digest-toggle"]')).toHaveCount(1);

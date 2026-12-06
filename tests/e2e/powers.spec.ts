@@ -22,7 +22,8 @@ test("the intent bar answers a query, not just a search", async ({ page }) => {
   await expect(input).toBeFocused();
   await input.fill("tag:oggi");
   await expect(page.locator('.intent-result[data-kind="result"]').first()).toContainText("/notes/Oggi.md");
-  await expect(page.locator(".intent-result")).toHaveCount(1);
+  // The seeded welcome note also carries #oggi, so the count is not the point.
+  await expect(page.locator(".intent-result").filter({ hasText: "/notes/Oggi.md" })).toHaveCount(1);
 
   // Adding state:done must stop the query from matching that file. Other
   // providers (modules, fuzzy files) may still answer — this is one bar.

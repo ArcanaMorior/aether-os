@@ -22,6 +22,7 @@ import { RuleBook, type Rule, type RuleContext } from "./rules";
 import { WorkspaceIndex } from "./query";
 import { AuditLog, type Cause } from "./audit";
 import { CapabilityBook } from "./capabilities";
+import { ModuleRegistry } from "./modules";
 import { ProcessManager } from "./processes";
 import { seedWorkspace } from "./seed";
 import { mediaOf, VirtualFileSystem, type VfsSnapshot } from "./vfs";
@@ -83,6 +84,8 @@ export class Kernel {
   readonly audit = new AuditLog();
   /** Who may write where: `/system/capabilities.json`. */
   readonly capabilities: CapabilityBook;
+  /** Installed, third-party modules: the platform part. */
+  readonly modules: ModuleRegistry;
   readonly link: SessionLink;
   readonly startedAt: number;
 
@@ -122,6 +125,7 @@ export class Kernel {
     });
     this.index = new WorkspaceIndex(this.fs, this.now);
     this.capabilities = new CapabilityBook(this.fs);
+    this.modules = new ModuleRegistry(this.fs);
     this.rules = new RuleBook(this.fs, () => {
       this.bus.emit("rules:change", {
         count: this.rules.list().length,
@@ -220,6 +224,7 @@ export class Kernel {
     this.recipes.load();
     this.rules.load();
     this.capabilities.load();
+    this.modules.load();
     this.index.schedule();
     this.registerBuiltins();
     this.history.reset(t("Workspace ready"));
@@ -247,6 +252,30 @@ export class Kernel {
       this.focus(session.activeApp);
     }
     return restored;
+  }
+
+  /**
+   * Registers installed modules as apps. The load function goes through the
+   * guarded loader, so a module never receives the kernel itself.
+   */
+  registerInstalledModules(): number {
+    let count = 0;
+    for (const installed of this.modules.list()) {
+      if (!installed.enabled || this.apps.has(installed.manifest.id)) continue;
+      this.registerApp({
+        id: installed.manifest.id,
+        name: installed.manifest.name,
+        tagline: installed.manifest.tagline ?? "",
+        glyph: "spark",
+        keywords: [installed.manifest.id, "module", "installed"],
+        load: () =>
+          import("@/shell/module-loader").then((loader) => ({
+            mount: loader.moduleApp(this, installed).mount,
+          })),
+      });
+      count += 1;
+    }
+    return count;
   }
 
   registerApp(definition: AppDefinition): void {
@@ -444,6 +473,7 @@ export class Kernel {
     this.recipes.load();
     this.rules.load();
     this.capabilities.load();
+    this.modules.load();
     this.index.rebuild();
     this.bus.emit("kernel:reset", {});
 
@@ -521,6 +551,7 @@ export class Kernel {
     this.recipes.load();
     this.rules.load();
     this.capabilities.load();
+    this.modules.load();
     this.index.rebuild();
     this.bus.emit("kernel:reset", {});
     this.notify(t("Workspace reset. Seed content restored."), "success");

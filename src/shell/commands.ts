@@ -396,6 +396,19 @@ export function registerIntents(wiring: CommandWiring): void {
     },
   });
   kernel.intents.register({
+    id: "system:modules",
+    title: t("Modules"),
+    detail: t("Install, inspect and revoke what runs inside the workspace"),
+    group: "System",
+    glyph: "grid",
+    keywords: ["modules", "extensions", "install", "platform", "capabilities", "plugins"],
+    prefix: "modules",
+    priority: 10,
+    run: () => {
+      void import("./modules-panel").then(({ openModules }) => openModules(kernel));
+    },
+  });
+  kernel.intents.register({
     id: "system:bridge",
     title: t("Local bridge"),
     detail: t("bridge <token> pairs this workspace with the local daemon"),

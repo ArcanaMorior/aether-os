@@ -110,3 +110,16 @@ export function relativeToMount(mountPath: string, absolute: string): string | n
   if (!absolute.startsWith(`${mountPath}/`)) return null;
   return absolute.slice(mountPath.length + 1);
 }
+
+/**
+ * A mount writes to disk only when the operator opted in. Looking at a folder
+ * must never rewrite the user's files: read-only until said otherwise.
+ */
+export function writeThroughAllowed(mode: "read" | "write" | undefined): boolean {
+  return mode === "write";
+}
+
+/** The label a mount shows: what it will do to your disk. */
+export function mountModeLabel(mode: "read" | "write" | undefined): "read-only" | "two-way" {
+  return mode === "write" ? "two-way" : "read-only";
+}

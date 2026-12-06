@@ -36,6 +36,16 @@ export async function waitForShell(page: Page): Promise<void> {
  * page with no keymap yet, which is a real race in headless runs under load.
  */
 export async function gotoApp(page: Page, path = "/"): Promise<void> {
+  // The first-run chooser is a real modal that opens a moment after boot; every
+  // spec except the onboarding one wants the workspace underneath, so it is
+  // marked as seen *before* the page loads rather than dismissed afterwards.
+  await page.addInitScript(() => {
+    try {
+      localStorage.setItem("aether.firstRun.v1", "1");
+    } catch {
+      // Storage unavailable: the dialog simply will not appear.
+    }
+  });
   await page.goto(path);
   await waitForShell(page);
 }

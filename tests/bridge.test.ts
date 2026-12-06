@@ -17,7 +17,6 @@ async function start(options: Record<string, unknown> = {}) {
   const bridge = createBridge({
     token: "test-token",
     allowlist: "echo,ls",
-    shell: "/bin/sh",
     log: () => undefined,
     ...options,
   });
@@ -27,24 +26,25 @@ async function start(options: Record<string, unknown> = {}) {
 }
 
 describe("bridge allowlist", () => {
-  it("matches literal prefixes only", () => {
-    const allow = parseAllowlist("git status, git log,ls");
-    expect(isAllowed("git status", allow)).toBe(true);
-    expect(isAllowed("git status --short", allow)).toBe(true);
-    expect(isAllowed("git push", allow)).toBe(false);
-    expect(isAllowed("ls", allow)).toBe(true);
-    expect(isAllowed("lsblk", allow)).toBe(false);
-    // A prefix match must not smuggle a second command: chaining is refused.
-    expect(isAllowed("git status; rm -rf /", allow)).toBe(false);
-    expect(isAllowed("git status && rm -rf ~", allow)).toBe(false);
-    expect(isAllowed("ls | sh", allow)).toBe(false);
-    expect(isAllowed("cat $(whoami)", allow)).toBe(false);
-    expect(isAllowed("git status --short", allow)).toBe(true);
+  it("is a list of binaries, and nothing else", () => {
+    const allow = parseAllowlist("git, ls ,cat,rm -rf /");
+    expect(allow).toEqual(["git", "ls", "cat"]);
+    expect(isAllowed("git", ["status"], allow)).toBe(true);
+    expect(isAllowed("lsblk", [], allow)).toBe(false);
+    expect(isAllowed("sh", ["-c", "rm -rf ~"], allow)).toBe(false);
+  });
+
+  it("refuses arguments that are really payloads", () => {
+    const allow = ["git"];
+    expect(isAllowed("git", ["status; rm -rf /"], allow)).toBe(true); // harmless: no shell
+    expect(isAllowed("git", ["a\u0000b"], allow)).toBe(false);
+    expect(isAllowed("git", ["x".repeat(5000)], allow)).toBe(false);
+    expect(isAllowed("git", "status" as unknown as string[], allow)).toBe(false);
   });
 
   it("refuses everything when the list is empty", () => {
     expect(parseAllowlist("")).toEqual([]);
-    expect(isAllowed("ls", [])).toBe(false);
+    expect(isAllowed("ls", [], [])).toBe(false);
   });
 });
 
@@ -63,7 +63,7 @@ describe("bridge server", () => {
     const response = await fetch(`${base}/exec`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ cmd: "echo hi" }),
+      body: JSON.stringify({ bin: "echo", args: ["hi"] }),
     });
     expect(response.status).toBe(401);
   });
@@ -73,11 +73,11 @@ describe("bridge server", () => {
     const response = await fetch(`${base}/exec`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: "Bearer test-token" },
-      body: JSON.stringify({ cmd: "rm -rf /tmp/nope" }),
+      body: JSON.stringify({ bin: "rm", args: ["-rf", "/tmp/nope"] }),
     });
     expect(response.status).toBe(403);
     const body = (await response.json()) as { error: string };
-    expect(body.error).toBe("command not allowed");
+    expect(body.error).toBe("binary not allowed");
   });
 
   it("runs an allowed command and returns its output", async () => {
@@ -85,7 +85,7 @@ describe("bridge server", () => {
     const response = await fetch(`${base}/exec`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: "Bearer test-token" },
-      body: JSON.stringify({ cmd: "echo hello from the bridge" }),
+      body: JSON.stringify({ bin: "echo", args: ["hello", "from", "the", "bridge"] }),
     });
     expect(response.status).toBe(200);
     const body = (await response.json()) as { code: number; stdout: string };

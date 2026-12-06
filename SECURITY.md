@@ -1,40 +1,97 @@
-# Security policy
+# Security
 
-AETHER OS is a static, client-side workspace. It has no server, no accounts, no
-network calls at runtime, and all state lives in the browser's `localStorage`.
+Short version: this is a local workspace that runs code you install, talks to a
+loopback daemon you start, and encrypts its own storage if you ask. Here is
+exactly what that protects, and what it does not.
 
-## Supported versions
+## What is enforced, and where
 
-The latest release on `main` is supported. Older tags receive fixes only for
-issues that also affect the current release.
+### 1. Capabilities: nothing starts with full power
 
-## Reporting a vulnerability
+Every installed module declares what it needs in its own header:
 
-Please do not open a public issue for a vulnerability.
+```json
+"capabilities": { "fsRead": ["/notes/**"], "fsWrite": ["/notes/**"], "pipes": true }
+```
 
-Use GitHub's private vulnerability reporting on the repository
-(**Security → Report a vulnerability**). Include:
+The kernel hands the module a **filtered filesystem** and nothing else. A read or
+write outside the declared patterns throws inside the module's own panel; the
+workspace is untouched. `pipes` and `commands` are absent unless granted.
+Omitting a capability means none, not "all".
 
-- the affected version or commit,
-- a minimal reproduction (steps, or a workspace JSON if relevant),
-- the impact you can prove, and
-- the browser and operating system.
+Rules are checked the same way against `/system/capabilities.json` before they
+write, and an actor with no entry is refused (`openByDefault: false`).
 
-You can expect an initial reply within seven days. Once a fix is available we
-will publish an advisory and credit the reporter unless you ask otherwise.
+Tests that keep this true: `tests/module-guard.test.ts` (the guard refuses,
+precisely) and `tests/e2e/modules.spec.ts` (a hostile module mounts, throws, and
+writes nothing).
 
-## Scope
+### 2. The bridge: binaries, not shell lines
 
-In scope:
+`bridge/aether-bridge.mjs` binds `127.0.0.1` only and refuses everything by
+default:
 
-- cross-site scripting through imported workspace files, note content, file
-  names or terminal input,
-- data loss or workspace corruption caused by crafted imports,
-- bypasses of the import validation or the persistence guards.
+| Control | Detail |
+| ------- | ------ |
+| Token | 32 random bytes in `~/.aether/bridge-token`, mode `0600`, created on first run |
+| Allowlist | a list of **binaries** (`git, ls, cat`); empty means nothing runs |
+| No shell | `spawn(bin, args)` — arguments are an array, never a concatenated string. Chaining characters (semicolon, `&&`, pipe, `$()`) are therefore just text inside an argument |
+| Argument limits | no NUL bytes, ≤ 4 KB per argument |
+| Timeout | 20 s, then `SIGKILL` |
+| Output | capped at 1 MB per stream |
+| CORS | answers only `localhost` / `127.0.0.1` origins |
+| Logging | every run and every refusal on stdout |
 
-Out of scope:
+There is no `sh -c` in the daemon. A file name or a note title can never become a
+second command, because there is no parser to fool.
 
-- issues that require a compromised browser profile or a malicious extension,
-- denial of service by filling your own `localStorage` (the app reports it),
-- missing hardening headers on third-party static hosting that you configure
-  yourself.
+### 3. Automation cannot run away
+
+- A rule never fires on the write it just made.
+- Per-rule cooldown (250 ms – 60 s), chain depth 3, budget of 60 actions per
+  minute across all rules.
+- `whatif` replays the timeline through a rule **before** it is enabled, and
+  reports how many writes and how many duplicates it would have produced.
+  Nothing is written by the dry run.
+- Modules run in the page: a module that throws is caught by its own panel. A
+  module cannot be preempted mid-loop — see the limits below.
+
+### 4. Encryption at rest
+
+Opt-in, per workspace: PBKDF2-SHA-256 (210k rounds) with a fresh salt, AES-GCM
+with a fresh IV per save. The passphrase is never stored. When the payload is
+encrypted, the plaintext mirror in `localStorage` is deleted, not updated.
+
+The encryption key lives in memory for the session. If you cancel the unlock
+dialog, the session starts empty and **saving stays off** — an empty workspace
+never overwrites the ciphertext.
+
+## What this does NOT protect
+
+Say it plainly, because a security page that only lists wins is marketing:
+
+- **A machine you do not control.** Malware with your user's permissions, a
+  compromised browser, or another extension in the same profile can read the
+  decrypted state while the workspace is unlocked. Nothing in a browser can fix
+  that.
+- **Installed modules are not sandboxed from the page.** A module runs in the
+  same JavaScript realm: it cannot reach the kernel (it gets a filtered
+  filesystem), but it *can* consume CPU, and a module that loops forever will
+  hang the tab. Isolation would require a worker or an iframe boundary; it is not
+  implemented, and the README says so instead of implying otherwise.
+- **Capabilities are enforced at the API, not at the CPU.** A module cannot call
+  `kernel.fs.write` outside its grant; it could still, in principle, use browser
+  APIs directly (e.g. `fetch`) — which is why modules are installed from files
+  you chose, and why the panel shows the grant before writing anything.
+- **The bridge trusts the token holder.** Anyone who can read
+  `~/.aether/bridge-token` can run any allowed binary. The token is not a
+  sandbox; the allowlist is.
+- **A forgotten passphrase means a lost workspace.** There is no recovery, by
+  design, and the dialog says so before you set one.
+- **The data leaves with a bundle.** Exported bundles are signed with a digest,
+  not encrypted. If you share one, you shared the content.
+
+## Reporting
+
+Open an issue with the reproduction and the impact. Please do not include
+personal data, tokens, or the contents of a real workspace.

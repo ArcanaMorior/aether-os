@@ -1,0 +1,70 @@
+.first-run-dialog {
+  width: min(620px, calc(100vw - 2 * var(--space-5)));
+}
+
+.first-run-body {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-6);
+}
+
+.first-run-title {
+  margin: 0;
+  font-size: 20px;
+  letter-spacing: -0.01em;
+}
+
+.first-run-lede {
+  margin: 0;
+  max-width: 48ch;
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.first-run-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
+.first-run-choice {
+  display: grid;
+  gap: 6px;
+  padding: var(--space-4);
+  border: var(--border) solid var(--line);
+  border-radius: var(--radius-1);
+  background: var(--surface-1);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.first-run-choice:hover,
+.first-run-choice:focus-visible {
+  border-color: color-mix(in oklab, var(--accent) 45%, var(--line));
+  background: var(--surface-2);
+  outline: none;
+}
+
+.first-run-glyph {
+  color: var(--accent);
+}
+
+.first-run-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.first-run-hint {
+  color: var(--ink-3);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.first-run-note {
+  margin: var(--space-2) 0 0;
+  color: var(--ink-3);
+  font-size: 11px;
+}

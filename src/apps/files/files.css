@@ -449,3 +449,13 @@
     display: none;
   }
 }
+
+/* Mount switch: read-only until the operator says otherwise. */
+.chip[data-mode="read"] {
+  cursor: pointer;
+}
+
+.chip[data-mode="write"] {
+  border-color: color-mix(in oklab, var(--accent) 45%, var(--line));
+  color: var(--accent);
+}

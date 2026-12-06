@@ -203,9 +203,18 @@ function mount(ctx: AppContext): () => void {
           finishCommand();
           return;
         }
+        // A binary and its arguments, tokenized here: the bridge has no shell,
+        // so nothing in this line can become a second command.
+        const parts = tokenize(command);
+        const bin = parts[0] ?? "";
+        if (!bin) {
+          fail(t("Usage: !<binary> [args…] — the bridge runs binaries, not shell lines."));
+          finishCommand();
+          return;
+        }
         // The bridge runs in its own working directory: a browser tab has no
         // host path to offer, and pretending otherwise would be a lie.
-        const outcome = await bridgeExec(command);
+        const outcome = await bridgeExec(bin, parts.slice(1));
         if (!outcome.ok) {
           fail(outcome.error);
           finishCommand();

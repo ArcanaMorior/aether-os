@@ -13,12 +13,16 @@ export function matchesPath(pattern: string | undefined, path: string | undefine
     .split("")
     .map((char) => (char === "*" ? "*" : char.replace(/[.+^${}()|[\]\\]/g, "\\$&")))
     .join("")
+    .replace(/\/\*\*$/g, "\u0002")
     .replace(/\*\*\//g, "\u0000")
     .replace(/\*\*/g, "\u0001")
     .replace(/\*/g, "[^/]*")
     .replace(/\u0000/g, "(?:.*/)?")
     .replace(/\u0001/g, ".*")
-    .replace(/\?/g, "[^/]");
+    // `?` is substituted before the group below is inserted, or the `?` inside
+    // that group would be rewritten into a character class.
+    .replace(/\?/g, "[^/]")
+    .replace(/\u0002/g, "(?:/.*)?");
   try {
     return new RegExp(`^${source}$`).test(path);
   } catch {

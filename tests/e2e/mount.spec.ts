@@ -82,20 +82,36 @@ test("mounts a folder, mirrors it and writes back to disk", async ({ page }) => 
   await openModule(page, 2, "files");
 
   await page.locator('[data-role="mount"]').click();
-  await expect(page.locator(".toast-message").filter({ hasText: "Mounted fake-repo" })).toBeVisible();
+  // Read-only by default: the folder comes in, the disk is untouched.
+  await expect(
+    page.locator(".toast-message").filter({ hasText: "Mounted fake-repo read-only" }),
+  ).toBeVisible();
+  await expect(page.locator('[data-role="mount-mode"]')).toHaveText(/read-only/i);
 
   // The mirror lives under /mnt/<slug> and behaves like any other directory.
   await expect(page.locator('.files-tree-body [data-path="/mnt/fake-repo"]')).toBeVisible();
   await page.locator('.files-tree-body [data-path="/mnt/fake-repo/README.md"]').click();
   await expect(page.locator(".files-preview")).toContainText("Mounted repo");
 
-  // Write in the workspace, then look at the (stubbed) disk.
+  // A write in the workspace must NOT reach the disk while read-only.
   await page.evaluate(() =>
     window.aether?.kernel.fs.write("/mnt/fake-repo/README.md", "rewritten from AETHER\n"),
   );
+  await page.waitForTimeout(600);
+  expect(
+    await page.evaluate(() => (window as unknown as { __disk: Record<string, string> }).__disk["README.md"]),
+  ).toBe("# Mounted repo\n\nEdited from the workspace.\n");
+
+  // Turning it two-way is the operator's decision, and then it writes through.
+  // (The switch governs changes from now on; it does not push the mirror out.)
+  await page.locator('[data-role="mount-mode"]').click();
+  await expect(page.locator(".toast-message").filter({ hasText: "Two-way" })).toBeVisible();
+  await page.evaluate(() =>
+    window.aether?.kernel.fs.write("/mnt/fake-repo/README.md", "second edit, now on disk\n"),
+  );
   await expect
     .poll(async () => page.evaluate(() => (window as unknown as { __disk: Record<string, string> }).__disk["README.md"]))
-    .toBe("rewritten from AETHER\n");
+    .toBe("second edit, now on disk\n");
 
   // Disk changes arrive on the next sync; the mount button doubles as "Sync".
   await page.evaluate(() => {

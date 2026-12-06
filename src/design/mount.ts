@@ -44,8 +44,15 @@ interface WindowWithDirectoryPicker {
   showDirectoryPicker?: (options?: { mode?: "read" | "readwrite"; id?: string }) => Promise<DirectoryHandle>;
 }
 
+export type MountMode = "read" | "write";
+
 export interface MountRecord {
   mountPath: string;
+  /**
+   * `read` (the default) mirrors the folder in; nothing is ever written back.
+   * `write` opts into write-through, per folder, as an explicit decision.
+   */
+  mode?: MountMode;
   /** Only the folder name is kept as data; the handle is the real payload. */
   name: string;
   handle: DirectoryHandle;

@@ -72,9 +72,13 @@ export async function bridgeState(timeoutMs = 900): Promise<BridgeState> {
   }
 }
 
-/** Runs one allowed command. Refusals come back as an error string. */
+/**
+ * Runs one allowed binary with arguments. The values are sent as an array: no
+ * string is ever assembled, so a file name can never become a command.
+ */
 export async function bridgeExec(
-  command: string,
+  bin: string,
+  args: string[] = [],
   options: { cwd?: string; timeoutMs?: number } = {},
 ): Promise<{ ok: true; result: BridgeResult } | { ok: false; error: string }> {
   const token = bridgeToken();
@@ -83,10 +87,10 @@ export async function bridgeExec(
     const response = await fetch(`http://127.0.0.1:${bridgePort()}/exec`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ cmd: command, cwd: options.cwd, timeoutMs: options.timeoutMs }),
+      body: JSON.stringify({ bin, args, cwd: options.cwd, timeoutMs: options.timeoutMs }),
     });
     if (response.status === 401) return { ok: false, error: "The bridge refused the token." };
-    if (response.status === 403) return { ok: false, error: "That command is not allowed by the bridge." };
+    if (response.status === 403) return { ok: false, error: "That binary is not allowed by the bridge." };
     if (!response.ok) return { ok: false, error: `The bridge answered ${response.status}.` };
     return { ok: true, result: (await response.json()) as BridgeResult };
   } catch (error) {

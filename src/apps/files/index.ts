@@ -20,7 +20,14 @@ import {
 } from "@/design/mount";
 import { renderMarkdown } from "@/shared/markdown";
 import { diskImportName, isTextName, uniqueName } from "@/shared/disk";
-import { mountFilePath, mountPathFor, planSync, relativeToMount } from "@/shared/mount";
+import {
+  mountFilePath,
+  mountModeLabel,
+  mountPathFor,
+  planSync,
+  relativeToMount,
+  writeThroughAllowed,
+} from "@/shared/mount";
 import {
   debounce,
   formatBytes,
@@ -94,6 +101,32 @@ function mount(ctx: AppContext): () => void {
   });
 
   const mountLabel = el("span", { className: "mono faint", text: "", dataset: { role: "mount-label" } });
+  const mountModeBtn = el("button", {
+    className: "chip mono",
+    text: "",
+    attrs: { type: "button", "data-role": "mount-mode", title: t("Change how the mounted folder is used") },
+  });
+  mountModeBtn.hidden = true;
+  mountModeBtn.addEventListener("click", () => {
+    if (!mount) return;
+    const next = writeThroughAllowed(mount.record.mode) ? "read" : "write";
+    mount.record.mode = next;
+    void saveMount(mount.record);
+    paintMountMode();
+    ctx.notify(
+      next === "write"
+        ? t("Two-way: changes in the workspace are written to the folder.")
+        : t("Read-only: the folder is mirrored in, your disk is untouched."),
+      next === "write" ? "warn" : "info",
+    );
+  });
+
+  const paintMountMode = (): void => {
+    const mode = mount?.record.mode;
+    mountModeBtn.hidden = !mount;
+    mountModeBtn.textContent = mountModeLabel(mode);
+    mountModeBtn.dataset.mode = writeThroughAllowed(mode) ? "write" : "read";
+  };
   const breadcrumbEl = el("nav", { className: "files-crumbs", attrs: { "aria-label": t("Path") } });
   const metaEl = el("div", { className: "files-meta" });
   const previewEl = el("div", { className: "files-preview" });
@@ -117,6 +150,7 @@ function mount(ctx: AppContext): () => void {
         el("span", { className: "micro", text: t("VFS") }),
         el("span", { className: "mono faint", text: t("memory · persisted") }),
         mountLabel,
+        mountModeBtn,
       ]),
     ]),
     el("section", { className: "files-main" }, [
@@ -282,7 +316,9 @@ function mount(ctx: AppContext): () => void {
   let syncing = false;
 
   const writeThrough = async (path: string): Promise<void> => {
-    if (!mount || syncing) return;
+    // A mount is read-only until the operator turns it two-way: opening a folder
+    // must never rewrite the user's files as a side effect of looking at them.
+    if (!mount || syncing || !writeThroughAllowed(mount.record.mode)) return;
     const relative = relativeToMount(mount.record.mountPath, path);
     if (relative === null) return;
     if (!fs.exists(path)) {
@@ -365,9 +401,19 @@ function mount(ctx: AppContext): () => void {
       mountedAt: Date.now(),
       fileCount: 0,
     };
+    // Read-only by default: the folder is mirrored in, the disk is untouched.
+    record.mode = "read";
     mount = { record };
-    await applyTree(record, true);
+    await applyTree(record, false);
     mountBtn.dataset.state = "mounted";
+    paintMountMode();
+    ctx.notify(
+      t("Mounted {name} read-only: {count} file(s) mirrored, nothing written.", {
+        name: record.name,
+        count: record.fileCount,
+      }),
+      "success",
+    );
   };
 
   const syncMount = async (announce = true): Promise<void> => {
@@ -391,6 +437,7 @@ function mount(ctx: AppContext): () => void {
     mount = null;
     delete mountBtn.dataset.state;
     mountLabel.textContent = "";
+    paintMountMode();
     ctx.notify(t("{name} is no longer mounted; the mirror stays in the workspace.", { name }), "info");
   };
 
@@ -419,6 +466,8 @@ function mount(ctx: AppContext): () => void {
     const granted = await ensurePermission(record.handle, { ask: false });
     mount = { record };
     mountBtn.dataset.state = granted ? "mounted" : "stale";
+    mountModeBtn.hidden = false;
+    paintMountMode();
     if (granted) {
       await syncMount(false);
     } else {

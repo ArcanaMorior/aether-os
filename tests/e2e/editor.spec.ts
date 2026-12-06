@@ -12,6 +12,9 @@ test("highlights markdown without changing the text or the caret", async ({ page
   await openModule(page, 1, "notes");
 
   const textarea = page.locator(".notes-textarea");
+  // The note that boots with the workspace must be in place before the test
+  // types: filling during a load would be overwritten by the load itself.
+  await expect(textarea).not.toHaveValue("");
   await textarea.fill("# Title\n\n- [ ] a task\n**bold** and `code`\n> quote");
 
   const overlay = page.locator('[data-role="notes-highlight"]');
@@ -50,6 +53,7 @@ test("finds text in the note and jumps between matches", async ({ page }) => {
   await gotoApp(page);
   await openModule(page, 1, "notes");
   const textarea = page.locator(".notes-textarea");
+  await expect(textarea).not.toHaveValue("");
   await textarea.fill("alpha\nbeta todo\ngamma todo\ndelta");
 
   await page.keyboard.press("Control+f");
