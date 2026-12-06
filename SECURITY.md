@@ -72,7 +72,20 @@ downloaded.
 - Modules run in the page: a module that throws is caught by its own panel. A
   module cannot be preempted mid-loop — see the limits below.
 
-### 5. Encryption at rest
+### 5. The relay: a room, a token, and no content
+
+`relay/aether-relay.mjs` lets two machines share a workspace: sessions publish
+their own ops (the same protocol as the two-tab path) and read peers through
+Server-Sent Events. It stores nothing, merges nothing and inspects nothing.
+
+| Control | Detail |
+| --- | --- |
+| Room + token | `?room=<id>&token=<secret>`; the room is the scope, the token the key |
+| Origin | only `localhost` origins are answered — another site cannot join your room |
+| Body cap | 2 MB per publish |
+| Plaintext | the stream is not encrypted: LAN or TLS only, stated in `relay/README.md` |
+
+### 6. Encryption at rest
 
 Opt-in, per workspace: PBKDF2-SHA-256 (210k rounds) with a fresh salt, AES-GCM
 with a fresh IV per save. The passphrase is never stored. When the payload is
@@ -98,6 +111,8 @@ Say it plainly, because a security page that only lists wins is marketing:
   `kernel.fs.write` outside its grant; it could still, in principle, use browser
   APIs directly (e.g. `fetch`) — which is why modules are installed from files
   you chose, and why the panel shows the grant before writing anything.
+- **The relay trusts the token holder.** Anyone with the room and token can
+  publish ops, exactly as anyone with the bridge token can run an allowed binary.
 - **The bridge trusts the token holder.** Anyone who can read
   `~/.aether/bridge-token` can run any allowed binary. The token is not a
   sandbox; the allowlist is.

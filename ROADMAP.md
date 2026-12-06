@@ -48,7 +48,7 @@ Closed: everything the roadmap listed, except two things it now states plainly.
 | 1 module signatures | done — ECDSA P-256 over the body, verified before any code runs |
 | 2 catalog and updates | done — a catalog URL, a version diff, and the capability delta shown before installing |
 | 4 ergonomics | done — split stage and drag-to-rail; **multi-cursor is not done**: it needs an editor core that owns the text, which the native textarea deliberately is not |
-| 6 co-editing | done for one note between sessions — live three-way merge in the editor, conflicts shown |
+| 6 co-editing | done — live three-way merge in the editor between sessions of the same machine, and **across machines** through `relay/` (a room, a token, no server state) |
 
 Closed after the roadmap was written: 3 (WASM, with the memory quota that item 7
 asked for, enforced by the runtime instead of the host), lenses, multiverse,

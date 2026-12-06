@@ -13,7 +13,12 @@ import { gotoApp, waitForShell } from "./helpers";
 
 const KEYSTROKE_P95_MS = 60;
 const FRAME_P95_MS = 40;
-const BOOT_MS = 2500;
+/**
+ * Boot used to have a 2.5s ceiling, which is a ceiling that catches nothing: the
+ * number was drifting (38 → 95 ms) with no gate watching it. This is the number
+ * that has to hold, with room for a slow runner and none for a regression.
+ */
+const BOOT_MS = 300;
 
 interface Report {
   bootMs: number;
@@ -113,6 +118,9 @@ test("the machine answers within a frame", async ({ page }) => {
   expect(report.frameP95, "frame time under interaction").toBeLessThan(FRAME_P95_MS);
   expect(report.bootMs, "boot measured in the page").toBeGreaterThan(0);
   expect(report.bootMs, "boot to a usable shell").toBeLessThan(BOOT_MS);
+  // Long tasks on the boot path are the other way startup rots: a single 200ms
+  // block costs more than a hundred kilobytes.
+  expect(report.longTasks, "long tasks during boot").toBeLessThanOrEqual(2);
   expect(report.longTaskMs, "long tasks during interaction").toBeLessThan(400);
 });
 

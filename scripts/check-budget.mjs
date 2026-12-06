@@ -29,7 +29,9 @@ const limits = {
   // dock being closed), and it loads with the workspace.
   // 48: the split stage (a pinned layer is shell state) and the rail as a drop
   // target live in the hot path.
-  entryJs: 48,
+  // 49: the blob store. Bytes are workspace state (they must survive an unmount
+  // and travel in a bundle), so the store lives beside the filesystem.
+  entryJs: 49,
   entryCss: 14,
   // moduleJs / localeJs are lazy chunks: fetched when a surface is used, and
   // never on the first paint.

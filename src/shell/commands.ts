@@ -449,6 +449,34 @@ export function registerIntents(wiring: CommandWiring): void {
     },
   });
   kernel.intents.register({
+    id: "system:relay",
+    title: t("Join a relay room"),
+    detail: t("relay <url> room <name> — share this workspace across machines"),
+    group: "Workspace",
+    glyph: "link",
+    keywords: ["relay", "room", "remote", "machine", "share", "network"],
+    prefix: "relay",
+    priority: 11,
+    run: (arg) => {
+      const value = arg.trim();
+      if (!value || value === "off" || value === "leave") {
+        kernel.link.detachRelay();
+        kernel.notify(t("Left the relay."), "info");
+        return;
+      }
+      // `relay https://host:7701 room officina token abc`
+      const roomMatch = /\broom\s+(\S+)/i.exec(value);
+      const tokenMatch = /\btoken\s+(\S+)/i.exec(value);
+      const url = value.replace(roomMatch?.[0] ?? "", "").replace(tokenMatch?.[0] ?? "", "").trim();
+      const room = roomMatch?.[1] ?? "aether";
+      const error = kernel.link.attachRelay(url, room, tokenMatch?.[1] ?? "");
+      kernel.notify(
+        error ?? t("Relay joined: {url}", { url: kernel.link.relayUrl ?? url }),
+        error ? "warn" : "success",
+      );
+    },
+  });
+  kernel.intents.register({
     id: "system:split",
     title: t("Split the stage"),
     detail: t("split <module> pins it beside the active one; split off closes it"),

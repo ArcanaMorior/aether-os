@@ -1,18 +1,18 @@
-/* Lenses: saved queries kept in view, above the intent console. */
+/* Instruments: one dock for pinned queries and live flows. */
 
-.lens-host {
+.instruments-host {
   position: fixed;
   inset: 0;
   pointer-events: none;
 }
 
-.lens-dock {
+.instruments {
   position: fixed;
   right: var(--space-4);
   top: 74px;
   z-index: 2;
   width: min(320px, calc(100vw - 2 * var(--space-4)));
-  max-height: min(60vh, 520px);
+  max-height: min(62vh, 560px);
   overflow-y: auto;
   border: var(--border) solid var(--line);
   border-radius: var(--radius-1);
@@ -22,11 +22,11 @@
   pointer-events: auto;
 }
 
-.lens-dock[data-state="empty"] {
+.instruments[data-state="empty"] {
   display: none;
 }
 
-.lens-head {
+.inst-head {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -35,18 +35,18 @@
   color: var(--ink-2);
 }
 
-.lens-dot {
+.inst-dot {
   width: 5px;
   height: 5px;
   border-radius: 50%;
   background: var(--accent);
 }
 
-.lens-count {
+.inst-count {
   color: var(--ink-3);
 }
 
-.lens-collapse {
+.inst-action {
   display: grid;
   place-items: center;
   width: 18px;
@@ -56,48 +56,64 @@
   background: none;
   color: var(--ink-3);
   cursor: pointer;
+}
+
+.inst-action:hover {
+  color: var(--ink);
+}
+
+.inst-collapse {
   transform: rotate(180deg);
 }
 
-.lens-dock[data-collapsed="true"] .lens-lines {
+.instruments[data-collapsed="true"] .inst-body {
   display: none;
 }
 
-.lens-lines {
+.inst-body {
   display: grid;
   gap: var(--space-2);
   padding: var(--space-2) var(--space-3) var(--space-3);
 }
 
-.lens-block {
+.inst-section {
   display: grid;
   gap: 4px;
+}
+
+.inst-label {
+  color: var(--ink-3);
+}
+
+.inst-block {
+  display: grid;
+  gap: 2px;
   padding-bottom: var(--space-2);
   border-bottom: var(--border) solid color-mix(in oklab, var(--line) 45%, transparent);
 }
 
-.lens-block:last-child {
+.inst-block:last-child {
   border-bottom: 0;
 }
 
-.lens-block-head {
+.inst-block-head {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto 14px;
   align-items: baseline;
   gap: var(--space-2);
 }
 
-.lens-name {
+.inst-name {
   color: var(--ink);
   font-size: 10px;
 }
 
-.lens-query {
+.inst-query {
   color: var(--ink-3);
   font-size: 9px;
 }
 
-.lens-remove {
+.inst-remove {
   display: grid;
   place-items: center;
   width: 14px;
@@ -109,14 +125,28 @@
   cursor: pointer;
 }
 
-.lens-remove:hover {
+.inst-remove:hover {
   color: var(--danger);
 }
 
-.lens-body .surface--list {
+.inst-value {
+  color: var(--accent);
+  font-size: 10px;
+}
+
+.inst-value[data-filtered="true"] {
+  color: var(--warn);
+}
+
+.inst-empty {
+  padding: 2px 0;
+  font-size: 10px;
+}
+
+.inst-surface .surface--list {
   gap: 0;
 }
 
-.lens-body .surface-item {
+.inst-surface .surface-item {
   font-size: 10px;
 }

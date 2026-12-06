@@ -83,6 +83,7 @@ export class SessionLink {
   private readonly observed = new Map<string, string>();
   private conflicts = 0;
   private channel: BroadcastChannel | null = null;
+  private relay: { url: string; room: string; token: string; source: EventSource | null } | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
   private seq = 0;
   private applying = false;
@@ -138,6 +139,47 @@ export class SessionLink {
     if (typeof window !== "undefined") {
       window.addEventListener("pagehide", () => this.stop());
     }
+  }
+
+  /**
+   * Joins a relay room. The relay carries the same messages over HTTP (SSE in,
+   * POST out), so two machines can share one workspace without a BroadcastChannel
+   * — and without the relay ever understanding the content.
+   */
+  attachRelay(url: string, room: string, token = ""): string | null {
+    const trimmed = url.trim().replace(/\/+$/, "");
+    if (!/^https?:\/\//.test(trimmed)) return "The relay URL must be http(s).";
+    this.detachRelay();
+    this.relay = { url: trimmed, room: room.trim(), token: token.trim(), source: null };
+    try {
+      const query = new URLSearchParams({ room: this.relay.room });
+      if (this.relay.token) query.set("token", this.relay.token);
+      const source = new EventSource(`${trimmed}/events?${query.toString()}`);
+      source.onmessage = (event) => {
+        try {
+          this.receive(JSON.parse(event.data) as unknown);
+        } catch {
+          // A malformed peer message is ignored, like a corrupt broadcast.
+        }
+      };
+      this.relay.source = source;
+      this.emitPeers();
+      return null;
+    } catch (error) {
+      this.relay = null;
+      return `Could not join the relay: ${(error as Error).message}`;
+    }
+  }
+
+  detachRelay(): void {
+    if (!this.relay) return;
+    this.relay.source?.close();
+    this.relay = null;
+    this.emitPeers();
+  }
+
+  get relayUrl(): string | null {
+    return this.relay ? `${this.relay.url}/room/${this.relay.room}` : null;
   }
 
   stop(): void {

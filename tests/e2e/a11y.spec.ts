@@ -72,7 +72,7 @@ test("the surfaces added later are accessible too", async ({ page }) => {
     kernel.fs.write("/notes/A11y.md", "- [ ] tessera #oggi\n", { createParents: true });
     kernel.lenses.save({ query: "tag:oggi state:open", name: "Oggi" });
   });
-  await expect(page.locator('[data-role="lens-dock"]')).toBeVisible();
+  await expect(page.locator('[data-role="instruments"]')).toBeVisible();
 
   const dock = await violations(page);
   expect(dock, JSON.stringify(dock, null, 2)).toEqual([]);

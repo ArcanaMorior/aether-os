@@ -43,11 +43,9 @@ export class Shell {
   private readonly wiring: CommandWiring;
   private readonly root: HTMLElement;
   private readonly scrubHost: HTMLElement;
-  private readonly flowsHost: HTMLElement;
-  private readonly lensHost: HTMLElement;
+  private readonly instrumentsHost: HTMLElement;
   private disposeScrubber: (() => void) | null = null;
-  private disposeFlows: (() => void) | null = null;
-  private disposeLenses: (() => void) | null = null;
+  private disposeInstruments: (() => void) | null = null;
   private lastLinkPeers = 0;
   /** The companion module shown beside the active one, when the stage is split. */
   private pinnedAppId: string | null = null;
@@ -114,14 +112,12 @@ export class Shell {
     };
 
     this.scrubHost = el("div", { className: "scrubber-host" });
-    this.flowsHost = el("div", { className: "flows-host" });
-    this.lensHost = el("div", { className: "lens-host" });
+    this.instrumentsHost = el("div", { className: "instruments-host" });
     this.root = el("div", { className: "aether" }, [
       this.chrome.header,
       this.chrome.workspace,
       this.scrubHost,
-      this.flowsHost,
-      this.lensHost,
+      this.instrumentsHost,
       this.commandBar.element,
       this.toasts.element,
     ]);
@@ -135,16 +131,13 @@ export class Shell {
         openTimeline: () => void openTimelineLazy(kernel),
       });
     });
-    void import("./flows").then(({ mountFlows }) => {
+    // One dock for everything pinned: queries and live flows together.
+    void import("./instruments").then(({ mountInstruments }) => {
       if (!this.root.isConnected) return;
-      this.disposeFlows = mountFlows(this.flowsHost, {
+      this.disposeInstruments = mountInstruments(this.instrumentsHost, {
         kernel,
         openPipeboard: () => void openPipeboardLazy(kernel),
       });
-    });
-    void import("./lens-dock").then(({ mountLensDock }) => {
-      if (!this.root.isConnected) return;
-      this.disposeLenses = mountLensDock(this.lensHost, kernel).dispose;
     });
     this.renderInspector();
 
@@ -167,10 +160,8 @@ export class Shell {
   dispose(): void {
     this.disposeScrubber?.();
     this.disposeScrubber = null;
-    this.disposeFlows?.();
-    this.disposeFlows = null;
-    this.disposeLenses?.();
-    this.disposeLenses = null;
+    this.disposeInstruments?.();
+    this.disposeInstruments = null;
     for (const off of this.offs) off();
     for (const timer of this.timers) clearInterval(timer);
     this.commandBar.dispose();

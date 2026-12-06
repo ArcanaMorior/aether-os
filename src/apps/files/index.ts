@@ -948,6 +948,28 @@ function mount(ctx: AppContext): () => void {
       ]),
     );
 
+    const keep = el("button", {
+      className: "btn btn--sm",
+      html: `${icon("save", 12)}<span>${t("Keep a copy")}</span>`,
+      attrs: { type: "button", "data-role": "blob-keep", title: t("Store these bytes in the workspace, addressed by their hash") },
+    });
+    keep.addEventListener("click", () => {
+      void (async () => {
+        const source = await readFolderBlob(mount?.record.handle ?? null as never, entry.relative);
+        if (!source) return;
+        const bytes = new Uint8Array(await source.arrayBuffer());
+        const stored = await kernel.blobs.put(bytes, entry.relative);
+        kernel.notify(
+          typeof stored === "string"
+            ? stored
+            : t("Kept {name} in the workspace as {ref}.", { name: entry.relative, ref: stored.ref }),
+          typeof stored === "string" ? "warn" : "success",
+        );
+      })();
+    });
+    const metaActions = metaEl.querySelector<HTMLElement>(".files-meta-actions");
+    metaActions?.append(keep);
+
     const blob = await readFolderBlob(mount.record.handle, entry.relative);
     if (!blob) {
       previewEl.append(
@@ -987,7 +1009,34 @@ function mount(ctx: AppContext): () => void {
     );
   };
 
+  /** A blob is a VFS file of base64 bytes: preview it from the store. */
+  const renderBlobPreview = (path: string): boolean => {
+    if (!path.startsWith("/system/blobs/")) return false;
+    const hash = path.slice("/system/blobs/".length).split(".")[0] ?? "";
+    const url = kernel.blobs.url(hash);
+    if (!url) return false;
+    clear(metaEl);
+    clear(previewEl);
+    const name = hash.slice(0, 12);
+    metaEl.append(
+      el("div", { className: "files-meta-main" }, [
+        el("span", { className: "files-meta-kind micro", text: t("Stored blob") }),
+        el("h2", { className: "files-meta-name", text: name }),
+        el("span", { className: "files-meta-path mono truncate", text: path }),
+      ]),
+    );
+    if (/\.(png|jpe?g|gif|webp|avif|svg|bmp|ico)$/i.test(path)) {
+      previewEl.append(el("img", { className: "files-image", attrs: { src: url, alt: name, loading: "lazy" } }));
+    } else if (/\.pdf$/i.test(path)) {
+      previewEl.append(el("iframe", { className: "files-pdf", attrs: { src: url, title: name } }));
+    } else {
+      previewEl.append(el("div", { className: "empty files-empty" }, [el("strong", { text: t("Stored blob") })]));
+    }
+    return true;
+  };
+
   const renderPreview = (): void => {
+    if (selectedPath && renderBlobPreview(selectedPath)) return;
     // Same rule as the tree: a path the mirror holds is previewed from the VFS,
     // not from the mount's binary inventory.
     if (selectedPath && binaries.has(selectedPath) && !fs.exists(selectedPath)) {

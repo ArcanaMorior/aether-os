@@ -247,3 +247,67 @@ test("a mounted folder shows its images and PDFs, read-only", async ({ page }) =
   await expect(page.locator(".files-pdf")).toBeVisible();
   assertNoErrors();
 });
+
+test("a mounted binary can be kept in the workspace, and survives the unmount", async ({ page }) => {
+  const assertNoErrors = errorGuard(page, { ignore: [/Failed to load resource/] });
+  await page.addInitScript(() => {
+    const w = window as unknown as Record<string, unknown>;
+    const disk: Record<string, string> = { "photo.png": "binary-image-bytes" };
+    w.__disk = disk;
+    const fileHandle = (name: string, base: string) => {
+      const path = base ? `${base}/${name}` : name;
+      return {
+        name,
+        kind: "file" as const,
+        getFile: async () => new File([new Blob([disk[path] ?? ""])], name),
+        createWritable: async () => ({ write: async () => undefined, close: async () => undefined }),
+      };
+    };
+    const dirHandle = (name: string, base: string) => ({
+      name,
+      kind: "directory" as const,
+      async *values() {
+        for (const key of Object.keys(disk)) yield fileHandle(key, base);
+      },
+      async getDirectoryHandle(child: string) {
+        return dirHandle(child, base ? `${base}/${child}` : child);
+      },
+      async getFileHandle(child: string) {
+        return fileHandle(child, base);
+      },
+      async removeEntry() {
+        return;
+      },
+      async queryPermission() {
+        return "granted" as PermissionState;
+      },
+      async requestPermission() {
+        return "granted" as PermissionState;
+      },
+    });
+    w.showDirectoryPicker = async () => dirHandle("media", "");
+  });
+
+  await gotoApp(page);
+  await openModule(page, 2, "files");
+  await page.locator('[data-role="mount"]').click();
+  await expect(page.locator(".toast-message").filter({ hasText: "read-only" })).toBeVisible();
+
+  await page.locator('.files-tree-body [data-path="/mnt/media/photo.png"]').click();
+  await page.locator('[data-role="blob-keep"]').click();
+  await expect(page.locator(".toast-message").filter({ hasText: "Kept photo.png" })).toBeVisible();
+
+  // It is now workspace data: a content-addressed file under /system/blobs.
+  const stored = await page.evaluate(() =>
+    window.aether?.kernel.blobs.list().map((blob) => blob.ref) ?? [],
+  );
+  expect(stored).toHaveLength(1);
+  const hash = stored[0]?.replace("aether://blob/", "") ?? "";
+  expect(hash).toMatch(/^[0-9a-f]{64}$/);
+  expect(await page.evaluate((h) => window.aether?.kernel.blobs.has(h) ?? false, hash)).toBe(true);
+
+  // Unmount: the copy outlives the folder it came from.
+  await runIntent(page, "files: unmount the folder");
+  expect(await page.evaluate((h) => window.aether?.kernel.blobs.has(h) ?? false, hash)).toBe(true);
+  assertNoErrors();
+});

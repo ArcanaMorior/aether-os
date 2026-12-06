@@ -25,6 +25,7 @@ import { AuditLog, type Cause } from "./audit";
 import { CapabilityBook } from "./capabilities";
 import { ModuleRegistry } from "./modules";
 import { LensBook } from "./lenses";
+import { BlobStore } from "./blobs";
 import { ProcessManager } from "./processes";
 import { seedWorkspace } from "./seed";
 import { mediaOf, VirtualFileSystem, type VfsSnapshot } from "./vfs";
@@ -90,6 +91,8 @@ export class Kernel {
   readonly modules: ModuleRegistry;
   /** Queries pinned to the stage: `tag:#oggi` kept in view. */
   readonly lenses: LensBook;
+  /** Content-addressed bytes: images, PDFs, archives — the text VFS cannot hold them. */
+  readonly blobs: BlobStore;
   readonly link: SessionLink;
   readonly startedAt: number;
 
@@ -130,6 +133,7 @@ export class Kernel {
     this.index = new WorkspaceIndex(this.fs, this.now);
     this.capabilities = new CapabilityBook(this.fs);
     this.modules = new ModuleRegistry(this.fs);
+    this.blobs = new BlobStore(this.fs);
     this.lenses = new LensBook(this.fs, () => {
       this.bus.emit("lenses:change", { count: this.lenses.list().length });
     });
