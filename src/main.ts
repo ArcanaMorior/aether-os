@@ -68,6 +68,9 @@ async function start(): Promise<void> {
   performance.measure("aether:boot", "aether:boot:start", "aether:boot:ready");
   bootMetrics.ready = true;
 
+  // Decisions are not boot work either: the runner attaches once the shell is up.
+  void import("@/kernel/rule-runner").then(({ attachRules }) => attachRules(kernel));
+
   // Live flows are a tool you switch on, not boot work.
   void import("@/kernel/live").then(({ attachLiveRecipes }) => attachLiveRecipes(kernel));
 

@@ -30,5 +30,7 @@ export interface KernelEventMap {
   "history:restore": { index: number; label: string };
   "link:peers": { peers: number; linked: boolean };
   "recipes:change": { count: number; live: number };
+  "rules:change": { count: number; enabled: number };
+  "rule:fired": { id: string; name: string; at: number; path?: string };
   "recipe:live": { id: string; name: string; preview: string; at: number; filtered: boolean };
 }

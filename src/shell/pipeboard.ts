@@ -22,6 +22,7 @@ export function openPipeboard(kernel: Kernel): void {
 
   const status = el("p", { className: "pipeboard-status" });
   const recipesEl = el("div", { className: "pipe-recipes" });
+  const rulesEl = el("div", { className: "pipe-rules" });
   const outputsEl = el("div", {
     className: "pipe-ports",
     attrs: { role: "group", "aria-label": t("Available outputs") },
@@ -190,6 +191,144 @@ export function openPipeboard(kernel: Kernel): void {
     }
 
     renderRecipes();
+    renderRules();
+  };
+
+  const renderRules = (): void => {
+    clear(rulesEl);
+    const rules = kernel.rules.list();
+
+    // Create form: one trigger, one action, no scripting language to learn.
+    const whenPath = el("input", {
+      className: "input",
+      attrs: { placeholder: "/notes/**", "aria-label": t("When a path matches"), "data-role": "rule-path", spellcheck: "false" },
+    });
+    const contains = el("input", {
+      className: "input",
+      attrs: { placeholder: t("contains…"), "aria-label": t("When the text contains"), "data-role": "rule-contains", spellcheck: "false" },
+    });
+    const actionKind = el("select", {
+      className: "input",
+      attrs: { "aria-label": t("Action"), "data-role": "rule-action" },
+    });
+    for (const [value, label] of [
+      ["append", t("Append to a file")],
+      ["notify", t("Notify")],
+      ["run-recipe", t("Run a recipe")],
+    ] as const) {
+      const option = el("option", { text: label });
+      option.value = value;
+      actionKind.append(option);
+    }
+    const target = el("input", {
+      className: "input",
+      attrs: { placeholder: "/notes/Inbox.md", "aria-label": t("Target"), "data-role": "rule-target", spellcheck: "false" },
+    });
+    const template = el("input", {
+      className: "input",
+      attrs: {
+        placeholder: "- {text}",
+        "aria-label": t("What to write"),
+        "data-role": "rule-template",
+        spellcheck: "false",
+      },
+    });
+    const add = el("button", {
+      className: "btn btn--sm",
+      html: `${icon("plus", 12)}<span>${t("Add rule")}</span>`,
+      attrs: { type: "button", "data-role": "rule-add" },
+    });
+
+    add.addEventListener("click", () => {
+      const kind = actionKind.value as "append" | "notify" | "run-recipe";
+      const action =
+        kind === "append"
+          ? { kind, path: target.value.trim(), template: template.value.trim() }
+          : kind === "notify"
+            ? { kind, template: template.value.trim() }
+            : { kind, recipe: target.value.trim() };
+      const saved = kernel.rules.save({
+        when: {
+          on: "fs:change",
+          change: "update",
+          path: whenPath.value.trim() || "/**",
+          contains: contains.value.trim(),
+        },
+        actions: [action],
+      });
+      if (typeof saved === "string") {
+        kernel.notify(t("Rule refused: {error}", { error: saved }), "warn");
+        return;
+      }
+      kernel.notify(t("Rule added: {name}", { name: saved.name }), "success");
+      renderRules();
+    });
+
+    rulesEl.append(
+      el("div", { className: "rule-form" }, [whenPath, contains, actionKind, target, template, add]),
+    );
+
+    if (rules.length === 0) {
+      rulesEl.append(
+        el("p", {
+          className: "pipe-links-empty faint",
+          text: t("No rules yet. A rule watches the workspace and acts when its condition matches."),
+        }),
+      );
+      return;
+    }
+
+    for (const rule of rules) {
+      const toggle = el("button", {
+        className: "icon-btn",
+        html: icon(rule.enabled ? "bolt" : "dot", 13),
+        attrs: {
+          type: "button",
+          "aria-pressed": String(rule.enabled),
+          title: rule.enabled ? t("Disable") : t("Enable"),
+          "data-role": "rule-toggle",
+        },
+      });
+      toggle.addEventListener("click", () => {
+        kernel.rules.setEnabled(rule.id, !rule.enabled);
+        renderRules();
+      });
+      const remove = el("button", {
+        className: "icon-btn",
+        html: icon("trash", 13),
+        attrs: { type: "button", "aria-label": t("Delete rule {name}", { name: rule.name }) },
+      });
+      remove.addEventListener("click", () => {
+        kernel.rules.remove(rule.id);
+        renderRules();
+      });
+      const when = [
+        rule.when.path ? t("path {path}", { path: rule.when.path }) : rule.when.on,
+        rule.when.contains ? t("text contains {text}", { text: rule.when.contains }) : "",
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      const then = rule.actions
+        .map((action) =>
+          action.kind === "append"
+            ? t("append to {path}", { path: action.path })
+            : action.kind === "write"
+              ? t("write {path}", { path: action.path })
+              : action.kind === "notify"
+                ? t("notify")
+                : t("run {recipe}", { recipe: action.recipe }),
+        )
+        .join(", ");
+      rulesEl.append(
+        el("div", { className: "pipe-rule", dataset: { enabled: String(rule.enabled) } }, [
+          el("span", { className: "rule-name", text: rule.name }),
+          el("span", { className: "rule-when mono truncate", text: when }),
+          el("span", { className: "rule-then mono truncate", text: then }),
+          toggle,
+          remove,
+        ]),
+      );
+    }
   };
 
   const renderRecipes = (): void => {
@@ -326,6 +465,13 @@ export function openPipeboard(kernel: Kernel): void {
             el("span", { className: "pipe-section-hint", text: t("saved tools · they outlive the session") }),
           ]),
           recipesEl,
+        ]),
+        el("section", { className: "pipe-links-wrap" }, [
+          el("div", { className: "pipe-section-head" }, [
+            el("span", { className: "micro", text: t("Rules") }),
+            el("span", { className: "pipe-section-hint", text: t("when → then · stored in the workspace") }),
+          ]),
+          rulesEl,
         ]),
       ]),
       el("footer", { className: "pipeboard-foot" }, [

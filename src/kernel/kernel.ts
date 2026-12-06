@@ -18,6 +18,7 @@ import {
 } from "./persistence";
 import { PipeHub } from "./pipes";
 import { RecipeBook } from "./recipes";
+import { RuleBook, type Rule, type RuleContext } from "./rules";
 import { ProcessManager } from "./processes";
 import { seedWorkspace } from "./seed";
 import { mediaOf, VirtualFileSystem, type VfsSnapshot } from "./vfs";
@@ -72,6 +73,7 @@ export class Kernel {
   readonly pipes: PipeHub;
   readonly history: History;
   readonly recipes: RecipeBook;
+  readonly rules: RuleBook;
   readonly link: SessionLink;
   readonly startedAt: number;
 
@@ -107,6 +109,12 @@ export class Kernel {
       this.bus.emit("recipes:change", {
         count: this.recipes.list().length,
         live: this.recipes.liveRecipes().length,
+      });
+    });
+    this.rules = new RuleBook(this.fs, () => {
+      this.bus.emit("rules:change", {
+        count: this.rules.list().length,
+        enabled: this.rules.enabledRules().length,
       });
     });
 
@@ -145,6 +153,11 @@ export class Kernel {
     return this.now() - this.startedAt;
   }
 
+  /** The kernel's clock: one source of time, and injectable in tests. */
+  time(): number {
+    return this.now();
+  }
+
   /** Hydrate persisted state (or seed) and publish built-in intents. */
   boot(): void {
     const restored = this.readState();
@@ -162,6 +175,7 @@ export class Kernel {
     }
 
     this.recipes.load();
+    this.rules.load();
     this.registerBuiltins();
     this.history.reset(t("Workspace ready"));
     this.booted = true;
@@ -280,6 +294,16 @@ export class Kernel {
    * loaded after boot: the map and the event stay here so the dock needs no
    * knowledge of who filled them.
    */
+  /** Called by the rule runner: the workspace-wide record of a decision. */
+  recordRuleFired(rule: Rule, context: RuleContext): void {
+    this.bus.emit("rule:fired", {
+      id: rule.id,
+      name: rule.name,
+      at: context.at,
+      path: context.path,
+    });
+  }
+
   recordLive(id: string, preview: string | null): void {
     const recipe = this.recipes.get(id);
     if (!recipe) return;
@@ -359,6 +383,7 @@ export class Kernel {
     this.bus.emit("settings:change", { ...this.settingsState });
     this.history.reset(t("Workspace imported"));
     this.recipes.load();
+    this.rules.load();
     this.bus.emit("kernel:reset", {});
 
     const restored = this.restoreSession();
@@ -433,6 +458,7 @@ export class Kernel {
     this.bus.emit("settings:change", { ...this.settingsState });
     this.history.reset(t("Workspace reset"));
     this.recipes.load();
+    this.rules.load();
     this.bus.emit("kernel:reset", {});
     this.notify(t("Workspace reset. Seed content restored."), "success");
     this.launch("notes", { path: "/notes/Welcome.md" });

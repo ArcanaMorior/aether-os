@@ -54,6 +54,9 @@ Screenshots come from the production build. Regenerate them with
   named tool and run tomorrow from the intent bar. Mark it **live** and it runs
   on every publish with its target module closed, showing its output in the dock
   — the desktop stops being "apps you open" and becomes "flows you switched on".
+- **Rules, not macros.** `when a file under /notes changes and its text contains
+  #oggi then append "- {text}" to /notes/Oggi.md`. Small predicates, small
+  bounded actions, stored in the workspace — the step from dataflow to decisions.
 - **One digest.** Every `- [ ]` in the workspace, in one list, ticked in place.
   A tick is a normal file write — which means it lands on disk when the folder is
   mounted, and in the timeline like any other edit.
@@ -87,11 +90,11 @@ Screenshots come from the production build. Regenerate them with
 | Script | What it does |
 | --- | --- |
 | `npm run dev` | Vite dev server with HMR |
-| `npm test` | 215 unit tests (kernel, VFS, pipes and operators, history, links, merge, mount, disk, store, crypto, bundles, identity, counters, SDK, themes, markdown, fuzzy, WCAG contrast) |
+| `npm test` | 230 unit tests (kernel, VFS, pipes and operators, history, links, merge, mount, disk, store, crypto, bundles, identity, counters, SDK, themes, markdown, fuzzy, WCAG contrast) |
 | `npm run typecheck` | `tsc --noEmit` over `src` and `tests` |
 | `npm run build` | Typecheck + production bundle in `dist/` |
 | `npm run budget` | Gzip budget gate over `dist/assets` |
-| `npm run test:e2e` | 67 Playwright tests on Chromium + Firefox against the production build |
+| `npm run test:e2e` | 70 Playwright tests on Chromium + Firefox against the production build |
 | `npm run test:e2e:all` | The same suite on Chromium, Firefox and WebKit (Linux CI) |
 | `npm run test:e2e:ui` | Playwright interactive UI |
 | `npm run verify` | The full local gate: typecheck + unit tests + build + budget |
@@ -332,7 +335,30 @@ survive a reload.
 The runner itself lives in `kernel/live.ts` and loads after boot: a flow is
 something you switch on, not boot work.
 
-### 12. The time axis
+### 12. Rules: the step from dataflow to decisions
+
+A flow moves data; a rule decides. A rule is a trigger (`on`, optional path
+pattern, optional text, optional change kind), one to four actions (`append`,
+`write`, `notify`, `run-recipe`) and a cooldown. It lives in
+`/system/rules.json`, so it is workspace data: exported, bundled, versioned in
+the timeline.
+
+```
+when  on fs:change · path /notes/** · contains #oggi
+then  append "- {text}" to /notes/Oggi.md
+```
+
+Three brakes, because a rule that fires on its own write is a machine that eats
+itself: the runner never treats an action's own write as input, a per-rule
+cooldown (250 ms–60 s) silences repeats, and a chain depth of three plus a
+sixty-actions-per-minute budget stops a runaway with a message instead of a
+hang. `{path}`, `{text}`, `{app}`, `{value}` and `{time}` are substituted; nothing
+is evaluated, so a rule can produce text but never execute it.
+
+The evaluation primitives live in `kernel/rule-engine.ts`, loaded by the runner
+after boot; the rule book itself is kernel state, like recipes.
+
+### 13. The time axis
 
 The timeline is not a dialog you open; a dialog is a place you go, and going
 somewhere costs a context switch. It is an 18px rail between the stage and the
@@ -347,7 +373,7 @@ intent console:
 - The rail reports the live distance: `3 node(s) differ` is the diff between
   where you are and where you are looking.
 
-### 13. Recipes, not macros
+### 14. Recipes, not macros
 
 A link is a wire; a recipe is a **tool**. Connect two ports, give the chain its
 operators, press save: the composition lands in `/system/recipes.json`, which
@@ -355,7 +381,7 @@ means it travels with the workspace, exports in a bundle, and appears in the
 timeline like any other state. `recipe <name>` from the intent bar wires and
 applies it — no app to open, no settings to re-find.
 
-### 14. Installable, offline, intent-aware
+### 15. Installable, offline, intent-aware
 
 `public/sw.js` is a hand-written worker with no build plugin: the shell is
 precached at install, hashed chunks are cached stale-while-revalidate, and a
@@ -667,11 +693,11 @@ npx playwright install chromium
 `verify` runs:
 
 1. `tsc --noEmit` — strict, `noUncheckedIndexedAccess`, no unused symbols.
-2. `vitest run` — 215 unit tests across event bus, VFS, pipes and their
+2. `vitest run` — 230 unit tests across event bus, VFS, pipes and their
    operators, history, linked sessions and their three-way merge, folder-mount
    rules, disk import, the IndexedDB store, at-rest encryption, signed bundles,
-   device identity, recipes and their live runner, the digest scanner, event
-   tallies, kernel,
+   device identity, recipes and their live runner, rules and their runner, the
+   digest scanner, event tallies, kernel,
    persistence and migrations,
    markdown,
    fuzzy matching, SDK contracts, theme packs, WCAG contrast and stress sizes
@@ -696,7 +722,7 @@ interface. WebKit is
 run for correctness, not for this contract: the same code reports ~4x the frame
 time there on Linux, which says more about the build than about the interface.
 
-`test:e2e` starts `vite preview` itself (IPv4, port 4173) and runs 67 Playwright
+`test:e2e` starts `vite preview` itself (IPv4, port 4173) and runs 70 Playwright
 specs on Chromium and Firefox. `test:e2e:all` adds WebKit; it needs the host
 libraries installed by `npx playwright install --with-deps` (the Ubuntu CI does
 this automatically).

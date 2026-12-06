@@ -332,3 +332,57 @@
   font-size: 10px;
   color: var(--ink-3);
 }
+
+/* Rules: one trigger, one action, visible as a sentence. */
+.pipe-rules {
+  display: grid;
+  gap: 4px;
+}
+
+.rule-form {
+  display: grid;
+  grid-template-columns: minmax(90px, 1fr) minmax(80px, 1fr) auto minmax(90px, 1fr) minmax(90px, 1fr) auto;
+  gap: var(--space-2);
+  align-items: center;
+  padding: 6px;
+  margin-bottom: 4px;
+  border: var(--border) dashed var(--line);
+  border-radius: var(--radius-1);
+}
+
+.rule-form .input,
+.rule-form select {
+  height: 26px;
+  font-size: 10px;
+}
+
+.pipe-rule {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 1fr) 24px 24px;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 4px var(--space-2);
+  border: var(--border) solid var(--line);
+  border-radius: var(--radius-1);
+  background: var(--surface-1);
+  font-size: 10px;
+}
+
+.pipe-rule[data-enabled="false"] {
+  opacity: 0.55;
+}
+
+.rule-name {
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rule-when {
+  color: var(--ink-2);
+}
+
+.rule-then {
+  color: var(--accent);
+}
