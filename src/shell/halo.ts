@@ -21,6 +21,9 @@ export class Halo {
   private readonly scheduleSelection = debounce(() => this.readSelection(), 130);
   private request: HaloRequest | null = null;
   private suppressUntil = 0;
+  private activeIndex = 0;
+  private buttons: HTMLButtonElement[] = [];
+  private actions: HaloAction[] = [];
 
   constructor(kernel: Kernel) {
     this.kernel = kernel;
@@ -50,7 +53,42 @@ export class Halo {
     this.offs.push(() => document.removeEventListener("pointerdown", onPointerDown, true));
 
     const onKeydown = (event: KeyboardEvent): void => {
-      if (event.key === "Escape" && !this.element.hidden) this.hide();
+      if (this.element.hidden) return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        this.hide();
+        return;
+      }
+      if (this.buttons.length === 0) return;
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      const target = event.target;
+      const inHalo = target instanceof Node && this.element.contains(target);
+      const inField =
+        target instanceof HTMLElement &&
+        Boolean(target.closest("input, textarea, select, [contenteditable='true']"));
+      if (inField && !inHalo) return;
+
+      const move = (delta: number): void => {
+        event.preventDefault();
+        this.activeIndex =
+          (this.activeIndex + delta + this.buttons.length) % this.buttons.length;
+        this.syncActive(true);
+      };
+
+      if (event.key === "ArrowRight" || event.key === "ArrowDown") move(1);
+      else if (event.key === "ArrowLeft" || event.key === "ArrowUp") move(-1);
+      else if (event.key === "Home") {
+        event.preventDefault();
+        this.activeIndex = 0;
+        this.syncActive(true);
+      } else if (event.key === "End") {
+        event.preventDefault();
+        this.activeIndex = this.buttons.length - 1;
+        this.syncActive(true);
+      } else if (event.key === "Enter" && !inHalo) {
+        event.preventDefault();
+        this.runActive();
+      }
     };
     document.addEventListener("keydown", onKeydown);
     this.offs.push(() => document.removeEventListener("keydown", onKeydown));
@@ -76,6 +114,9 @@ export class Halo {
     this.element.hidden = true;
     this.element.replaceChildren();
     this.request = null;
+    this.buttons = [];
+    this.actions = [];
+    this.activeIndex = 0;
   }
 
   dispose(): void {
@@ -118,8 +159,10 @@ export class Halo {
     const request = this.request;
     if (!request) return;
     this.element.replaceChildren();
+    this.buttons = [];
 
     const actions = this.actionsFor(request);
+    this.actions = actions;
     for (const action of actions) {
       const button = el("button", {
         className: "halo-action",
@@ -130,21 +173,9 @@ export class Halo {
         el("span", { className: "halo-label", text: action.label }),
       ]);
       button.addEventListener("pointerdown", (event) => event.preventDefault());
-      button.addEventListener("click", () => {
-        this.suppressUntil = performance.now() + 300;
-        this.hide();
-        try {
-          const outcome = action.run(request.text);
-          if (outcome instanceof Promise) {
-            outcome.catch((error: unknown) =>
-              this.kernel.notify(`Halo action failed: ${String(error)}`, "error"),
-            );
-          }
-        } catch (error) {
-          this.kernel.notify(`Halo action failed: ${(error as Error).message}`, "error");
-        }
-      });
+      button.addEventListener("click", () => this.execute(action));
       this.element.append(button);
+      this.buttons.push(button);
     }
 
     this.element.append(
@@ -155,10 +186,43 @@ export class Halo {
       }),
       el("span", { className: "halo-kind mono", text: request.kind.toUpperCase() }),
     );
+    this.activeIndex = 0;
+    this.syncActive(false);
     this.element.hidden = false;
     this.element.style.visibility = "hidden";
     this.position(request);
     this.element.style.visibility = "visible";
+  }
+
+  private syncActive(focusButton: boolean): void {
+    this.buttons.forEach((button, index) => {
+      const active = index === this.activeIndex;
+      button.dataset.active = String(active);
+      button.tabIndex = active ? 0 : -1;
+      if (active && focusButton) button.focus({ preventScroll: true });
+    });
+  }
+
+  private runActive(): void {
+    const action = this.actions[this.activeIndex];
+    if (action) this.execute(action);
+  }
+
+  private execute(action: HaloAction): void {
+    const request = this.request;
+    if (!request) return;
+    this.suppressUntil = performance.now() + 300;
+    this.hide();
+    try {
+      const outcome = action.run(request.text);
+      if (outcome instanceof Promise) {
+        outcome.catch((error: unknown) =>
+          this.kernel.notify(`Halo action failed: ${String(error)}`, "error"),
+        );
+      }
+    } catch (error) {
+      this.kernel.notify(`Halo action failed: ${(error as Error).message}`, "error");
+    }
   }
 
   private actionsFor(request: HaloRequest): HaloAction[] {

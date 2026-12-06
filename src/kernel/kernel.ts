@@ -12,25 +12,21 @@ import { EventBus } from "./event-bus";
 import type { KernelEventMap } from "./events";
 import { History } from "./history";
 import { IntentRegistry } from "./intents";
+import {
+  parsePersisted,
+  serializePersisted,
+  STATE_KEY,
+  STATE_SCHEMA,
+  type PersistedSession,
+  type PersistedState,
+} from "./persistence";
 import { PipeHub } from "./pipes";
 import { ProcessManager } from "./processes";
 import { seedWorkspace } from "./seed";
 import { mediaOf, VirtualFileSystem, type VfsSnapshot } from "./vfs";
 
-export const STATE_KEY = "aether.state.v1";
+export { STATE_SCHEMA, STATE_KEY };
 export const AETHER_VERSION = "0.1.0";
-
-interface PersistedSession {
-  openApps: string[];
-  activeApp: string | null;
-}
-
-interface PersistedState {
-  version: 1;
-  settings: Settings;
-  vfs: VfsSnapshot;
-  session: PersistedSession;
-}
 
 export type WorkspaceImportResult =
   | { ok: true; nodes: number; modules: number }
@@ -66,6 +62,8 @@ export class Kernel {
   private booted = false;
   private builtinsRegistered = false;
   private pendingSession: PersistedSession | null = null;
+  private persistBlocked: "future" | null = null;
+  private readonly persistNotices = new Set<string>();
 
   constructor(options: KernelOptions = {}) {
     this.now = options.now ?? Date.now;
@@ -246,6 +244,15 @@ export class Kernel {
     if (!isRecord(parsed) || parsed.version !== 1) {
       return { ok: false, error: "Unsupported workspace version." };
     }
+    if (parsed.schema !== undefined) {
+      const schema = parsed.schema;
+      if (typeof schema !== "number" || !Number.isInteger(schema) || schema < 0) {
+        return { ok: false, error: "Malformed workspace schema." };
+      }
+      if (schema > STATE_SCHEMA) {
+        return { ok: false, error: "Workspace was written by a newer AETHER version." };
+      }
+    }
     if (!isRecord(parsed.vfs) || !isRecord(parsed.settings)) {
       return { ok: false, error: "Workspace is missing its filesystem or settings." };
     }
@@ -266,6 +273,8 @@ export class Kernel {
     this.pipes.reset();
     this.settingsState = settings;
     this.pendingSession = session;
+    this.persistBlocked = null;
+    this.persistNotices.clear();
     this.bus.emit("settings:change", { ...this.settingsState });
     this.history.reset("Workspace imported");
     this.bus.emit("kernel:reset", {});
@@ -283,17 +292,43 @@ export class Kernel {
   persistNow(): void {
     this.history.flush();
     if (!this.storage) return;
-    if (this.saveTimer !== undefined) clearTimeout(this.saveTimer);
-    this.saveTimer = undefined;
+    if (this.saveTimer !== undefined) {
+      clearTimeout(this.saveTimer);
+      this.saveTimer = undefined;
+    }
+    if (this.persistBlocked === "future") {
+      this.reportPersistProblem(
+        "schema",
+        "This workspace was written by a newer AETHER. Saving is paused so it is not overwritten.",
+      );
+      return;
+    }
     try {
       const json = JSON.stringify(this.buildState());
       this.storage.write(STATE_KEY, json);
+      this.persistNotices.delete("quota");
+      this.persistNotices.delete("unknown");
       this.bus.emit("persistence:save", {
         bytes: new TextEncoder().encode(json).length,
       });
     } catch (error) {
-      console.error("[aether] could not persist workspace", error);
+      const quota = isQuotaError(error);
+      if (quota) console.warn("[aether] storage is full; workspace not saved", error);
+      else console.error("[aether] could not persist workspace", error);
+      this.reportPersistProblem(
+        quota ? "quota" : "unknown",
+        quota
+          ? "Storage is full — changes are not being saved. Export a backup, then free some space."
+          : "Could not save the workspace to storage.",
+      );
     }
+  }
+
+  private reportPersistProblem(reason: "quota" | "unknown" | "schema", message: string): void {
+    this.bus.emit("persistence:error", { reason });
+    if (this.persistNotices.has(reason)) return;
+    this.persistNotices.add(reason);
+    this.notify(message, "error");
   }
 
   resetWorkspace(): void {
@@ -303,7 +338,13 @@ export class Kernel {
     this.pipes.reset();
     this.settingsState = { ...DEFAULT_SETTINGS };
     this.pendingSession = null;
-    this.storage?.remove(STATE_KEY);
+    this.persistBlocked = null;
+    this.persistNotices.clear();
+    try {
+      this.storage?.remove(STATE_KEY);
+    } catch (error) {
+      console.warn("[aether] could not clear persisted state", error);
+    }
     this.bus.emit("settings:change", { ...this.settingsState });
     this.history.reset("Workspace reset");
     this.bus.emit("kernel:reset", {});
@@ -507,12 +548,22 @@ export class Kernel {
   private readState(): PersistedState | null {
     if (!this.storage) return null;
     try {
-      const raw = this.storage.read(STATE_KEY);
-      if (!raw) return null;
-      const parsed: unknown = JSON.parse(raw);
-      if (!isRecord(parsed) || parsed.version !== 1) return null;
-      if (!isRecord(parsed.vfs) || !isRecord(parsed.settings)) return null;
-      return parsed as unknown as PersistedState;
+      const result = parsePersisted(this.storage.read(STATE_KEY));
+      if (!result.ok) {
+        if (result.reason === "future") {
+          this.persistBlocked = "future";
+          console.warn(
+            "[aether] persisted state uses a newer schema; saving is paused to protect it",
+          );
+        } else if (result.reason !== "json") {
+          console.warn(`[aether] persisted state rejected (${result.reason})`);
+        }
+        return null;
+      }
+      if (result.migratedFrom !== null) {
+        console.info(`[aether] migrated persisted state from schema ${result.migratedFrom}`);
+      }
+      return result.state;
     } catch (error) {
       console.warn("[aether] could not read persisted state", error);
       return null;
@@ -521,15 +572,14 @@ export class Kernel {
 
   private buildState(): PersistedState {
     const open = [...this.processes.list()].sort((a, b) => a.startedAt - b.startedAt);
-    return {
-      version: 1,
+    return serializePersisted({
       settings: { ...this.settingsState },
       vfs: this.fs.serialize(),
       session: {
         openApps: open.map((process) => process.appId),
         activeApp: this.activeAppId,
       },
-    };
+    });
   }
 
   private scheduleSave(): void {
@@ -609,6 +659,24 @@ function sanitizeSession(input: unknown): PersistedSession {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
+}
+
+function isQuotaError(error: unknown): boolean {
+  if (typeof DOMException !== "undefined" && error instanceof DOMException) {
+    return (
+      error.name === "QuotaExceededError" ||
+      error.name === "NS_ERROR_DOM_QUOTA_REACHED" ||
+      error.code === 22 ||
+      error.code === 1014
+    );
+  }
+  if (isRecord(error)) {
+    return (
+      error.name === "QuotaExceededError" ||
+      error.name === "NS_ERROR_DOM_QUOTA_REACHED"
+    );
+  }
+  return false;
 }
 
 /** Exposed for the shell: typed access to a filesystem change. */

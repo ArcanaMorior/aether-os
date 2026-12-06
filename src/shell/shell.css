@@ -1297,8 +1297,18 @@ html[data-motion="reduced"][data-mode-shift] .stage {
   color: var(--accent-contrast);
 }
 
+.halo-action[data-active="true"] {
+  background: var(--accent-soft);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+}
+
 .halo-action:hover .halo-glyph {
   color: var(--accent-contrast);
+}
+
+.halo-action[data-active="true"] .halo-glyph {
+  color: var(--accent);
 }
 
 .halo-glyph {

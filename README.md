@@ -11,7 +11,7 @@ runtime dependencies**.
 ```bash
 npm install
 npm run dev        # http://localhost:5173
-npm run verify     # typecheck + 90 tests + production build + gzip budget
+npm run verify     # typecheck + 99 tests + production build + gzip budget
 ```
 
 Node 22.12+ is required by Vite 8. The app targets ES2019 output and modern
@@ -41,11 +41,11 @@ evergreen browsers (Safari 14.1+ / Chrome 80+ / Firefox 78+).
 | Script | What it does |
 | --- | --- |
 | `npm run dev` | Vite dev server with HMR |
-| `npm test` | 90 unit tests (kernel, VFS, pipes, history, SDK, themes, markdown, fuzzy, WCAG contrast) |
+| `npm test` | 99 unit tests (kernel, VFS, pipes, history, SDK, themes, markdown, fuzzy, WCAG contrast) |
 | `npm run typecheck` | `tsc --noEmit` over `src` and `tests` |
 | `npm run build` | Typecheck + production bundle in `dist/` |
 | `npm run budget` | Gzip budget gate over `dist/assets` |
-| `npm run test:e2e` | 30 Playwright tests on Chromium + Firefox against the production build |
+| `npm run test:e2e` | 34 Playwright tests on Chromium + Firefox against the production build |
 | `npm run test:e2e:all` | The same suite on Chromium, Firefox and WebKit (Linux CI) |
 | `npm run test:e2e:ui` | Playwright interactive UI |
 | `npm run verify` | The full local gate: typecheck + unit tests + build + budget |
@@ -82,6 +82,7 @@ state persists in `localStorage` and is flushed on `pagehide`.
 | `Alt + ←/→` | Previous / next module |
 | `Cmd/Ctrl + Shift + T` | Toggle light/dark |
 | `Cmd/Ctrl + W` | Close the active module |
+| `←/→ · ↵` | In a visible halo: choose and run an action (text fields keep their arrows) |
 | `?` | Keymap |
 | `Esc` | Dismiss results, halo or dialog |
 
@@ -409,12 +410,12 @@ npx playwright install chromium
 `verify` runs:
 
 1. `tsc --noEmit` — strict, `noUncheckedIndexedAccess`, no unused symbols.
-2. `vitest run` — 90 unit tests across event bus, VFS, pipes, history, kernel,
+2. `vitest run` — 99 unit tests across event bus, VFS, pipes, history, kernel,
    markdown, fuzzy matching, SDK contracts, theme packs and WCAG contrast.
 3. `vite build` — production chunks.
 4. `node scripts/check-budget.mjs` — gzip limits, PASS/FAIL per asset.
 
-`test:e2e` starts `vite preview` itself (IPv4, port 4173) and runs 30 Playwright
+`test:e2e` starts `vite preview` itself (IPv4, port 4173) and runs 34 Playwright
 specs on Chromium and Firefox. `test:e2e:all` adds WebKit; it needs the host
 libraries installed by `npx playwright install --with-deps` (the Ubuntu CI does
 this automatically).
@@ -425,11 +426,12 @@ this automatically).
 | `modules` | all six modules, one active layer, cleanup, terminal VFS commands |
 | `pipes` | live Lab → Terminal delivery, link cleanup on module close |
 | `timeline` | edit, restore, branch from the restored state |
-| `modes-halo` | three modes, inspector visibility, caret halo, analyze, save |
+| `modes-halo` | three modes, inspector visibility, caret halo, analyze, save, keyboard navigation |
 | `themes` | pack + light mode persist across reload |
 | `settings` | export → edit → import, refused malformed import, reset confirm, hover preview |
 | `files` | arrow/Home/End tree navigation, collapse, F2 rename, cancel, clash, Enter to Notes |
 | `command-bar` | recents across reload, recall vs replay, clear, no-match fallbacks |
+| `persistence` | full quota toast without a crash, newer schema left untouched |
 | `responsive-fallback` | 390 px without overflow; dialog/clipboard fallbacks |
 | `a11y` | axe-core on boot, intent bar, pipeboard, Settings and Lab |
 
@@ -465,6 +467,8 @@ works; keep the copyright notice.
 
 - One module visible at a time (intentional; this is not a window manager).
 - Persistence is `localStorage`; JSON export and import are both available in Settings, with validation before replacement.
+- The stored envelope carries a `schema` number. Older payloads migrate on read; a payload from a newer schema is left untouched and saving pauses with a toast instead of being overwritten.
+- A full `localStorage` quota is reported once, the workspace keeps running in memory, and saving resumes after `Export JSON` plus freeing space.
 - Pipes are session-only by design; they close with their modules.
 - History covers VFS and settings, not process layout.
 - The custom halo uses native selection events, so exotic IME edge cases are not

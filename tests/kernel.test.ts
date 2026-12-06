@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Kernel } from "../src/kernel/kernel";
+import { Kernel, STATE_KEY, STATE_SCHEMA } from "../src/kernel/kernel";
 import { MemoryStore } from "../src/shared/storage";
 
 function booted(store?: MemoryStore): Kernel {
@@ -127,5 +127,73 @@ describe("Kernel", () => {
     const result = kernel.importWorkspace(JSON.stringify(payload));
     expect(result.ok).toBe(false);
     expect(kernel.fs.exists("/notes/Welcome.md")).toBe(true);
+  });
+
+  it("migrates a legacy state without a schema tag", () => {
+    const store = new MemoryStore();
+    const source = booted();
+    const legacy = JSON.parse(source.exportWorkspace());
+    delete legacy.schema;
+    store.write(STATE_KEY, JSON.stringify(legacy));
+
+    const kernel = booted(store);
+    expect(kernel.fs.exists("/notes/Welcome.md")).toBe(true);
+    kernel.persistNow();
+    expect(JSON.parse(store.read(STATE_KEY) ?? "{}").schema).toBe(STATE_SCHEMA);
+  });
+
+  it("never overwrites state written by a newer schema", () => {
+    const store = new MemoryStore();
+    const source = booted();
+    const future = JSON.parse(source.exportWorkspace());
+    future.schema = STATE_SCHEMA + 1;
+    store.write(STATE_KEY, JSON.stringify(future));
+    const original = store.read(STATE_KEY);
+
+    const kernel = new Kernel({ storage: store });
+    kernel.boot();
+    const errors: string[] = [];
+    kernel.bus.on("persistence:error", (payload) => errors.push(payload.reason));
+
+    expect(kernel.fs.exists("/notes/Welcome.md")).toBe(true);
+    kernel.persistNow();
+    expect(store.read(STATE_KEY)).toBe(original);
+    expect(errors).toContain("schema");
+  });
+
+  it("refuses an import from a newer schema", () => {
+    const kernel = booted();
+    const payload = JSON.parse(kernel.exportWorkspace());
+    payload.schema = STATE_SCHEMA + 1;
+    const result = kernel.importWorkspace(JSON.stringify(payload));
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toContain("newer");
+  });
+
+  it("reports a full store once and keeps running", () => {
+    class FullStore extends MemoryStore {
+      fail = true;
+      override write(key: string, value: string): void {
+        if (this.fail) throw new DOMException("full", "QuotaExceededError");
+        super.write(key, value);
+      }
+    }
+    const store = new FullStore();
+    const kernel = booted(store);
+    const errors: string[] = [];
+    const toasts: string[] = [];
+    kernel.bus.on("persistence:error", (payload) => errors.push(payload.reason));
+    kernel.bus.on("toast", (payload) => toasts.push(payload.message));
+
+    kernel.fs.write("/notes/full.md", "x".repeat(32));
+    kernel.persistNow();
+    kernel.persistNow();
+
+    expect(errors).toEqual(["quota", "quota"]);
+    expect(toasts.filter((message) => message.includes("Storage is full"))).toHaveLength(1);
+
+    store.fail = false;
+    kernel.persistNow();
+    expect(JSON.parse(store.read(STATE_KEY) ?? "{}").version).toBe(1);
   });
 });

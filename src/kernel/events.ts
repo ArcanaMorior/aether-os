@@ -23,6 +23,7 @@ export interface KernelEventMap {
   "toast": { id: string; message: string; tone: ToastTone };
   "intent:run": { id: string; title: string; input: string };
   "persistence:save": { bytes: number };
+  "persistence:error": { reason: "quota" | "unknown" | "schema" };
   "pipe:change": PipeState;
   "pipe:data": { link: PipeLink; envelope: PipeEnvelope };
   "history:change": { entries: HistorySummary[]; cursor: number };

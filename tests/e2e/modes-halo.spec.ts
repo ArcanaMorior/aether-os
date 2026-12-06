@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { errorGuard, runIntent, selectTail } from "./helpers";
+import { errorGuard, openModule, runIntent, selectTail } from "./helpers";
 
 test("intent modes reconfigure the shell", async ({ page }) => {
   const assertNoErrors = errorGuard(page);
@@ -48,5 +48,50 @@ test("the halo can save a selection to the VFS", async ({ page }) => {
   await page.waitForTimeout(300);
   await expect(page.locator(".toast-message").last()).toContainText("saved to /notes/");
   await expect(page.locator(".notes-path")).toContainText("/notes/");
+  assertNoErrors();
+});
+
+test("the halo is navigable with the keyboard and runs the active action", async ({ page }) => {
+  const assertNoErrors = errorGuard(page);
+  await page.goto("/");
+  await openModule(page, 2, "files");
+  await page.locator('.tree-item[data-path="/notes"]').click();
+  await page.locator('.tree-item[data-path="/notes/Welcome.md"]').click({ button: "right" });
+
+  const halo = page.locator(".halo");
+  await expect(halo).toBeVisible();
+  const first = page.locator('.halo-action[data-action="open-notes"]');
+  await expect(first).toHaveAttribute("data-active", "true");
+  await expect(first).toHaveAttribute("tabindex", "0");
+
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator('.halo-action[data-action="copy-path"]')).toHaveAttribute(
+    "data-active",
+    "true",
+  );
+  await page.keyboard.press("ArrowRight");
+  const rename = page.locator('.halo-action[data-action="rename"]');
+  await expect(rename).toHaveAttribute("data-active", "true");
+  await expect(rename).toBeFocused();
+
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".tree-rename")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".tree-rename")).toHaveCount(0);
+  await expect(halo).toBeHidden();
+  assertNoErrors();
+});
+
+test("the halo does not steal arrows from a focused text field", async ({ page }) => {
+  const assertNoErrors = errorGuard(page);
+  await page.goto("/");
+  await selectTail(page, 8);
+  await expect(page.locator(".halo")).toBeVisible();
+
+  const active = page.locator('.halo-action[data-action="copy"]');
+  await expect(active).toHaveAttribute("data-active", "true");
+  await page.keyboard.press("ArrowRight");
+  await expect(active).toHaveAttribute("data-active", "true");
+  await expect(page.locator(".notes-textarea")).toBeFocused();
   assertNoErrors();
 });

@@ -344,6 +344,10 @@ function mount(ctx: AppContext): () => void {
         const payload = event.payload as KernelEventMap["persistence:save"];
         return `${payload.bytes} bytes written`;
       }
+      case "persistence:error": {
+        const payload = event.payload as KernelEventMap["persistence:error"];
+        return `save failed: ${payload.reason}`;
+      }
       case "kernel:ready": {
         const payload = event.payload as KernelEventMap["kernel:ready"];
         return `${payload.nodes} nodes · ${payload.apps} apps`;
