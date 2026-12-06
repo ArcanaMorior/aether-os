@@ -14,6 +14,10 @@ test("opening and closing every module repeatedly leaks nothing", async ({ page 
   const assertNoErrors = errorGuard(page);
   await page.goto("/");
   await expect(page.locator(".notes-app")).toBeVisible();
+  // Start from an empty stage: the boot module contributes module-scoped
+  // commands, and the baseline must not depend on which module is open.
+  await page.keyboard.press("Control+w");
+  await expect(page.locator(".stage-layer")).toHaveCount(0);
 
   const baseline = await page.evaluate(() => {
     const kernel = (window as unknown as { aether: { kernel: KernelProbe } }).aether.kernel;

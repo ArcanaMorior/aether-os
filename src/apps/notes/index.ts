@@ -246,11 +246,79 @@ function mount(ctx: AppContext): () => void {
       .sort((a, b) => b.updatedAt - a.updatedAt);
   };
 
-  const renderList = (): void => {
+  const deleteButtons = new Map<string, HTMLButtonElement>();
+  let armedPath: string | null = null;
+  let armTimer: ReturnType<typeof setTimeout> | undefined;
+
+  const paintDelete = (button: HTMLButtonElement, title: string, armed: boolean): void => {
+    button.dataset.armed = String(armed);
+    button.classList.toggle("note-delete--armed", armed);
+    button.innerHTML = icon(armed ? "alert" : "trash", 14);
+    button.title = armed ? `Click again to delete ${title}` : `Delete ${title}`;
+    button.setAttribute(
+      "aria-label",
+      armed ? `Confirm delete note ${title}` : `Delete note ${title}`,
+    );
+  };
+
+  const disarmDelete = (): void => {
+    if (armTimer !== undefined) clearTimeout(armTimer);
+    armTimer = undefined;
+    const path = armedPath;
+    armedPath = null;
+    if (!path) return;
+    const button = deleteButtons.get(path);
+    if (button) paintDelete(button, button.dataset.title ?? "", false);
+  };
+
+  const deleteNote = (path: string): void => {
+    const normalized = normalizePath(path);
+    if (!kernel.fs.stat(normalized)) return;
+    const title = fileTitle(basename(normalized));
+    if (normalized === selectedPath) {
+      // A pending autosave would recreate the file right after the delete.
+      saveSoon.cancel();
+      dirty = false;
+    }
+    try {
+      kernel.fs.remove(normalized);
+    } catch (error) {
+      ctx.notify(`Could not delete ${title}: ${(error as Error).message}`, "error");
+      return;
+    }
+    ctx.notify(`Deleted ${title}`, "success");
+    listEl
+      .querySelector<HTMLButtonElement>(".note-item")
+      ?.focus({ preventScroll: true });
+  };
+
+  const requestDelete = (path: string): void => {
+    const normalized = normalizePath(path);
+    if (armedPath === normalized) {
+      disarmDelete();
+      deleteNote(normalized);
+      return;
+    }
+    disarmDelete();
+    armedPath = normalized;
+    const button = deleteButtons.get(normalized);
+    const title = button?.dataset.title ?? fileTitle(basename(normalized));
+    if (button) paintDelete(button, title, true);
+    ctx.notify(`Click again to delete “${title}”.`, "warn");
+    armTimer = setTimeout(disarmDelete, 3200);
+  };
+
+      const renderList = (): void => {
     const notes = listNotes();
     setText(countEl, String(notes.length));
     clear(listEl);
-    if (notes.length === 0) {
+    deleteButtons.clear();
+    if (armedPath && !notes.some((note) => note.path === armedPath)) {
+      if (armTimer !== undefined) clearTimeout(armTimer);
+      armTimer = undefined;
+      armedPath = null;
+    }
+        if (notes.length === 0) {
       listEl.append(
         el("div", { className: "notes-empty" }, [
           el("p", { className: "muted", text: "No notes yet." }),
@@ -260,21 +328,37 @@ function mount(ctx: AppContext): () => void {
       return;
     }
     for (const note of notes) {
+      const active = note.path === selectedPath;
       const button = el("button", {
         className: "note-item",
         attrs: { type: "button" },
-        dataset: { active: String(note.path === selectedPath) },
+        dataset: { active: String(active), path: note.path },
       }, [
         el("span", { className: "note-item-title truncate", text: note.title }),
         el("span", { className: "note-item-excerpt truncate", text: note.excerpt }),
         el("span", { className: "note-item-meta mono", text: formatRelative(note.updatedAt) }),
       ]);
       button.addEventListener("click", () => {
+        disarmDelete();
         if (note.path === selectedPath) return;
         if (dirty) save(false);
         openNote(note.path);
       });
-      listEl.append(button);
+      const deleteBtn = el("button", {
+        className: "icon-btn note-delete",
+        html: icon("trash", 14),
+        attrs: { type: "button" },
+        dataset: { path: note.path, title: note.title },
+      });
+      paintDelete(deleteBtn, note.title, armedPath === note.path);
+      deleteBtn.addEventListener("click", () => requestDelete(note.path));
+      deleteButtons.set(note.path, deleteBtn);
+      listEl.append(
+        el("div", {
+          className: "note-row",
+          dataset: { path: note.path, active: String(active) },
+        }, [button, deleteBtn]),
+      );
     }
   };
 
@@ -293,6 +377,7 @@ function mount(ctx: AppContext): () => void {
 
   const openNote = (path: string): void => {
     const normalized = normalizePath(path);
+    if (normalized !== selectedPath) disarmDelete();
     try {
       const content = kernel.fs.read(normalized);
       selectedPath = normalized;
@@ -421,6 +506,30 @@ function mount(ctx: AppContext): () => void {
   newBtn.addEventListener("click", () => createNote());
   previewBtn.addEventListener("click", togglePreview);
 
+  const stopDeleteCommand = ctx.commands.register({
+    id: "delete-note",
+    title: "Notes: delete current note",
+    detail: "Asks for a second confirmation before removing the file",
+    keywords: ["notes", "delete", "remove", "trash"],
+    glyph: "trash",
+    run: () => {
+      if (!selectedPath) {
+        ctx.notify("No note is open.", "warn");
+        return;
+      }
+      requestDelete(selectedPath);
+    },
+  });
+
+  listEl.addEventListener("keydown", (event) => {
+    if (event.key !== "Delete" || event.metaKey || event.ctrlKey || event.altKey) return;
+    const row = (event.target as HTMLElement | null)?.closest<HTMLElement>(".note-row");
+    const path = row?.dataset.path;
+    if (!path) return;
+    event.preventDefault();
+    requestDelete(path);
+  });
+
   const onKeydown = (event: KeyboardEvent): void => {
     const mod = event.metaKey || event.ctrlKey;
     if (mod && event.key.toLowerCase() === "s") {
@@ -440,14 +549,18 @@ function mount(ctx: AppContext): () => void {
       selectedPath = "";
       textarea.value = "";
       titleInput.value = "";
-      setText(pathEl, "file removed");
       clear(previewEl);
       dirty = false;
       updateStats();
       ctx.setTitle("Notes");
       const next = listNotes()[0];
-      if (next) openNote(next.path);
-      else renderList();
+      if (next) {
+        openNote(next.path);
+      } else {
+        setText(pathEl, "");
+        setText(savedEl, "");
+        renderList();
+      }
       return;
     }
     if (change.path === selectedPath && change.type === "update" && !dirty) {
@@ -507,6 +620,8 @@ function mount(ctx: AppContext): () => void {
   return () => {
     saveSoon.flush();
     saveSoon.cancel();
+    disarmDelete();
+    stopDeleteCommand();
     publishNote.cancel();
     publishSelection.cancel();
     scheduleSelectionHalo.cancel();

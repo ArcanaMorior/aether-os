@@ -87,6 +87,19 @@ describe("VirtualFileSystem", () => {
     expect(results[0]?.path).toBe("/notes/Welcome.md");
   });
 
+  it("removes the last file of a directory without touching the parent", () => {
+    const fs = makeFs();
+    fs.mkdir("/solo");
+    fs.write("/solo/only.md", "x");
+    fs.write("/solo/other.md", "y");
+    fs.remove("/solo/other.md");
+    expect(fs.list("/solo")).toHaveLength(1);
+    fs.remove("/solo/only.md");
+    expect(fs.list("/solo")).toHaveLength(0);
+    expect(fs.stat("/solo")?.kind).toBe("dir");
+    expect(fs.exists("/solo/only.md")).toBe(false);
+  });
+
   it("round-trips a snapshot and rejects corrupted ones", () => {
     const fs = makeFs();
     fs.write("/notes/a.md", "alpha", { createParents: true });
