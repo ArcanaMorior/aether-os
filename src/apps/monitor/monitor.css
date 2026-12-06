@@ -296,3 +296,47 @@
     animation: none;
   }
 }
+
+/* Channels: a count and a share bar per event name. */
+.monitor-channels {
+  display: grid;
+  gap: 6px;
+}
+
+.channel-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.channel-name {
+  color: var(--ink-2);
+  font-size: 11px;
+}
+
+.channel-bar {
+  height: 6px;
+  background: var(--surface-2);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.channel-bar::after {
+  content: "";
+  display: block;
+  width: var(--share, 0%);
+  height: 100%;
+  background: var(--accent);
+}
+
+.channel-count {
+  color: var(--ink);
+  font-size: 11px;
+  text-align: right;
+}
+
+.btn--sm[data-state="on"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}

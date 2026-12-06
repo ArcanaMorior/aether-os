@@ -7,6 +7,7 @@ import { AETHER_VERSION } from "@/kernel/kernel";
 import { formatBytes, formatDuration, formatRelative } from "@/shared/util";
 import "./monitor.css";
 import { localeDateLocale, t } from "@/shared/i18n";
+import { ChannelTally } from "./counters";
 
 interface Sparkline {
   svg: SVGSVGElement;
@@ -60,6 +61,8 @@ function mount(ctx: AppContext): () => void {
   let lastEventCount = 0;
   let eventRate = 0;
   let rafId = 0;
+  const tally = new ChannelTally();
+  let streamPaused = false;
 
   const fpsValue = el("span", { className: "stat-value mono", text: "—" });
   const eventValue = el("span", { className: "stat-value mono", text: "0" });
@@ -72,6 +75,18 @@ function mount(ctx: AppContext): () => void {
   const processList = el("div", { className: "monitor-processes" });
   const processCount = el("span", { className: "monitor-count mono", text: "0" });
   const eventsList = el("div", { className: "monitor-events" });
+  const channelsList = el("div", { className: "monitor-channels" });
+  const channelTotal = el("span", { className: "monitor-count mono", text: "0" });
+  const pauseBtn = el("button", {
+    className: "btn btn--sm",
+    html: `${icon("pause", 12)}<span>${t("Pause")}</span>`,
+    attrs: { type: "button", "data-role": "monitor-pause" },
+  });
+  const exportBtn = el("button", {
+    className: "btn btn--sm",
+    html: `${icon("download", 12)}<span>${t("Report")}</span>`,
+    attrs: { type: "button", "data-role": "monitor-export" },
+  });
   const footer = el("div", { className: "monitor-foot mono" });
   const liveDot = el("span", { className: "monitor-live-dot", dataset: { state: "on" } });
 
@@ -120,8 +135,19 @@ function mount(ctx: AppContext): () => void {
       ]),
       el("section", { className: "monitor-section" }, [
         el("div", { className: "monitor-section-head" }, [
+          el("span", { className: "micro", text: t("Channels") }),
+          channelTotal,
+          el("span", { className: "spacer" }),
+          el("span", { className: "faint monitor-hint", text: t("counted since open") }),
+        ]),
+        channelsList,
+      ]),
+      el("section", { className: "monitor-section" }, [
+        el("div", { className: "monitor-section-head" }, [
           el("span", { className: "micro", text: t("Event stream") }),
           el("span", { className: "spacer" }),
+          pauseBtn,
+          exportBtn,
           el("span", { className: "faint monitor-hint", text: t("last 12") }),
         ]),
         eventsList,
@@ -207,9 +233,37 @@ function mount(ctx: AppContext): () => void {
     }
   };
 
+  const renderChannels = (): void => {
+    clear(channelsList);
+    setText(channelTotal, String(tally.total));
+    const rows = tally.top(8);
+    if (rows.length === 0) {
+      channelsList.append(el("p", { className: "monitor-empty faint", text: t("No events yet.") }));
+      return;
+    }
+    for (const row of rows) {
+      const bar = el("div", { className: "channel-bar" });
+      bar.style.setProperty("--share", `${Math.round(row.share * 100)}%`);
+      channelsList.append(
+        el("div", { className: "channel-row" }, [
+          el("span", { className: "channel-name mono truncate", text: row.name }),
+          bar,
+          el("span", { className: "channel-count mono", text: String(row.count) }),
+        ]),
+      );
+    }
+    if (tally.hidden > 0) {
+      channelsList.append(
+        el("span", { className: "monitor-empty faint", text: t("+{count} more channels", { count: tally.hidden }) }),
+      );
+    }
+  };
+
   const pushEvent = (event: TapEvent<KernelEventMap>): void => {
     if (!visible) return;
     eventCount += 1;
+    tally.record(event.name);
+    if (streamPaused) return;
     const time = new Date(event.at).toLocaleTimeString(localeDateLocale(), {
       hour: "2-digit",
       minute: "2-digit",
@@ -266,6 +320,7 @@ function mount(ctx: AppContext): () => void {
       setText(heapValue, "n/a");
     }
     setText(storageValue, formatBytes(kernel.fs.byteSize));
+    renderChannels();
     emitFrameState({
       fps: Number(fpsValue.textContent) || 0,
       frameMs: Number(frameMs.toFixed(1)),
@@ -279,6 +334,32 @@ function mount(ctx: AppContext): () => void {
     );
     updateWidgets();
   }, 1000);
+
+  pauseBtn.addEventListener("click", () => {
+    streamPaused = !streamPaused;
+    pauseBtn.dataset.state = streamPaused ? "on" : "off";
+    setText(pauseBtn.lastElementChild as HTMLElement, streamPaused ? t("Resume") : t("Pause"));
+    ctx.notify(streamPaused ? t("Event stream paused.") : t("Event stream resumed."), "info");
+  });
+
+  exportBtn.addEventListener("click", () => {
+    void (async () => {
+      const { saveTextToDisk } = await import("@/design/disk");
+      const report = {
+        format: "aether.report/1",
+        generatedAt: new Date().toISOString(),
+        version: AETHER_VERSION,
+        uptimeMs: kernel.uptimeMs,
+        totals: { events: kernel.bus.emissions, files: kernel.fs.nodeCount, bytes: kernel.fs.byteSize },
+        modules: kernel.processes.list().map((process) => ({ id: process.appId, state: process.state })),
+        pipes: kernel.pipes.getState().links.length,
+        history: kernel.history.timeline().entries.length,
+        channels: tally.snapshot(),
+      };
+      const outcome = await saveTextToDisk(`aether-report-${Date.now()}.json`, JSON.stringify(report, null, 2));
+      if (outcome !== "cancelled") ctx.notify(t("Session report ready."), outcome === "failed" ? "error" : "success");
+    })();
+  });
 
   const offTap = kernel.bus.tap(pushEvent);
   const offProcesses = [
@@ -302,7 +383,16 @@ function mount(ctx: AppContext): () => void {
   });
 
   renderProcesses();
+  renderChannels();
+  pushWidgetsChannels();
   updateWidgets();
+
+  function pushWidgetsChannels(): void {
+    ctx.setWidgets([
+      { id: "channels", label: t("Channels"), value: String(tally.size) },
+      { id: "events", label: t("Events"), value: String(tally.total) },
+    ]);
+  }
 
   return () => {
     cancelAnimationFrame(rafId);

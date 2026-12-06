@@ -18,6 +18,7 @@ import { clear, el, setText } from "@/design/dom";
 import { icon } from "@/design/icons";
 import { copyText } from "@/design/platform";
 import { formatClock } from "@/shared/util";
+import { applyTransform, parseTransform } from "@/kernel/pipe-ops";
 import "./lab.css";
 import { t } from "@/shared/i18n";
 
@@ -186,6 +187,51 @@ function mount(ctx: AppContext): () => void {
     window.setTimeout(() => setText(statusEl, "IDLE"), 900);
   });
 
+  /* ——— Operator scratchpad ————————————————————————— */
+
+  const padInput = el("textarea", {
+    className: "input lab-pad-input mono",
+    attrs: {
+      rows: "5",
+      spellcheck: "false",
+      "aria-label": t("Sample text"),
+      "data-role": "pad-input",
+    },
+  });
+  padInput.value = "# Notes\nTODO: write the report\nDONE: ship it\ntodo: review";
+
+  const padOps = el("input", {
+    className: "input lab-pad-ops mono",
+    attrs: {
+      type: "text",
+      spellcheck: "false",
+      autocomplete: "off",
+      placeholder: "first:3 | grep:todo | upper",
+      "aria-label": t("Operator chain"),
+      "data-role": "pad-ops",
+    },
+  });
+
+  const padOut = el("pre", { className: "lab-pad-out mono", attrs: { "data-role": "pad-out" } });
+  const padNote = el("span", { className: "lab-status mono", text: t("READY") });
+
+  const runPad = (): void => {
+    const parsed = parseTransform(padOps.value);
+    if (!parsed.ok) {
+      padNote.textContent = t("REFUSED");
+      padNote.dataset.state = "error";
+      padOut.replaceChildren(el("span", { className: "lab-pad-error", text: parsed.errors.join("; ") }));
+      return;
+    }
+    const result = applyTransform(parsed.ops, padInput.value);
+    padNote.dataset.state = result === null ? "filtered" : "ok";
+    padNote.textContent = result === null ? t("DROPPED") : t("APPLIED");
+    padOut.textContent = result ?? t("The chain dropped this value: nothing would reach the target.");
+  };
+
+  padOps.addEventListener("input", runPad);
+  padInput.addEventListener("input", runPad);
+
   const root = el("div", { className: "lab-app" }, [
     el("div", { className: "lab-scroll" }, [
       el("header", { className: "lab-head" }, [
@@ -215,6 +261,19 @@ function mount(ctx: AppContext): () => void {
             countEl,
           ]),
           logEl,
+        ]),
+        el("section", { className: "lab-card lab-card--wide" }, [
+          el("div", { className: "lab-card-head" }, [
+            el("span", { className: "micro", text: t("Operator bench") }),
+            padNote,
+          ]),
+          padInput,
+          padOps,
+          padOut,
+          el("p", {
+            className: "lab-hint",
+            text: t("Test a chain here before wiring it to a link. Same parser, same operators the pipeboard runs."),
+          }),
         ]),
         el("section", { className: "lab-card lab-card--code" }, [
           el("div", { className: "lab-card-head" }, [
@@ -260,6 +319,7 @@ function mount(ctx: AppContext): () => void {
   saveBtn?.addEventListener("click", saveTranscript);
 
   ctx.root.append(root);
+  runPad();
   ctx.setTitle(t("Lab"));
 
   renderLog();

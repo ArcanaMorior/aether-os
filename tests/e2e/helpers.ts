@@ -12,7 +12,17 @@ export function errorGuard(page: Page): () => void {
   };
 }
 
+/**
+ * The shell is assembled after the locale chunk and the workspace store load,
+ * so a key pressed too early goes nowhere. Wait for the kernel, not for a
+ * timeout.
+ */
+export async function waitForShell(page: Page): Promise<void> {
+  await page.waitForFunction(() => Boolean(window.aether?.shell), undefined, { timeout: 15_000 });
+}
+
 export async function openModule(page: Page, index: number, app: string): Promise<void> {
+  await waitForShell(page);
   await page.keyboard.press(`Alt+${index}`);
   await expect(page.locator(`.stage-layer[data-app="${app}"]`)).toHaveAttribute(
     "data-state",
@@ -21,6 +31,7 @@ export async function openModule(page: Page, index: number, app: string): Promis
 }
 
 export async function runIntent(page: Page, query: string): Promise<void> {
+  await waitForShell(page);
   await page.keyboard.press("Control+k");
   const input = page.locator(".intent-input");
   await expect(input).toBeFocused();

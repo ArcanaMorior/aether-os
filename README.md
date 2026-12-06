@@ -65,6 +65,10 @@ Screenshots come from the production build. Regenerate them with
   personal, because two cursors on one stage is a bug, not a feature.
 - **Adaptive modes.** Deep work, Command / Lab and Canvas reconfigure density,
   visible rails and navigation priority with a GPU-friendly transition.
+- **Instruments, not demos.** Monitor counts every bus channel, ranks them, can
+  pause the stream and export a session report. Lab is the extension reference
+  *and* an operator bench: it runs the same chain parser the pipeboard uses, so
+  you can test `grep:todo | first:3` before wiring it.
 - **A real extension contract.** A module is a mount function, optional ports and
   optional commands. The kernel never needs editing.
 
@@ -75,11 +79,11 @@ Screenshots come from the production build. Regenerate them with
 | Script | What it does |
 | --- | --- |
 | `npm run dev` | Vite dev server with HMR |
-| `npm test` | 160 unit tests (kernel, VFS, pipes, history, links, merge, disk, SDK, themes, markdown, fuzzy, WCAG contrast) |
+| `npm test` | 190 unit tests (kernel, VFS, pipes and operators, history, links, merge, mount, disk, store, crypto, bundles, identity, counters, SDK, themes, markdown, fuzzy, WCAG contrast) |
 | `npm run typecheck` | `tsc --noEmit` over `src` and `tests` |
 | `npm run build` | Typecheck + production bundle in `dist/` |
 | `npm run budget` | Gzip budget gate over `dist/assets` |
-| `npm run test:e2e` | 55 Playwright tests on Chromium + Firefox against the production build |
+| `npm run test:e2e` | 56 Playwright tests on Chromium + Firefox against the production build |
 | `npm run test:e2e:all` | The same suite on Chromium, Firefox and WebKit (Linux CI) |
 | `npm run test:e2e:ui` | Playwright interactive UI |
 | `npm run verify` | The full local gate: typecheck + unit tests + build + budget |
@@ -248,7 +252,43 @@ over 1 MB are refused by name instead of freezing the editor, and a second
 Nothing is uploaded. The picker is the browser's, the write is the browser's, and
 the bytes only ever live in your VFS and the folder you chose.
 
-### 7. Installable, offline, intent-aware
+### 7. A folder that is really your folder
+
+**Files → Mount a folder** asks for a directory and mirrors it under
+`/mnt/<name>`; from then on a write in the workspace is a write on disk
+(debounced, with deletes and moves mirrored too). The mount button doubles as a
+sync: read the folder again and reconcile what changed outside the browser. The
+handle is stored in IndexedDB, so the mount survives a reload — the browser
+still asks for permission again, and the app says so instead of pretending.
+
+Guards are stated, not implied: text files only, ≤ 400 files, depth ≤ 6, 1 MB
+per file; `node_modules`, `.git`, build output and dotfiles are skipped, and a
+truncated mirror tells you it was truncated.
+
+### 8. Where the workspace lives, and what it costs to read it
+
+The kernel still sees a synchronous key/value store, but the payload now lives
+in IndexedDB — a real quota instead of 5 MB — with the old `localStorage`
+location kept as a mirror below 2 MB, written first and therefore the fresher
+copy if a reload lands mid-save. Saves go through the Web Locks API, so two tabs
+cannot interleave one.
+
+`Encrypt the workspace at rest` (intent bar) turns on AES-GCM with a
+PBKDF2-stretched passphrase: fresh salt and IV per save, nothing stored. The
+gate runs before the kernel exists, retries a wrong passphrase three times, and
+if you cancel it starts an empty session that never writes — the ciphertext is
+never replaced by an empty workspace.
+
+### 9. Sharing that can be checked
+
+`Share this workspace…` exports a signed bundle: the workspace, who made it,
+when, the file counts, the labels of recent changes, and a SHA-256 digest over a
+key-sorted canonical form. `Open a shared workspace…` verifies the digest before
+trusting anything, reports the origin and the counts, and only replaces your
+workspace if you run the command again within 30 seconds. A truncated download
+or a hand-edited file is refused with a reason.
+
+### 10. Installable, offline, intent-aware
 
 `public/sw.js` is a hand-written worker with no build plugin: the shell is
 precached at install, hashed chunks are cached stale-while-revalidate, and a
@@ -559,15 +599,16 @@ npx playwright install chromium
 `verify` runs:
 
 1. `tsc --noEmit` — strict, `noUncheckedIndexedAccess`, no unused symbols.
-2. `vitest run` — 160 unit tests across event bus, VFS, pipes and their
-   operators, history, linked sessions and their three-way merge, disk import
-   rules, kernel, persistence and migrations, markdown, fuzzy matching, SDK
-   contracts, theme packs, WCAG contrast and stress sizes (1 MB note, 1,000
-   files, 50 states).
+2. `vitest run` — 190 unit tests across event bus, VFS, pipes and their
+   operators, history, linked sessions and their three-way merge, folder-mount
+   rules, disk import, the IndexedDB store, at-rest encryption, signed bundles,
+   device identity, event tallies, kernel, persistence and migrations, markdown,
+   fuzzy matching, SDK contracts, theme packs, WCAG contrast and stress sizes
+   (1 MB note, 1,000 files, 50 states).
 3. `vite build` — production chunks.
 4. `node scripts/check-budget.mjs` — gzip limits, PASS/FAIL per asset.
 
-`test:e2e` starts `vite preview` itself (IPv4, port 4173) and runs 55 Playwright
+`test:e2e` starts `vite preview` itself (IPv4, port 4173) and runs 56 Playwright
 specs on Chromium and Firefox. `test:e2e:all` adds WebKit; it needs the host
 libraries installed by `npx playwright install --with-deps` (the Ubuntu CI does
 this automatically).
@@ -649,7 +690,14 @@ works; keep the copyright notice.
 ## Known limits
 
 - One module visible at a time (intentional; this is not a window manager).
-- Persistence is `localStorage`; JSON export and import are both available in Settings, with validation before replacement.
+- Persistence is IndexedDB, with `localStorage` kept as a synchronous mirror
+  below 2 MB (which is also where a full-quota error still comes from). Saves are
+  serialised through the Web Locks API so two tabs cannot interleave one.
+- Encryption at rest is opt-in: PBKDF2-SHA-256 (210k rounds) + AES-GCM, a fresh
+  salt and IV per save, the passphrase never stored. It protects the bytes on
+  disk; it cannot protect a machine where code runs in this origin while the
+  workspace is unlocked. A forgotten passphrase means a lost workspace — the
+  dialog says so before you set one.
 - The stored envelope carries a `schema` number. Older payloads migrate on read; a payload from a newer schema is left untouched and saving pauses with a toast instead of being overwritten.
 - A full `localStorage` quota is reported once, the workspace keeps running in memory, and saving resumes after `Export JSON` plus freeing space.
 - Pipes are session-only by design; they close with their modules.
@@ -657,6 +705,14 @@ works; keep the copyright notice.
   per window. Two windows on one origin also share the same `localStorage` key,
   so persistence is last-writer-wins; the live mirror converges the state, but a
   reload at the wrong instant can read a state that is one write behind.
+- A mounted folder is mirrored, not virtualised: text files only, ≤ 400 files,
+  depth ≤ 6, 1 MB per file, with `node_modules`, `.git`, build output and
+  dotfiles skipped. Changes made by *other* programs appear on the next sync,
+  not instantly.
+- Sharing is an artifact, not a live session: a bundle carries the workspace
+  plus origin, counts and a SHA-256 digest. Opening one verifies the digest and
+  asks for a second run before replacing anything. There is no server, so two
+  people cannot edit one workspace together.
 - Conflict handling is a line merge, not a CRDT. It matches version control, not
   collaborative typing: two people editing the same paragraph produce markers to
   reconcile, and merges above 4,000 lines fall back to a whole-file conflict

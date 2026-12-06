@@ -7,6 +7,8 @@ import type { CommandBar } from "./command-bar";
 import { openKeymapLazy, openPipeboardLazy, openTimelineLazy } from "./overlays";
 
 import { formatBytes } from "@/shared/util";
+import { AETHER_VERSION } from "@/kernel/kernel";
+import { browserStore } from "@/shared/storage";
 
 
 /** Shell capabilities the keymap and the intent registry are allowed to call. */
@@ -106,6 +108,21 @@ export function openKeymap(wiring: CommandWiring): void {
     apps: wiring.kernel.listApps(),
   });
 }
+
+/**
+ * A verified bundle waiting for its second confirmation. Replacing a workspace
+ * is destructive, so the first run only reports what it found.
+ */
+interface ArmedBundle {
+  raw: string;
+  origin: string;
+  createdAt: number;
+  files: number;
+  at: number;
+}
+
+let armedBundle: ArmedBundle | null = null;
+const ARM_WINDOW_MS = 30_000;
 
 /** Registers every shell-owned intent in the command bar's registry. */
 export function registerIntents(wiring: CommandWiring): void {
@@ -273,6 +290,107 @@ export function registerIntents(wiring: CommandWiring): void {
         kernel.notify(
           ok ? t("Encryption removed.") : t("That passphrase does not open this workspace."),
           ok ? "success" : "error",
+        );
+      })();
+    },
+  });
+  kernel.intents.register({
+    id: "system:share",
+    title: t("Share this workspace…"),
+    detail: t("Export a signed bundle: origin, counts and a SHA-256 digest"),
+    group: "System",
+    glyph: "download",
+    keywords: ["share", "export", "bundle", "send", "artifact", "backup", "handoff"],
+    priority: 9,
+    run: () => {
+      void (async () => {
+        const [{ createBundle, bundleFileName }, { loadIdentity }, { saveTextToDisk }] = await Promise.all([
+          import("@/kernel/bundle"),
+          import("@/kernel/identity"),
+          import("@/design/disk"),
+        ]);
+        const identity = loadIdentity(browserStore());
+        const recent = kernel.history
+          .timeline()
+          .entries.slice(-8)
+          .map((entry) => entry.label);
+        const bundle = await createBundle({
+          state: JSON.parse(kernel.exportWorkspace()),
+          identity,
+          appVersion: AETHER_VERSION,
+          label: t("Workspace"),
+          recent,
+        });
+        const outcome = await saveTextToDisk(bundleFileName(identity), bundle);
+        if (outcome === "saved") kernel.notify(t("Bundle saved to disk."), "success");
+        if (outcome === "downloaded") kernel.notify(t("Bundle downloaded."), "success");
+        if (outcome === "failed") kernel.notify(t("Could not write the bundle."), "error");
+      })();
+    },
+  });
+  kernel.intents.register({
+    id: "system:open-bundle",
+    title: t("Open a shared workspace…"),
+    detail: t("Verify its digest, then replace this workspace with it"),
+    group: "System",
+    glyph: "upload",
+    keywords: ["open", "bundle", "import", "receive", "artifact", "verify", "share"],
+    priority: 9,
+    run: () => {
+      void (async () => {
+        if (armedBundle && Date.now() - armedBundle.at < ARM_WINDOW_MS) {
+          const applied = kernel.importWorkspace(armedBundle.raw);
+          const origin = armedBundle.origin;
+          armedBundle = null;
+          kernel.notify(
+            applied.ok
+              ? t("Workspace replaced with the bundle from {origin}.", { origin })
+              : t("The bundle could not be imported: {error}", { error: applied.error }),
+            applied.ok ? "success" : "error",
+          );
+          return;
+        }
+        armedBundle = null;
+
+        const [{ readBundle }, { pickTextFiles }] = await Promise.all([
+          import("@/kernel/bundle"),
+          import("@/design/disk"),
+        ]);
+        const { files, cancelled } = await pickTextFiles();
+        if (cancelled) return;
+        const file = files.find((candidate) => candidate.name.endsWith(".json")) ?? files[0];
+        if (!file) {
+          kernel.notify(t("No bundle was selected."), "warn");
+          return;
+        }
+
+        const read = await readBundle(file.text);
+        if (!read.ok) {
+          const reasons: Record<typeof read.reason, string> = {
+            json: t("That file is not a bundle."),
+            shape: t("The bundle is malformed."),
+            version: t("The bundle was written by a newer AETHER."),
+            digest: t("The bundle changed after it was signed."),
+            size: t("The bundle is too large."),
+          };
+          kernel.notify(reasons[read.reason], "error");
+          return;
+        }
+
+        const { manifest } = read.bundle;
+        armedBundle = {
+          raw: JSON.stringify(read.bundle.state),
+          origin: manifest.origin.name,
+          createdAt: manifest.createdAt,
+          files: manifest.counts.files,
+          at: Date.now(),
+        };
+        kernel.notify(
+          t("Verified: {origin}, {files} file(s). Run the command again within 30 s to replace this workspace.", {
+            origin: manifest.origin.name,
+            files: manifest.counts.files,
+          }),
+          "info",
         );
       })();
     },

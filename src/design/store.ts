@@ -109,6 +109,7 @@ class PersistentStore implements WorkspaceStore {
     }
     this.backend = "indexeddb";
     const record = await idbGet<StoredRecord>(IDB_KEY);
+    const mirrorRaw = this.local?.getItem(options.key) ?? null;
     if (!record) {
       // One-time adoption of the pre-IndexedDB payload.
       this.adopt(this.local?.getItem(options.key) ?? null);
@@ -133,7 +134,12 @@ class PersistentStore implements WorkspaceStore {
       }
       return;
     }
-    this.hydrate(record.plain ?? this.local?.getItem(options.key) ?? null);
+    // The mirror is written synchronously on every save, so when it disagrees
+    // with IndexedDB it is the fresher copy: a reload a few milliseconds after
+    // a change would otherwise resurrect the older record.
+    const chosen = mirrorRaw !== null && mirrorRaw !== record.plain ? mirrorRaw : record.plain ?? mirrorRaw;
+    this.hydrate(chosen);
+    if (chosen !== record.plain) await this.persistNow();
   }
 
   private adopt(raw: string | null): void {

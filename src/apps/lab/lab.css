@@ -217,3 +217,46 @@
     grid-column: auto;
   }
 }
+
+/* Operator bench: try a chain without wiring a link. */
+.lab-pad-input,
+.lab-pad-ops {
+  width: 100%;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.lab-pad-input {
+  min-height: 96px;
+  resize: vertical;
+}
+
+.lab-pad-out {
+  margin: 0;
+  padding: var(--space-3);
+  min-height: 64px;
+  border: var(--border) solid var(--line);
+  border-radius: var(--radius-1);
+  background: var(--surface-1);
+  color: var(--ink);
+  font-size: 11px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.lab-pad-error {
+  color: var(--danger);
+}
+
+.lab-status[data-state="error"] {
+  color: var(--danger);
+}
+
+.lab-status[data-state="filtered"] {
+  color: var(--warn);
+}
+
+.lab-status[data-state="ok"] {
+  color: var(--accent);
+}
