@@ -249,3 +249,24 @@
   margin: 0 var(--space-1);
 }
 
+
+/* Split stage: the active module keeps the left, the pinned one the right.
+   Layers are absolutely positioned for the single-surface case, so the split
+   gives each half an explicit inset instead of relying on a grid. */
+.stage[data-split="true"] .stage-layer[data-state="active"],
+.stage[data-split="true"] .stage-layer[data-state="pinned"] {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  pointer-events: auto;
+}
+
+.stage[data-split="true"] .stage-layer[data-state="active"] {
+  right: 50%;
+}
+
+.stage[data-split="true"] .stage-layer[data-state="pinned"] {
+  left: 50%;
+  border-left: var(--border) solid var(--line);
+  z-index: 1;
+}

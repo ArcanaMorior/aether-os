@@ -449,6 +449,32 @@ export function registerIntents(wiring: CommandWiring): void {
     },
   });
   kernel.intents.register({
+    id: "system:split",
+    title: t("Split the stage"),
+    detail: t("split <module> pins it beside the active one; split off closes it"),
+    group: "Workspace",
+    glyph: "grid",
+    keywords: ["split", "side", "pane", "two", "compare", "layout"],
+    prefix: "split",
+    prefixAliases: ["affianca"],
+    priority: 15,
+    run: (arg) => {
+      const wanted = arg.trim().toLowerCase();
+      if (!wanted || wanted === "off" || wanted === "close") {
+        kernel.notify(t("Single surface restored."), "info");
+        // The shell owns the split; the intent asks it through the bus.
+        kernel.bus.emit("ui:split", { appId: null });
+        return;
+      }
+      const app = kernel.listApps().find((candidate) => candidate.id === wanted || candidate.name.toLowerCase() === wanted);
+      if (!app) {
+        kernel.notify(t("No module named “{name}”.", { name: arg.trim() }), "warn");
+        return;
+      }
+      kernel.bus.emit("ui:split", { appId: app.id });
+    },
+  });
+  kernel.intents.register({
     id: "system:multiverse",
     title: t("Compare timelines"),
     detail: t("multiverse <branch> — see what differs and adopt it"),

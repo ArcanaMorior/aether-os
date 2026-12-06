@@ -13,6 +13,7 @@ import { closeModal, openModal } from "@/design/platform";
 import { pickTextFiles } from "@/design/disk";
 import { fetchModule } from "./module-url";
 import { verifyInstalled } from "./module-loader";
+import { parseCatalog, planUpdates } from "@/kernel/catalog";
 import { t } from "@/shared/i18n";
 import "./modules-panel.css";
 
@@ -229,6 +230,119 @@ export function openModules(kernel: Kernel): void {
     input.focus();
   });
 
+  /** Catalog: fetch a JSON list, show what is newer, show what it would gain. */
+  const checkUpdates = (): void => {
+    const input = el("input", {
+      className: "input",
+      attrs: {
+        type: "url",
+        placeholder: "https://example.com/aether-catalog.json",
+        "aria-label": t("Catalog URL"),
+        "data-role": "catalog-url",
+        spellcheck: "false",
+      },
+    });
+    const list = el("div", { className: "catalog-list" });
+    const status = el("p", { className: "consent-error micro" });
+    const check = el("button", {
+      className: "btn btn--primary",
+      html: `${icon("download", 12)}<span>${t("Check")}</span>`,
+      attrs: { type: "button", "data-role": "catalog-check" },
+    });
+    const close = el("button", { className: "btn", text: t("Close"), attrs: { type: "button" } });
+    const sheet = el("dialog", { className: "modules-consent aether-dialog" }, [
+      el("div", { className: "consent-body" }, [
+        el("span", { className: "micro", text: t("Catalog") }),
+        el("h3", { className: "consent-title", text: t("Check for updates") }),
+        el("p", {
+          className: "consent-lede",
+          text: t("A catalog is a JSON list. Updating never hides a capability: you see what the new version gains before it is installed."),
+        }),
+        input,
+        check,
+        status,
+        list,
+        el("div", { className: "consent-actions" }, [close]),
+      ]),
+    ]);
+    close.addEventListener("click", () => {
+      closeModal(sheet);
+      sheet.remove();
+    });
+    check.addEventListener("click", () => {
+      void (async () => {
+        status.textContent = "";
+        list.replaceChildren();
+        if (!input.value.trim()) {
+          status.textContent = t("Paste a catalog URL first.");
+          return;
+        }
+        try {
+          const response = await fetch(input.value.trim());
+          if (!response.ok) {
+            status.textContent = t("The catalog answered {status}.", { status: String(response.status) });
+            return;
+          }
+          const parsed = parseCatalog(await response.text());
+          if (!parsed.ok) {
+            status.textContent = parsed.error;
+            return;
+          }
+          const updates = planUpdates(parsed.catalog, kernel.modules.list());
+          if (updates.length === 0) {
+            status.textContent = t("Everything is up to date.");
+            return;
+          }
+          for (const update of updates) {
+            const row = el("div", { className: "catalog-row" }, [
+              el("span", { className: "module-name", text: update.name }),
+              el("span", { className: "mono faint", text: `${update.from} → ${update.to}` }),
+              el("span", {
+                className: "catalog-delta mono",
+                text:
+                  update.delta.added.length === 0 && update.delta.removed.length === 0
+                    ? t("same grant")
+                    : `+${update.delta.added.join(", ") || "—"} / -${update.delta.removed.join(", ") || "—"}`,
+                dataset: { grows: String(update.delta.added.length > 0) },
+              }),
+            ]);
+            const apply = el("button", {
+              className: "btn btn--sm",
+              text: t("Update"),
+              attrs: { type: "button", "data-role": "catalog-update", "data-id": update.id },
+            });
+            apply.addEventListener("click", () => {
+              void (async () => {
+                const fetched = await fetchModule({ url: update.url });
+                if (!fetched.ok) {
+                  status.textContent = fetched.error;
+                  return;
+                }
+                closeModal(sheet);
+                sheet.remove();
+                review(fetched.manifest, fetched.source, fetched.url);
+              })();
+            });
+            row.append(apply);
+            list.append(row);
+          }
+        } catch (error) {
+          status.textContent = `${t("Could not fetch the catalog")}: ${(error as Error).message}`;
+        }
+      })();
+    });
+    document.body.append(sheet);
+    openModal(sheet);
+    input.focus();
+  };
+
+  const updatesBtn = el("button", {
+    className: "btn btn--sm",
+    html: `${icon("refresh", 12)}<span>${t("Check for updates…")}</span>`,
+    attrs: { type: "button", "data-role": "catalog-check-open" },
+  });
+  updatesBtn.addEventListener("click", checkUpdates);
+
   const installBtn = el("button", {
     className: "btn btn--sm",
     html: `${icon("upload", 12)}<span>${t("Install a module…")}</span>`,
@@ -262,7 +376,7 @@ export function openModules(kernel: Kernel): void {
       el("div", { className: "modules-head-tools" }, [status, closeBtn]),
     ]),
     el("div", { className: "modules-body" }, [
-      el("div", { className: "modules-actions" }, [installBtn, urlBtn]),
+      el("div", { className: "modules-actions" }, [installBtn, urlBtn, updatesBtn]),
       list,
     ]),
   ]);

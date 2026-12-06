@@ -768,6 +768,12 @@ function mount(ctx: AppContext): () => void {
         }),
       );
     }
+    button.draggable = true;
+    button.addEventListener("dragstart", (event) => {
+      event.dataTransfer?.setData("text/plain", path);
+      event.dataTransfer?.setData("application/x-aether-path", path);
+      if (event.dataTransfer) event.dataTransfer.effectAllowed = "copy";
+    });
     button.addEventListener("click", () => {
       if (isDir && expanded.has(path)) {
         expanded.delete(path);

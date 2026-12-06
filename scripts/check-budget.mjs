@@ -27,7 +27,9 @@ const limits = {
   // capability helpers) is lazy.
   // 47: the lens registry is kernel state (a pinned query must survive the
   // dock being closed), and it loads with the workspace.
-  entryJs: 47,
+  // 48: the split stage (a pinned layer is shell state) and the rail as a drop
+  // target live in the hot path.
+  entryJs: 48,
   entryCss: 14,
   // moduleJs / localeJs are lazy chunks: fetched when a surface is used, and
   // never on the first paint.

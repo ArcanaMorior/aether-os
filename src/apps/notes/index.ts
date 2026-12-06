@@ -2,6 +2,7 @@ import type { AppContext, AppModule } from "@/kernel/apps";
 import type { Widget } from "@/shared/types";
 import { clear, el, setIcon, setIconLabel, setMarkup, setText } from "@/design/dom";
 import { MAX_HIGHLIGHT_CHARS, highlightMarkdown } from "@/shared/highlight";
+import { merge3 } from "@/kernel/merge";
 import { isWindowed, needsRecenter, spliceWindow, toWindowOffset, windowFor } from "@/shared/window";
 import { icon } from "@/design/icons";
 import { textareaCaretRect } from "@/design/selection";
@@ -66,6 +67,43 @@ function mount(ctx: AppContext): () => void {
   const previewEl = el("article", { className: "notes-preview", attrs: { "aria-live": "off" } });
   previewEl.hidden = true;
   const editorEl = el("div", { className: "notes-editor" }, [highlightEl, textarea]);
+  const remoteBar = el("div", { className: "notes-remote", attrs: { hidden: true, "data-role": "notes-remote" } });
+  const remoteText = el("span", { className: "notes-remote-text", text: "" });
+  const loadTheirs = el("button", {
+    className: "btn btn--sm",
+    text: t("Load theirs"),
+    attrs: { type: "button", "data-role": "notes-load-remote" },
+  });
+  const keepMine = el("button", {
+    className: "btn btn--sm",
+    text: t("Keep mine"),
+    attrs: { type: "button", "data-role": "notes-keep-mine" },
+  });
+  remoteBar.append(remoteText, loadTheirs, keepMine);
+  editorEl.append(remoteBar);
+
+  const hideRemote = (): void => {
+    remoteBar.hidden = true;
+    remoteText.textContent = "";
+  };
+
+  loadTheirs.addEventListener("click", () => {
+    if (!selectedPath) return;
+    const remote = kernel.fs.exists(selectedPath) ? kernel.fs.read(selectedPath) : "";
+    loadDocument(remote);
+    lastSynced = remote;
+    dirty = false;
+    hideRemote();
+    updateSavedLabel();
+    updateStats();
+    scheduleHighlight();
+    windowLabel();
+    ctx.notify(t("Their version is loaded. Your local edits are gone."), "info");
+  });
+  keepMine.addEventListener("click", () => {
+    hideRemote();
+    save();
+  });
   const bodyEl = el("div", { className: "notes-body" }, [editorEl, previewEl]);
   const wordsEl = el("span", { className: "mono" });
   const charsEl = el("span", { className: "mono" });
@@ -138,6 +176,7 @@ function mount(ctx: AppContext): () => void {
     if (!selectedPath) return false;
     try {
       kernel.fs.write(selectedPath, content());
+      lastSynced = content();
       dirty = false;
       savedAt = Date.now();
       updateSavedLabel();
@@ -283,6 +322,8 @@ function mount(ctx: AppContext): () => void {
   let lastChars = 1;
   /** Length of the document, tracked so hot paths never re-read it. */
   let contentLength = 0;
+  /** The content this editor last agreed on with the file — the merge base. */
+  let lastSynced = "";
   /**
    * Above the windowing threshold the textarea stops holding the document and
    * holds a slice of it; edits are spliced back by offset.
@@ -480,6 +521,7 @@ function mount(ctx: AppContext): () => void {
 
   const setEditor = (text: string): void => {
     loadDocument(text);
+    lastSynced = text;
     dirty = false;
     clear(previewEl);
     if (preview) renderPreview();
@@ -895,6 +937,40 @@ function mount(ctx: AppContext): () => void {
         setText(pathEl, "");
         setText(savedEl, "");
         renderList();
+      }
+      return;
+    }
+    if (change.path === selectedPath && change.type === "update" && dirty) {
+      // Someone else saved this note while we were typing: merge, don't clobber.
+      try {
+        // `content()` is the *local* document; the remote one is the file.
+        const remote = kernel.fs.read(selectedPath);
+        const local = textarea.value;
+        if (remote === lastSynced || remote === local) return;
+        const merged = merge3(lastSynced, local, remote, {
+          local: t("you"),
+          remote: t("the other window"),
+          base: t("base"),
+        });
+        lastSynced = remote;
+        if (!merged.clean) {
+          remoteBar.hidden = false;
+          remoteText.textContent = t("Someone else edited this note: {count} conflicting block(s).", {
+            count: merged.conflicts,
+          });
+          return;
+        }
+        const caret = textarea.selectionStart;
+        textarea.value = merged.text;
+        contentLength = merged.text.length;
+        textarea.setSelectionRange(Math.min(caret, merged.text.length), Math.min(caret, merged.text.length));
+        dirty = true;
+        scheduleHighlight();
+        publishNote(merged.text);
+        updateStatsSoon();
+        ctx.notify(t("Merged an edit from another window."), "info");
+      } catch {
+        // A merge that cannot run is not worth breaking the editor over.
       }
       return;
     }

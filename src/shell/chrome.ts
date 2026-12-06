@@ -6,7 +6,7 @@ import { modLabel } from "@/shared/util";
 import { t } from "@/shared/i18n";
 
 export interface ChromeActions {
-  launch: (appId: string) => void;
+  launch: (appId: string, params?: Record<string, string>) => void;
   toggleTheme: () => void;
   cycleMode: () => void;
   openPipeboard: () => void;
@@ -187,6 +187,23 @@ export function buildChrome(
       ],
     );
     button.addEventListener("click", () => actions.launch(app.id));
+    // Drag a file from Files onto a module: it opens there, with that path.
+    button.addEventListener("dragover", (event) => {
+      if (!event.dataTransfer?.types.includes("application/x-aether-path")) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = "copy";
+      button.dataset.dropping = "true";
+    });
+    button.addEventListener("dragleave", () => {
+      delete button.dataset.dropping;
+    });
+    button.addEventListener("drop", (event) => {
+      delete button.dataset.dropping;
+      const path = event.dataTransfer?.getData("application/x-aether-path");
+      if (!path) return;
+      event.preventDefault();
+      actions.launch(app.id, { path });
+    });
     railButtons.set(app.id, button);
     railList.append(button);
   });

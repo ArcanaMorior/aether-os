@@ -33,6 +33,7 @@ export interface KernelEventMap {
   "rules:change": { count: number; enabled: number };
   "lenses:change": { count: number };
   "index:update": { path: string };
+  "ui:split": { appId: string | null };
   "rule:fired": { id: string; name: string; at: number; path?: string };
   "audit:write": { entry: import("./audit").AuditEntry };
   "recipe:live": { id: string; name: string; preview: string; at: number; filtered: boolean };

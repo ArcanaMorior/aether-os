@@ -133,3 +133,13 @@
   letter-spacing: 0.04em;
 }
 
+
+/* A module that is a valid drop target while a file is being dragged. */
+.rail-item[data-dropping="true"] {
+  border-color: var(--accent);
+  color: var(--ink);
+}
+
+.rail-item[data-dropping="true"] .rail-glyph {
+  color: var(--accent);
+}

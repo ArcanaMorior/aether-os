@@ -49,6 +49,8 @@ export class Shell {
   private disposeFlows: (() => void) | null = null;
   private disposeLenses: (() => void) | null = null;
   private lastLinkPeers = 0;
+  /** The companion module shown beside the active one, when the stage is split. */
+  private pinnedAppId: string | null = null;
 
   constructor(kernel: Kernel, mount: HTMLElement) {
     this.kernel = kernel;
@@ -57,7 +59,7 @@ export class Shell {
     this.halo = new Halo(kernel);
 
     this.chrome = buildChrome(kernel.listApps(), kernel.settings.mode, {
-      launch: (appId) => kernel.launch(appId),
+      launch: (appId, params) => kernel.launch(appId, params ?? {}),
       toggleTheme: () => this.toggleTheme(),
       cycleMode: () => this.cycleMode(),
       openPipeboard: () => void openPipeboardLazy(kernel),
@@ -70,6 +72,7 @@ export class Shell {
       halo: this.halo,
       container: this.chrome.layers,
       isActive: (appId) => this.activeAppId === appId,
+      isPinned: (appId) => this.pinnedAppId === appId,
       onWidgets: (appId, widgets) => {
         this.widgets.set(appId, widgets);
         if (this.activeAppId === appId) this.renderInspector();
@@ -176,6 +179,31 @@ export class Shell {
     this.root.remove();
   }
 
+  /**
+   * Split the stage: the active module keeps the left side, the pinned one the
+   * right. `null` restores the single-surface posture.
+   */
+  setSplit(appId: string | null): string | null {
+    if (appId === null) {
+      this.pinnedAppId = null;
+      this.chrome.stage.removeAttribute("data-split");
+      this.stage.syncStates();
+      return null;
+    }
+    const def = this.kernel.getApp(appId);
+    if (!def) return `Unknown module: ${appId}`;
+    if (appId === this.activeAppId) return `Choose a module other than the active one.`;
+    const previous = this.activeAppId;
+    // Opening a module focuses it; the pin has to give focus back, or "split"
+    // would just be "switch".
+    if (this.kernel.launch(appId) === null) return `Could not open ${def.name}`;
+    this.pinnedAppId = appId;
+    if (previous) this.kernel.focus(previous);
+    this.chrome.stage.dataset.split = "true";
+    this.stage.syncStates();
+    return null;
+  }
+
   /** The active module lives in the process manager — one owner, not two. */
   private get activeAppId(): string | null {
     return this.kernel.processes.activeAppId;
@@ -215,6 +243,7 @@ export class Shell {
         this.stage.applyParams(appId, params);
       }),
       bus.on("process:close", ({ appId }) => {
+        if (this.pinnedAppId === appId) this.setSplit(null);
         this.stage.remove(appId);
         this.syncRail();
         this.refreshSessionStats();
@@ -227,6 +256,11 @@ export class Shell {
       }),
       bus.on("history:change", ({ entries }) => {
         this.updateToolCounts(undefined, entries.length);
+      }),
+      bus.on("ui:split", ({ appId }) => {
+        const error = this.setSplit(appId);
+        if (error) this.kernel.notify(error, "warn");
+        else if (appId) this.kernel.notify(t("Stage split: {name} on the right.", { name: appId }), "info");
       }),
       bus.on("link:peers", ({ peers }) => {
         this.renderLink(peers);

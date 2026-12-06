@@ -31,6 +31,8 @@ export interface StageHost {
   /** Element that holds the layers. */
   container: HTMLElement;
   isActive: (appId: string) => boolean;
+  /** A pinned layer stays visible next to the active one (split stage). */
+  isPinned: (appId: string) => boolean;
   onWidgets: (appId: string, widgets: Widget[]) => void;
   onTitle: (appId: string, title: string) => void;
   onRemoved: (appId: string) => void;
@@ -182,9 +184,10 @@ export class Stage {
   syncStates(): void {
     for (const [appId, layer] of this.layers) {
       const active = this.host.isActive(appId);
-      layer.section.dataset.state = active ? "active" : "background";
-      layer.section.inert = !active;
-      layer.section.setAttribute("aria-hidden", String(!active));
+      const pinned = !active && this.host.isPinned(appId);
+      layer.section.dataset.state = active ? "active" : pinned ? "pinned" : "background";
+      layer.section.inert = !active && !pinned;
+      layer.section.setAttribute("aria-hidden", String(!active && !pinned));
     }
   }
 

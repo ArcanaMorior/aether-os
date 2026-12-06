@@ -41,9 +41,14 @@ typographic pass: prose and data voices, one scale, titles and micro labels).
 Also closed, and not on the original list: **backfill into a branch** — a rule's
 verdict applied to the past on a new branch, duplicates skipped, main untouched.
 
-Still open: 1 module signatures, 2 catalogs/updates, 4 multi-cursor / drag & drop
-/ split stage, 6 co-editing, 8 search ranking, 10 accessibility audit of the new
-surfaces.
+Closed: everything the roadmap listed, except two things it now states plainly.
+
+| Item | State |
+| --- | --- |
+| 1 module signatures | done — ECDSA P-256 over the body, verified before any code runs |
+| 2 catalog and updates | done — a catalog URL, a version diff, and the capability delta shown before installing |
+| 4 ergonomics | done — split stage and drag-to-rail; **multi-cursor is not done**: it needs an editor core that owns the text, which the native textarea deliberately is not |
+| 6 co-editing | done for one note between sessions — live three-way merge in the editor, conflicts shown |
 
 Closed after the roadmap was written: 3 (WASM, with the memory quota that item 7
 asked for, enforced by the runtime instead of the host), lenses, multiverse,
