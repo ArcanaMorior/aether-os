@@ -3,6 +3,10 @@
 .instruments-host {
   position: fixed;
   inset: 0;
+  /* `position: fixed` already creates a stacking context: without a z-index the
+     whole host sits at 0 and the dock's own z-index is trapped inside it, under
+     the stage layers. The host has to be lifted, not only the dock. */
+  z-index: var(--z-palette);
   pointer-events: none;
 }
 
@@ -10,14 +14,19 @@
   position: fixed;
   right: var(--space-4);
   top: 74px;
-  z-index: 2;
+  /* Above the context column, which used to paint over the dock's edges: the
+     panel looked like two texts colliding instead of one layer. */
+  z-index: var(--z-palette);
   width: min(320px, calc(100vw - 2 * var(--space-4)));
   max-height: min(62vh, 560px);
   overflow-y: auto;
-  border: var(--border) solid var(--line);
+  border: var(--border) solid var(--line-strong);
   border-radius: var(--radius-1);
-  background: color-mix(in oklab, var(--surface-1) 94%, transparent);
-  box-shadow: 0 12px 32px rgb(0 0 0 / 20%);
+  /* Opaque on purpose: this dock floats over the context column, and a 94%
+     background let the text underneath show through — which reads as text
+     collision, not as a layer. A floating panel must look like one. */
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-raised);
   font-size: 10px;
   pointer-events: auto;
 }
