@@ -644,7 +644,7 @@ export const it: Record<string, string> = {
   "About": "Informazioni",
   "About AETHER": "Informazioni su AETHER",
   "Accent": "Accento",
-  "Alt 1–6": "Alt 1–6",
+  "Alt 1–{last}": "Alt 1–{last}",
   "Amber": "Ambra",
   "Appearance is a token layer, not a skin. Mode changes how the shell behaves; both apply instantly and persist locally.": "L’aspetto è uno strato di token, non una skin. La modalità cambia il comportamento della shell; entrambi si applicano subito e restano in locale.",
   "Begin writing. Markdown is welcome.": "Inizia a scrivere. Il Markdown è il benvenuto.",

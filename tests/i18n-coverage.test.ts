@@ -86,7 +86,7 @@ const ALLOW_IDENTICAL = new Set([
   "TICKED",
   "NOTHING",
   "Mod",
-  "Alt 1–6",
+  "Alt 1–{last}",
   "intent",
   "keys",
   "vfs://local",

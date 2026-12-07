@@ -43,7 +43,7 @@ export const es: Record<string, string> = {
   "Adopt everything": "Adoptar todo",
   "Adopted {count} file(s) from “{branch}”.": "Se adoptaron {count} archivo(s) de «{branch}».",
   "Already in {mode}.": "Ya estás en {mode}.",
-  "Alt 1–6": "Alt 1–6",
+  "Alt 1–{last}": "Alt 1–{last}",
   "Alt+P opens this board. Links close with their module.":
     "Alt+P abre este tablero. Los enlaces se cierran con su módulo.",
   "Amber": "Ámbar",

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Kernel, STATE_KEY, STATE_SCHEMA } from "../src/kernel/kernel";
 import { MemoryStore } from "../src/shared/storage";
+import { APP_DEFINITIONS } from "../src/apps/registry";
 
 function booted(store?: MemoryStore): Kernel {
   const kernel = new Kernel(store ? { storage: store } : {});
@@ -196,4 +197,14 @@ describe("Kernel", () => {
     kernel.persistNow();
     expect(JSON.parse(store.read(STATE_KEY) ?? "{}").version).toBe(1);
   });
+  it("the seeded notes name as many modules as the rail has", () => {
+    // These are files the product writes to explain itself, so a stale count is
+    // a lie in the first screen a new user reads. Adding a module must not be
+    // able to outrun them.
+    const kernel = booted();
+    const count = APP_DEFINITIONS.length;
+    expect(kernel.fs.read("/system/keymap.md")).toContain(`Alt + 1…${count}`);
+    expect(kernel.fs.read("/notes/Welcome.md")).toContain(`Alt + 1…${count}`);
+  });
 });
+

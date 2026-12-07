@@ -1,35 +1,95 @@
 # AETHER OS
 
-**A spatial, intent-driven workspace.** No floating windows, no desktop icons, no
-taskbar graveyard. One stage, one intent line, and a context rail that appears
-only when it earns the space.
+**A workspace that behaves like an operating system — in a browser tab.**
 
-Built as a real operating-system exercise: a typed kernel, a virtual filesystem,
-live module pipes, diff-based time travel, and six working modules — with **zero
-runtime dependencies**.
+No floating windows, no desktop icons, no taskbar graveyard. One stage, one
+intent line, and a rail of instruments that appears only when it earns the space —
+on top of a typed kernel, a virtual filesystem, a timeline you can scrub, and
+modules you install with the capabilities they declare.
+
+`MIT` · `zero runtime dependencies` · `TypeScript strict` · `414 unit · 116 e2e` · `English · Italiano · Español`
+
+![AETHER OS: the stage, the intent bar ranking modules, the instruments rail](docs/screenshots/02-intent-bar.png)
+
+<sub>Production build, nothing staged. [The demo (1.4 MB)](docs/screenshots/demo.gif) shows time travel, pipes and the split stage moving.</sub>
+
+## What it actually is
+
+An operating-system exercise that happens to run in a tab, built until the
+claims were true rather than until the screenshots looked right.
+
+- **A kernel, not a metaphor.** One write sink for the whole workspace, which is
+  why the audit can attribute every write to its cause, the timeline can replay
+  it, and `why` can show a chain: this line ← this rule ← this save.
+- **Time as an axis.** Every state is a diff snapshot; branches are a pointer;
+  the rail above the console *is* the timeline. Drag it and the stage is an
+  earlier moment. Fork it, compare two branches, adopt what the other one has.
+- **Queries, not folders.** `tag:#oggi state:open since:7d` is a question answered
+  by an incremental index — and a lens keeps that answer on the stage, live.
+- **Modules with a leash.** A module declares `fs:read /notes/**` and receives a
+  filtered filesystem, nothing else. Page, worker or WebAssembly; signed before
+  it runs; a catalog that shows the capability delta before an update.
+- **The tab is the whole app.** IndexedDB with optional encryption at rest, an
+  offline service worker, and one thing outside the browser: a loopback daemon
+  you start yourself, with an allowlist of binaries.
+
+## What it is not
+
+Said here so nobody has to find out later:
+
+- **Not a window manager**, not a Linux distribution, not an operating system for
+  your machine — the machine's OS keeps doing that.
+- **No account, no telemetry, no marketplace, no background sync.** What you
+  write stays in your browser profile until you export it.
+- **0.x.** Interfaces and file formats can still move; the stored envelope
+  migrates on read, and a payload from a newer version is never overwritten.
+- **Three languages are complete** (English, Italiano, Español) of the fifteen
+  planned. The picker only ever offers a language whose every string is
+  translated — `npm run i18n:audit` is the gate.
+- **Not for teams editing one document.** Conflicts are a line merge with
+  markers, not CRDT text; sharing is a signed artifact, not a live session.
+
+## Sixty seconds
 
 ```bash
-npm install
+npm install        # Node 22.12+
 npm run dev        # http://localhost:5173
-npm run verify     # typecheck + unit tests + production build + gzip budget
+npm run verify     # typecheck + unit + build + gzip budget — one command, all gates
 ```
 
-Node 22.12+ is required by Vite 8. The app targets ES2019 output and modern
-evergreen browsers (Safari 14.1+ / Chrome 80+ / Firefox 78+).
+Then try these four, in this order:
+
+| Type this | What happens |
+| --- | --- |
+| `- [ ] tetto #oggi` in any note | the line appears in **Digest** without you opening it |
+| `tag:#oggi state:open` in the intent bar | the workspace answers a query, then click a chip to learn the syntax |
+| `whatif` | a rule is replayed over the past *before* you enable it |
+| `!git status` | runs on your machine, through the bridge you started and allowed |
+
+## Where to look
+
+| If you want to… | Read |
+| --- | --- |
+| understand the shape of the codebase | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — five invariants, and where a feature goes |
+| write a module | [`docs/MODULES.md`](docs/MODULES.md) · [`docs/RECIPES.md`](docs/RECIPES.md) |
+| start from a workspace for your kind of work | [`docs/PRESETS.md`](docs/PRESETS.md) — security, research, operations, teaching |
+| know what the system notices by itself | [`docs/SENSES.md`](docs/SENSES.md) |
+| add a language | [`docs/I18N.md`](docs/I18N.md) |
+| check the security model | [`SECURITY.md`](SECURITY.md) |
+| see what is missing, and what it costs | [`ROADMAP.md`](ROADMAP.md) |
+| run the tests | [`docs/TESTING.md`](docs/TESTING.md) |
 
 ---
 
 ## See it
 
-![AETHER OS in motion: intent bar, files, time travel](docs/screenshots/demo.gif)
-
 <table>
   <tr>
-    <td><img src="docs/screenshots/02-intent-bar.png" alt="The intent bar ranking modules" width="430"></td>
     <td><img src="docs/screenshots/03-files.png" alt="Files with tree navigation and preview" width="430"></td>
+    <td><img src="docs/screenshots/05-time-travel.png" alt="Time travel over diff snapshots" width="430"></td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/05-time-travel.png" alt="Time travel over diff snapshots" width="430"></td>
+    <td><img src="docs/screenshots/04-terminal.png" alt="The terminal writing to the same tree the explorer reads" width="430"></td>
     <td><img src="docs/screenshots/07-light-paper.png" alt="Paper theme pack in light mode" width="430"></td>
   </tr>
 </table>
@@ -191,7 +251,7 @@ state persists in `localStorage` and is flushed on `pagehide`.
 | Keys | Action |
 | --- | --- |
 | `Cmd/Ctrl + K` | Focus the intent bar |
-| `Alt + 1…6` | Open or focus a module |
+| `Alt + 1…7` | Open or focus a module |
 | `Alt + M` | Cycle intent mode |
 | `Alt + P` | Open the pipeboard |
 | `Alt + T` | Open time travel |
@@ -990,7 +1050,7 @@ this automatically).
 | Spec | Asserts |
 | --- | --- |
 | `boot` | instant single-module boot, lazy chunks, persisted module + note |
-| `modules` | all six modules, one active layer, cleanup, terminal VFS commands |
+| `modules` | all seven modules, one active layer, cleanup, terminal VFS commands |
 | `pipes` | live Lab → Terminal delivery, link cleanup on module close |
 | `timeline` | edit, restore, branch from the restored state |
 | `modes-halo` | three modes, inspector visibility, caret halo, analyze, save, keyboard navigation |

@@ -222,7 +222,7 @@ export function buildChrome(
     ]),
   ]);
 
-  const empty = buildEmptyStage(actions);
+  const empty = buildEmptyStage(actions, apps.length);
   const layers = el("div", { className: "stage-layers" });
   const stage = el(
     "section",
@@ -314,7 +314,7 @@ function sessionRow(label: string, value: HTMLElement): HTMLElement {
 
 const EMPTY_STAGE_GLYPHS: Record<string, Glyph> = { notes: "notes", files: "files" };
 
-function buildEmptyStage(actions: ChromeActions): HTMLElement {
+function buildEmptyStage(actions: ChromeActions, moduleCount: number): HTMLElement {
   const open = (appId: string) => {
     const glyph = EMPTY_STAGE_GLYPHS[appId] ?? "terminal";
     const label = `${appId.slice(0, 1).toUpperCase()}${appId.slice(1)}`;
@@ -349,7 +349,8 @@ function buildEmptyStage(actions: ChromeActions): HTMLElement {
       el("kbd", { className: "kbd", text: `${modLabel()}K` }),
       el("span", { text: t("summon intent") }),
       el("span", { className: "stage-key-sep", text: "·" }),
-      el("kbd", { className: "kbd", text: t("Alt 1–6") }),
+      // Derived, not written down: adding a module must not make the hint lie.
+      el("kbd", { className: "kbd", text: t("Alt 1–{last}", { last: moduleCount }) }),
       el("span", { text: t("modules") }),
       el("span", { className: "stage-key-sep", text: "·" }),
       el("kbd", { className: "kbd", text: "?" }),
