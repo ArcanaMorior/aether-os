@@ -8,6 +8,26 @@ everywhere, in every mirror, and it can never 404.
 
 ---
 
+## 0.2.5 — 2026-12-07
+
+The release where the demo stopped lying about itself when it broke.
+
+- **A boot guardian** inlined in `index.html`: if the bundle is missing — a deploy
+  in flight, a cached page pointing at a replaced file — the tab says so in the
+  browser's language and offers Reload, instead of staying black. It is inlined
+  because it has to survive the failure it reports.
+- **Lazy chunks fail loudly.** Every overlay entry point (`pipeboard`, `time
+  travel`, `keymap`, `presets`) catches a missing chunk and notifies; the preset
+  picker renders the reason and a Reload button instead of spinning on
+  "Loading presets…" forever.
+- **The demo survives a stale page**: the entry keeps a stable name
+  (`assets/entry.js`) and `npm run deploy:pages` keeps the previous bundles in the
+  `pages` branch, so a cached page boots an older version instead of dying.
+- **Service worker cache `aether-v2`.**
+- README: section numbering fixed (19 was used twice), test counts made consistent
+  (419 unit · 120 e2e), the budget paragraph rewritten to the three questions the
+  gate actually asks.
+
 ## 0.2.4 — 2026-12-07
 
 Seven languages, and a budget gate that stops conflating two questions.
