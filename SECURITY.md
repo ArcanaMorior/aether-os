@@ -125,3 +125,18 @@ Say it plainly, because a security page that only lists wins is marketing:
 
 Open an issue with the reproduction and the impact. Please do not include
 personal data, tokens, or the contents of a real workspace.
+
+## Reporting
+
+Anything in this file that turns out to be false is a security report, and the
+most valuable kind: a capability that leaks, a bundle that verifies after being
+changed, a rule that writes outside its surface.
+
+- **Sensitive:** write to `<maintainer email>` — replace this line before
+  publishing, it is the only placeholder in the repository. Encrypt with the
+  key published on the maintainer's Codeberg profile if you want to.
+- **Not sensitive:** open an issue on Codeberg with the `security` label.
+
+Please include the AETHER version (`Settings → About`), the browser, and the
+smallest sequence that reproduces it. A failing test is the best report there
+is; a failing test *and* the fix is better.

@@ -25,9 +25,10 @@ background or language.
 ## Enforcement
 
 Maintainers may edit, hide or remove contributions that break this code, and may
-temporarily or permanently ban contributors. Reports go to the maintainers
-through GitHub's private reporting; they are read in confidence. A maintainer
-involved in an incident steps out of handling it.
+temporarily or permanently ban contributors. Reports go to a maintainer
+privately — use the contact address in [`SECURITY.md`](SECURITY.md) rather than a
+public issue — and they are read in confidence. A maintainer involved in an
+incident steps out of handling it.
 
 ## Attribution
 

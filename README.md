@@ -1032,6 +1032,11 @@ Failures keep a trace, screenshot and error context under `test-results/`.
 `npm run build` writes a static site to `dist/`. There is no server and no
 environment variable required at runtime.
 
+**Codeberg Pages** — `npm run build`, then push `dist/` to a `pages` branch of
+the same repository: Codeberg serves it at `https://<user>.codeberg.page/<repo>/`.
+Set `AETHER_BASE=/<repo>/` for that build, because the site does not live at the
+domain root.
+
 **GitHub Pages** — push the repository to GitHub, then set
 **Settings → Pages → Source: GitHub Actions**. The included
 [`pages.yml`](.github/workflows/pages.yml) builds with the repository subpath

@@ -1,0 +1,31 @@
+# Codeberg CI (Forgejo Actions).
+#
+# The gate is the same one contributors run locally: `npm run verify` —
+# typecheck, unit tests, production build, and the gzip budget. It is the whole
+# promise of the repository in one command, so CI runs nothing else by default.
+#
+# The Playwright suites are here as a commented job because they need the
+# browsers inside the runner image (`npx playwright install --with-deps` needs
+# root and a writable cache). Uncomment when your runner provides them.
+name: verify
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: docker
+    container:
+      image: node:22-bookworm
+    steps:
+      # Pinned by commit, like the mirrors in .github/workflows: a moving tag is
+      # a supply-chain decision, not a maintenance convenience.
+      - uses: https://code.forgejo.org/actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Install
+        run: npm ci
+      - name: Typecheck, unit tests, build, budget
+        run: npm run verify
+      - name: i18n audit (every registered language complete)
+        run: npm run i18n:audit
