@@ -9,6 +9,10 @@ modules you install with the capabilities they declare.
 
 `AGPL-3.0` · `zero runtime dependencies` · `TypeScript strict` · `419 unit · 120 e2e` · `7 languages`
 
+> **This repository has a mirror on GitHub** (`github.com/ArcanaMorior/aether-os`).
+> Development, issues and releases live on Codeberg; the mirror exists so the code
+> stays reachable when the forge does not.
+
 ### ▶ [Open it — nothing to install](https://arcana_morior.codeberg.page/aether-os/)
 
 That link is the real thing: the production build, running the same code as this
