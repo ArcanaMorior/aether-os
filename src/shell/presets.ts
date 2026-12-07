@@ -205,15 +205,42 @@ export function openPresets(kernel: Kernel, options: { focus?: string } = {}): v
   openModal(dialog);
   closeBtn.focus();
 
-  void loadAllPresets().then((presets) => {
-    clear(body);
-    for (const preset of presets) {
-      body.append(presetCard(kernel, preset, preset.id === focusId));
-    }
-    // The bar can be typed in while the chunks fly: re-assert focus once the
-    // review of a focused card has rendered.
-    if (focusId) body.querySelector<HTMLElement>(".preset-card")?.focus();
-  });
+  void loadAllPresets()
+    .then((presets) => {
+      clear(body);
+      for (const preset of presets) {
+        body.append(presetCard(kernel, preset, preset.id === focusId));
+      }
+      // The bar can be typed in while the chunks fly: re-assert focus once the
+      // review of a focused card has rendered.
+      if (focusId) body.querySelector<HTMLElement>(".preset-card")?.focus();
+    })
+    .catch((error: unknown) => {
+      // A lazy chunk can disappear: after a deploy, a service worker may still
+      // serve the previous index while the old chunk is gone from the branch.
+      // Without this the dialog would sit on "Loading presets…" forever, which
+      // is indistinguishable from a broken feature.
+      clear(body);
+      body.append(
+        el("div", { className: "presets-failed" }, [
+          el("p", { className: "presets-failed-title", text: t("The presets could not be loaded.") }),
+          el("p", {
+            className: "presets-failed-hint",
+            text: t("This usually means the app updated in another tab. Reload to pick up the new version."),
+          }),
+          el("p", { className: "presets-failed-detail mono", text: String((error as Error)?.message ?? error) }),
+          (() => {
+            const button = el("button", {
+              className: "btn",
+              text: t("Reload"),
+              attrs: { type: "button", "data-role": "presets-reload" },
+            });
+            button.addEventListener("click", () => window.location.reload());
+            return button;
+          })(),
+        ]),
+      );
+    });
 }
 
 /** Re-exported for the first screen, which applies a preset it just listed. */

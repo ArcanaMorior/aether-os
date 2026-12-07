@@ -106,6 +106,7 @@ export function openKeymap(wiring: CommandWiring): void {
   void openKeymapLazy({
     shortcuts: wiring.shortcuts.list().filter((binding) => !binding.hidden),
     apps: wiring.kernel.listApps(),
+    notify: (message) => wiring.kernel.notify(message, "error"),
   });
 }
 

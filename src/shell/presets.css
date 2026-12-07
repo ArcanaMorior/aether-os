@@ -207,3 +207,39 @@
     transition: none;
   }
 }
+
+/* Failure state: a lazy chunk that is gone after a deploy. It must look like a
+   problem with a way out, not like an empty list. */
+.presets-failed {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: var(--border) solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.presets-failed-title {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.presets-failed-hint {
+  margin: 0;
+  max-width: 60ch;
+  color: var(--ink-2);
+  font-size: var(--text-2xs);
+  line-height: var(--leading);
+}
+
+.presets-failed-detail {
+  margin: 0;
+  color: var(--ink-3);
+  font-size: var(--text-2xs);
+  overflow-wrap: anywhere;
+}
+
+.presets-failed .btn {
+  justify-self: start;
+}

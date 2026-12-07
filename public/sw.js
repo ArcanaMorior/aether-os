@@ -7,7 +7,12 @@
  * Vite renames on every build.
  */
 
-const VERSION = "aether-v1";
+/**
+ * Bump this whenever a deploy can leave a cached `index.html` pointing at chunks
+ * that no longer exist on the server: `activate` deletes every cache with another
+ * name, so the next load starts from the network.
+ */
+const VERSION = "aether-v2";
 const SHELL = ["", "index.html", "manifest.webmanifest", "favicon.png", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"];
 // A worker whose scope cannot be parsed is useless, but it must fail by
 // doing nothing rather than by throwing on every event.

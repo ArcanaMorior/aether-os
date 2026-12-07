@@ -978,4 +978,9 @@ export const fr: Record<string, string> = {
   "Create a note under /runbooks/incidents with #sev1 and the workspace notifies you.":
     "Créez une note sous /runbooks/incidents avec #sev1 : l'espace de travail vous prévient.",
   "Course and teaching": "Cours et enseignement",
+  "The presets could not be loaded.": "Impossible de charger les presets.",
+  "This usually means the app updated in another tab. Reload to pick up the new version.": "Cela veut souvent dire que l’application s’est mise à jour dans un autre onglet. Rechargez pour prendre la nouvelle version.",
+  "Reload": "Recharger",
+  "{name} could not be opened: the app may have updated in another tab. Reload the page.": "Impossible d’ouvrir {name} : l’application s’est peut-être mise à jour dans un autre onglet. Rechargez la page.",
+  "Presets": "Presets",
 };

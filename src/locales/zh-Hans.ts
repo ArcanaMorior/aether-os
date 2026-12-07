@@ -818,4 +818,9 @@ export const zhHans: Record<string, string> = {
   "Deploy and incident runbooks with a rule that speaks when a sev-one note is opened, a timeline you can write in real time, and the bridge for real commands.": "部署与事故 runbook，含一条在打开 sev-one 笔记时开口的规则、一条可以实时书写的时间线，以及用于真实命令的 bridge。",
   "Create a note under /runbooks/incidents with #sev1 and the workspace notifies you.": "在 /runbooks/incidents 下创建一条带 #sev1 的笔记，工作区就会通知你。",
   "Course and teaching": "课程与教学",
+  "The presets could not be loaded.": "无法载入 preset。",
+  "This usually means the app updated in another tab. Reload to pick up the new version.": "这通常意味着应用在另一个标签页里更新了。重新加载以取得新版本。",
+  "Reload": "重新加载",
+  "{name} could not be opened: the app may have updated in another tab. Reload the page.": "无法打开 {name}：应用可能已在另一个标签页更新。请重新加载页面。",
+  "Presets": "预设",
 };

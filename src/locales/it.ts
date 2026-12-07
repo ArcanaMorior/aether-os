@@ -961,4 +961,9 @@ export const it: Record<string, string> = {
   "The bundle's signature does not match its contents.": "La firma del bundle non corrisponde al suo contenuto.",
   "Verified and signed by {fingerprint}: {origin}, {files} file(s). Run the command again within 30 s to replace this workspace.": "Verificato e firmato da {fingerprint}: {origin}, {files} file. Esegui di nuovo il comando entro 30 s per sostituire questo workspace.",
   "Verified, but unsigned: {origin}, {files} file(s). Run the command again within 30 s to replace this workspace.": "Verificato ma non firmato: {origin}, {files} file. Esegui di nuovo il comando entro 30 s per sostituire questo workspace.",
+  "The presets could not be loaded.": "Impossibile caricare i preset.",
+  "This usually means the app updated in another tab. Reload to pick up the new version.": "Di solito significa che l’app si è aggiornata in un’altra scheda. Ricarica per prendere la nuova versione.",
+  "Reload": "Ricarica",
+  "{name} could not be opened: the app may have updated in another tab. Reload the page.": "Impossibile aprire {name}: forse l’app si è aggiornata in un’altra scheda. Ricarica la pagina.",
+  "Presets": "Preset",
 };

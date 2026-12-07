@@ -993,4 +993,9 @@ export const ru: Record<string, string> = {
   "Create a note under /runbooks/incidents with #sev1 and the workspace notifies you.":
     "Создай заметку в /runbooks/incidents с #sev1 — пространство тебя предупредит.",
   "Course and teaching": "Курс и преподавание",
+  "The presets could not be loaded.": "Не удалось загрузить пресеты.",
+  "This usually means the app updated in another tab. Reload to pick up the new version.": "Обычно это значит, что приложение обновилось в другой вкладке. Перезагрузи, чтобы получить новую версию.",
+  "Reload": "Перезагрузить",
+  "{name} could not be opened: the app may have updated in another tab. Reload the page.": "Не удалось открыть {name}: возможно, приложение обновилось в другой вкладке. Перезагрузи страницу.",
+  "Presets": "Пресеты",
 };
