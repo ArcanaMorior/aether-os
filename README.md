@@ -1116,10 +1116,20 @@ Failures keep a trace, screenshot and error context under `test-results/`.
 `npm run build` writes a static site to `dist/`. There is no server and no
 environment variable required at runtime.
 
-**Codeberg Pages** — `npm run build`, then push `dist/` to a `pages` branch of
-the same repository: Codeberg serves it at `https://<user>.codeberg.page/<repo>/`.
-Set `AETHER_BASE=/<repo>/` for that build, because the site does not live at the
-domain root.
+**Codeberg Pages** — `npm run deploy:pages -- --push` publishes the demo. It builds
+with `AETHER_BASE=/<repo>/`, merges the output into a `pages` branch of the same
+repository, and **keeps the previous bundles**. Two decisions make a stale page boot
+an older version instead of dying:
+
+- the entry keeps a **stable name** (`assets/entry.js`; see `vite.config.ts`), so a
+  cached page always finds an entry that exists;
+- the branch **accumulates** hashed chunks instead of replacing them, so that entry
+  still finds *its* chunks. The script warns above 6 MB; prune the oldest ones by
+  hand when it does.
+
+This is not tidiness, it is the fix for the black screen: the host serves
+`index.html` with `max-age=60, stale-while-revalidate=3600`, so for up to an hour a
+visitor can load a page that references a bundle a newer deploy removed.
 
 **GitHub Pages** — push the repository to GitHub, then set
 **Settings → Pages → Source: GitHub Actions**. The included

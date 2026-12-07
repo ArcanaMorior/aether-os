@@ -38,7 +38,11 @@ const limits = {
   // 51: the language registry and the plural rules. `t()` is called from every
   // module synchronously, so the table of languages and `Intl.PluralRules` cannot
   // be lazy; the dictionaries themselves remain one lazy chunk per language.
-  entryJs: 51,
+  // 52: failure reporting on the hot path. Every lazy overlay entry point now
+  // catches a missing chunk and notifies, and the preset picker renders a state
+  // with the reason instead of spinning. That code runs before anything else and
+  // cannot be lazy itself; the alternative was silence, which cost more.
+  entryJs: 52,
   entryCss: 14,
   // moduleJs / localeJs are lazy chunks: fetched when a surface is used, and
   // never on the first paint.
@@ -72,7 +76,9 @@ const rows = files
     const raw = statSync(path).size;
     const gzip = gzipSync(readFileSync(path)).length;
     const kind = file.endsWith(".css") ? "css" : "js";
-    const entry = file.startsWith("index-");
+    // The entry keeps a stable name (see vite.config.ts); its stylesheet keeps the
+    // "index-" prefix, so both spellings mean "hot path".
+    const entry = file === "entry.js" || file.startsWith("index-");
     // Locale dictionaries are lazy chunks with their own ceiling. Adding a
     // language means adding its tag here too — `tests/i18n-coverage.test.ts`
     // is what proves the language itself is complete.

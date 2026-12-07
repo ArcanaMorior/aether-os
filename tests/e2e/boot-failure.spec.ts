@@ -14,7 +14,7 @@ test("a page whose bundle is gone says so instead of staying black", async ({ pa
     ignore: [/Failed to load resource/i, /net::ERR_FAILED/i, /script failed/i],
   });
 
-  await page.route("**/assets/index-*.js", (route) => route.abort());
+  await page.route("**/assets/entry.js", (route) => route.abort());
   await page.goto("/");
 
   const panel = page.locator("#aether-boot-report");

@@ -28,7 +28,8 @@
     "test:e2e:webkit": "playwright test --project=webkit",
     "i18n:audit": "vitest run tests/i18n-coverage.test.ts --reporter=verbose",
     "publish:check": "node scripts/publish-check.mjs",
-    "hooks:install": "git config core.hooksPath .githooks && echo \"hooks enabled (.githooks)\""
+    "hooks:install": "git config core.hooksPath .githooks && echo \"hooks enabled (.githooks)\"",
+    "deploy:pages": "node scripts/deploy-pages.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
