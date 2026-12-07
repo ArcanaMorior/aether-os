@@ -955,4 +955,10 @@ export const it: Record<string, string> = {
   "Could not restore: {error}": "Ripristino non riuscito: {error}",
   "Recovered {path}": "Recuperato {path}",
   "A note asked to watch “{query}”, but there is no room for another lens.": "Una nota ha chiesto di osservare “{query}”, ma non c’è posto per un’altra lens.",
+
+  // Bundle signatures
+  "signed by {fingerprint}": "firmato da {fingerprint}",
+  "The bundle's signature does not match its contents.": "La firma del bundle non corrisponde al suo contenuto.",
+  "Verified and signed by {fingerprint}: {origin}, {files} file(s). Run the command again within 30 s to replace this workspace.": "Verificato e firmato da {fingerprint}: {origin}, {files} file. Esegui di nuovo il comando entro 30 s per sostituire questo workspace.",
+  "Verified, but unsigned: {origin}, {files} file(s). Run the command again within 30 s to replace this workspace.": "Verificato ma non firmato: {origin}, {files} file. Esegui di nuovo il comando entro 30 s per sostituire questo workspace.",
 };

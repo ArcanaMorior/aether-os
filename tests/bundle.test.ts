@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BUNDLE_FORMAT, bundleFileName, canonicalJson, createBundle, readBundle } from "../src/kernel/bundle";
+import { loadDeviceKey } from "../src/kernel/device-key";
+import { MemoryStore } from "../src/shared/storage";
 
 const state = {
   version: 1,
@@ -72,5 +74,87 @@ describe("workspace bundles", () => {
     const name = bundleFileName({ id: "x", name: "Giulia's MacBook" }, Date.UTC(2026, 0, 2, 3, 4, 5));
     expect(name).toBe("giulia-s-macbook-2026-01-02-03-04-05.aether.json");
     expect(bundleFileName({ id: "x", name: "???" })).toMatch(/^aether-/);
+  });
+
+  it("signs the payload with the device key, and verifies it on open", async () => {
+    const store = new MemoryStore();
+    const key = await loadDeviceKey(store);
+    const raw = await createBundle({
+      state,
+      identity,
+      appVersion: "0.2.0",
+      signer: async (payload) => ({
+        key: key.publicJwk,
+        sig: await key.sign(payload),
+        fingerprint: key.fingerprint,
+      }),
+    });
+    const parsed = JSON.parse(raw);
+    expect(parsed.manifest.signature.alg).toBe("ES256");
+    expect(parsed.manifest.signature.fingerprint).toBe(key.fingerprint);
+
+    const read = await readBundle(raw);
+    expect(read.ok).toBe(true);
+    if (!read.ok) return;
+    expect(read.signed).toBe(true);
+    expect(read.fingerprint).toBe(key.fingerprint);
+  });
+
+  it("keeps the same key across loads, so a fingerprint means something", async () => {
+    const store = new MemoryStore();
+    const first = await loadDeviceKey(store);
+    const second = await loadDeviceKey(store);
+    expect(second.fingerprint).toBe(first.fingerprint);
+    expect(second.publicJwk).toEqual(first.publicJwk);
+  });
+
+  it("reads an unsigned bundle, and says so instead of pretending", async () => {
+    const raw = await createBundle({ state, identity, appVersion: "0.2.0" });
+    const read = await readBundle(raw);
+    expect(read.ok).toBe(true);
+    if (!read.ok) return;
+    expect(read.signed).toBe(false);
+    expect(read.fingerprint).toBeUndefined();
+  });
+
+  it("refuses a bundle whose signature was replayed onto other contents", async () => {
+    const store = new MemoryStore();
+    const key = await loadDeviceKey(store);
+    const raw = await createBundle({
+      state,
+      identity,
+      appVersion: "0.2.0",
+      signer: async (payload) => ({
+        key: key.publicJwk,
+        sig: await key.sign(payload),
+        fingerprint: key.fingerprint,
+      }),
+    });
+    const parsed = JSON.parse(raw);
+    // Someone edits the workspace, then recomputes the digest to match — the
+    // digest check passes, the signature is the thing that catches it.
+    parsed.state.settings.theme = "light";
+    const { digestOf } = await import("../src/kernel/bundle");
+    parsed.manifest.digest = await digestOf(canonicalJson(parsed.state));
+
+    const read = await readBundle(JSON.stringify(parsed));
+    expect(read.ok).toBe(false);
+    if (read.ok) return;
+    expect(read.reason).toBe("signature");
+  });
+
+  it("refuses a malformed signature instead of ignoring it", async () => {
+    const store = new MemoryStore();
+    const key = await loadDeviceKey(store);
+    const raw = await createBundle({
+      state,
+      identity,
+      appVersion: "0.2.0",
+      signer: async () => ({ key: key.publicJwk, sig: "not-a-signature", fingerprint: key.fingerprint }),
+    });
+    const read = await readBundle(raw);
+    expect(read.ok).toBe(false);
+    if (read.ok) return;
+    expect(read.reason).toBe("signature");
   });
 });

@@ -318,11 +318,14 @@ export function registerIntents(wiring: CommandWiring): void {
     priority: 9,
     run: () => {
       void (async () => {
-        const [{ createBundle, bundleFileName }, { loadIdentity }, { saveTextToDisk }] = await Promise.all([
-          import("@/kernel/bundle"),
-          import("@/kernel/identity"),
-          import("@/design/disk"),
-        ]);
+        const [{ createBundle, bundleFileName }, { loadIdentity }, { loadDeviceKey }, { saveTextToDisk }] =
+          await Promise.all([
+            import("@/kernel/bundle"),
+            import("@/kernel/identity"),
+            import("@/kernel/device-key"),
+            import("@/design/disk"),
+          ]);
+        const deviceKey = await loadDeviceKey(browserStore());
         const identity = loadIdentity(browserStore());
         const recent = kernel.history
           .timeline()
@@ -334,10 +337,16 @@ export function registerIntents(wiring: CommandWiring): void {
           appVersion: AETHER_VERSION,
           label: t("Workspace"),
           recent,
+          signer: async (payload) => ({
+            key: deviceKey.publicJwk,
+            sig: await deviceKey.sign(payload),
+            fingerprint: deviceKey.fingerprint,
+          }),
         });
         const outcome = await saveTextToDisk(bundleFileName(identity), bundle);
-        if (outcome === "saved") kernel.notify(t("Bundle saved to disk."), "success");
-        if (outcome === "downloaded") kernel.notify(t("Bundle downloaded."), "success");
+        const signedNote = t("signed by {fingerprint}", { fingerprint: deviceKey.fingerprint });
+        if (outcome === "saved") kernel.notify(`${t("Bundle saved to disk.")} ${signedNote}`, "success");
+        if (outcome === "downloaded") kernel.notify(`${t("Bundle downloaded.")} ${signedNote}`, "success");
         if (outcome === "failed") kernel.notify(t("Could not write the bundle."), "error");
       })();
     },
@@ -386,6 +395,7 @@ export function registerIntents(wiring: CommandWiring): void {
             version: t("The bundle was written by a newer AETHER."),
             digest: t("The bundle changed after it was signed."),
             size: t("The bundle is too large."),
+            signature: t("The bundle's signature does not match its contents."),
           };
           kernel.notify(reasons[read.reason], "error");
           return;
@@ -400,11 +410,17 @@ export function registerIntents(wiring: CommandWiring): void {
           at: Date.now(),
         };
         kernel.notify(
-          t("Verified: {origin}, {files} file(s). Run the command again within 30 s to replace this workspace.", {
-            origin: manifest.origin.name,
-            files: manifest.counts.files,
-          }),
-          "info",
+          read.signed
+            ? t("Verified and signed by {fingerprint}: {origin}, {files} file(s). Run the command again within 30 s to replace this workspace.", {
+                fingerprint: read.fingerprint ?? "?",
+                origin: manifest.origin.name,
+                files: manifest.counts.files,
+              })
+            : t("Verified, but unsigned: {origin}, {files} file(s). Run the command again within 30 s to replace this workspace.", {
+                origin: manifest.origin.name,
+                files: manifest.counts.files,
+              }),
+          read.signed ? "info" : "warn",
         );
       })();
     },

@@ -968,4 +968,10 @@ export const es: Record<string, string> = {
   "Last 7 days": "Últimos 7 días",
   "Under /notes": "Bajo /notes",
   "Tagged oggi": "Con etiqueta oggi",
+
+  // Bundle signatures
+  "signed by {fingerprint}": "firmado por {fingerprint}",
+  "The bundle's signature does not match its contents.": "La firma del bundle no coincide con su contenido.",
+  "Verified and signed by {fingerprint}: {origin}, {files} file(s). Run the command again within 30 s to replace this workspace.": "Verificado y firmado por {fingerprint}: {origin}, {files} archivo(s). Ejecuta el comando otra vez en 30 s para reemplazar este espacio de trabajo.",
+  "Verified, but unsigned: {origin}, {files} file(s). Run the command again within 30 s to replace this workspace.": "Verificado pero sin firma: {origin}, {files} archivo(s). Ejecuta el comando otra vez en 30 s para reemplazar este espacio de trabajo.",
 };

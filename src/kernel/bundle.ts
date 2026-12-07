@@ -11,6 +11,8 @@
  * recent changes as provenance, and the receiver's own timeline starts fresh.
  */
 
+import { verifyModule, type PublicKeyJwk } from "./signing";
+
 export const BUNDLE_FORMAT = "aether.bundle/1";
 const MAX_BUNDLE_BYTES = 8_000_000;
 
@@ -27,6 +29,21 @@ export interface BundleOrigin extends DeviceIdentity {
   createdAt: number;
 }
 
+/**
+ * Who produced the bundle. The digest proves the bytes were not changed; this
+ * proves which key signed them, so a receiver can compare the fingerprint with
+ * the one they were given out of band.
+ */
+export interface BundleSignature {
+  alg: "ES256";
+  /** The signer's public key, embedded so the check is self-contained. */
+  key: PublicKeyJwk;
+  /** base64 ECDSA P-256 signature over the canonical payload. */
+  sig: string;
+  /** Short, comparable identity of `key`. */
+  fingerprint: string;
+}
+
 export interface BundleManifest {
   format: typeof BUNDLE_FORMAT;
   createdAt: number;
@@ -35,6 +52,8 @@ export interface BundleManifest {
   /** What the sender was working on, and the labels of the last few changes. */
   provenance: { label: string; recent: string[] };
   digest: string;
+  /** Absent on artifacts exported before signing existed, and by older builds. */
+  signature?: BundleSignature;
 }
 
 export interface Bundle {
@@ -43,8 +62,8 @@ export interface Bundle {
 }
 
 export type BundleRead =
-  | { ok: true; bundle: Bundle }
-  | { ok: false; reason: "json" | "shape" | "version" | "digest" | "size" };
+  | { ok: true; bundle: Bundle; signed: boolean; fingerprint?: string }
+  | { ok: false; reason: "json" | "shape" | "version" | "digest" | "size" | "signature" };
 
 /** Key-sorted JSON, so the digest does not depend on property order. */
 export function canonicalJson(value: JsonValue): string {
@@ -89,6 +108,12 @@ export interface CreateBundleInput {
   appVersion: string;
   label?: string;
   recent?: string[];
+  /**
+   * Signs the canonical payload. Optional on purpose: the kernel does not know
+   * where a key lives, and a bundle without a signature is still a valid,
+   * digest-verified artifact — it simply cannot say who made it.
+   */
+  signer?: (payload: string) => Promise<{ key: PublicKeyJwk; sig: string; fingerprint: string }>;
 }
 
 export async function createBundle(input: CreateBundleInput): Promise<string> {
@@ -106,6 +131,10 @@ export async function createBundle(input: CreateBundleInput): Promise<string> {
     provenance: { label: input.label ?? "Workspace", recent: (input.recent ?? []).slice(0, 8) },
     digest: await digestOf(payload),
   };
+  if (input.signer) {
+    const signed = await input.signer(payload);
+    manifest.signature = { alg: "ES256", ...signed };
+  }
   const bundle: Bundle = { manifest, state: JSON.parse(payload) };
   return JSON.stringify(bundle, null, 2);
 }
@@ -142,9 +171,29 @@ export async function readBundle(raw: string): Promise<BundleRead> {
   if (!isString(manifest.digest)) return { ok: false, reason: "shape" };
 
   const state = parsed.state as JsonValue;
-  const digest = await digestOf(canonicalJson(state));
+  const payload = canonicalJson(state);
+  const digest = await digestOf(payload);
   if (digest !== manifest.digest) return { ok: false, reason: "digest" };
-  return { ok: true, bundle: { manifest: manifest as unknown as BundleManifest, state } };
+
+  const signature = manifest.signature;
+  if (signature === undefined) {
+    // A valid artifact that cannot claim an author. Saying so is the point.
+    return { ok: true, bundle: { manifest: manifest as unknown as BundleManifest, state }, signed: false };
+  }
+  if (!isRecord(signature) || !isString(signature.sig) || !isRecord(signature.key)) {
+    return { ok: false, reason: "signature" };
+  }
+  const verified = await verifyModule(payload, {
+    key: signature.key as unknown as PublicKeyJwk,
+    sig: signature.sig,
+  });
+  if (!verified.ok) return { ok: false, reason: "signature" };
+  return {
+    ok: true,
+    bundle: { manifest: manifest as unknown as BundleManifest, state },
+    signed: true,
+    fingerprint: verified.fingerprint ?? "",
+  };
 }
 
 /** A stable, filesystem-safe name for the exported artifact. */
