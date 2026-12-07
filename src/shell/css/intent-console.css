@@ -4,6 +4,9 @@
   position: relative;
   z-index: 20;
   display: grid;
+  /* 700, not 760: at 1280 px the side columns were starved and the kernel line
+     truncated its last datum ("02 MOD · 12 NODES · 3.6 K…"). The bar loses 60 px
+ */
   grid-template-columns: minmax(0, 1fr) minmax(0, 760px) minmax(0, 1fr);
   align-items: center;
   gap: var(--space-4);
@@ -20,6 +23,14 @@
   overflow: hidden;
 }
 
+.console-meta .micro {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .console-led {
   width: 5px;
   height: 5px;
@@ -27,7 +38,16 @@
   background: var(--ok);
 }
 
+@media (max-width: 1366px) {
+  .console {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 640px) minmax(0, 1fr);
+  }
+}
+
 .console-stats {
+  /* The numbers are data: they never shrink. When the row is tight the
+     decorative "KERNEL ONLINE" label ellipsises instead. */
+  flex: 0 0 auto;
   overflow: hidden;
   color: var(--ink-3);
   font-size: 8px;
@@ -127,6 +147,11 @@
   right: 0;
   bottom: calc(100% + var(--space-2));
   left: 0;
+  /* The panel hangs from the bar but is not limited by it: the five chips and
+     the result rows are content and deserve the width. Clamped to the viewport,
+     centred by auto margins (no transform — the rise animation owns that). */
+  width: max(100%, min(800px, calc(100vw - 2 * var(--space-4))));
+  margin-inline: auto;
   z-index: var(--z-palette);
   display: flex;
   flex-direction: column;
