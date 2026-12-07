@@ -64,3 +64,27 @@ test("a second language is complete, not partial", async ({ page }) => {
   await expect(page.locator(".settings-app")).toBeVisible();
   assertNoErrors();
 });
+
+test("a script with matras is readable, not squeezed", async ({ page }) => {
+  const assertNoErrors = errorGuard(page);
+  await gotoApp(page);
+  await runIntent(page, "open settings");
+
+  await page.locator(".segment").filter({ hasText: "हिन्दी" }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "hi");
+  await expect(page.locator(".rail")).toHaveAttribute("aria-label", "मॉड्यूल");
+
+  // Devanagari: the micro label keeps its line box and drops the Latin uppercase
+  // treatment, which has no meaning in a caseless script.
+  const label = await page.locator(".micro").first().evaluate((node) => {
+    const style = getComputedStyle(node);
+    return {
+      lineHeight: Number.parseFloat(style.lineHeight),
+      fontSize: Number.parseFloat(style.fontSize),
+      transform: style.textTransform,
+    };
+  });
+  expect(label.lineHeight).toBeGreaterThan(label.fontSize * 1.3);
+  expect(label.transform).toBe("none");
+  assertNoErrors();
+});

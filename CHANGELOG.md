@@ -8,6 +8,19 @@ everywhere, in every mirror, and it can never 404.
 
 ---
 
+## 0.2.6 — 2026-12-07
+
+- **हिन्दी (Hindi)**: complete, 829 strings. Devanagari brought two changes the
+  other six languages never needed: `:lang(hi) .micro` gets a taller line box and
+  drops the Latin uppercase/tracking treatment (it is a caseless script with matras
+  above and below the baseline), and the gate now covers module names and taglines —
+  which reach `t()` through a variable and were silently untranslated in six of the
+  seven languages. The rail said "Modules" in a Hindi session; now it says मॉड्यूल.
+- **The browser-language map is derived from the registry.** It was hand-written and
+  had drifted both ways: it knew languages that are not shipped (a Dutch browser was
+  told the locale was `nl` while the dictionary was English) and forgot one that is
+  (`hi` resolved to English). Two tests now pin the property.
+
 ## 0.2.5 — 2026-12-07
 
 The release where the demo stopped lying about itself when it broke.

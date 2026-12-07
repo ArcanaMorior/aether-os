@@ -998,4 +998,16 @@ export const ru: Record<string, string> = {
   "Reload": "Перезагрузить",
   "{name} could not be opened: the app may have updated in another tab. Reload the page.": "Не удалось открыть {name}: возможно, приложение обновилось в другой вкладке. Перезагрузи страницу.",
   "Presets": "Пресеты",
+
+  // Module names and taglines (they reach t() through the registry).
+  "Markdown notes over the virtual filesystem": "Markdown-заметки поверх виртуальной файловой системы",
+  "Explore and manage the workspace tree": "Просматривай и управляй деревом рабочего пространства",
+  "Monitor": "Монитор",
+  "Live processes, frame timing and bus telemetry": "Живые процессы, время кадра и телеметрия шины",
+  "Terminal": "Терминал",
+  "A real shell over the AETHER file system": "Настоящая оболочка поверх файловой системы AETHER",
+  "Settings": "Настройки",
+  "Appearance, workspace and system information": "Оформление, рабочее пространство и сведения о системе",
+  "A commented reference module for building extensions": "Комментированный эталонный модуль для создания расширений",
+  "Every task in the workspace, ticked where it is read.": "Каждая задача рабочего пространства, отмечаемая там, где её читают.",
 };

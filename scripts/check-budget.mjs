@@ -82,7 +82,7 @@ const rows = files
     // Locale dictionaries are lazy chunks with their own ceiling. Adding a
     // language means adding its tag here too — `tests/i18n-coverage.test.ts`
     // is what proves the language itself is complete.
-    const locale = /^(en|it|es|fr|de|pt-BR|nl|pl|ru|tr|zh-Hans)-[\w-]+\.js$/.test(file);
+    const locale = /^(en|it|es|fr|de|pt-BR|nl|pl|ru|tr|zh-Hans|hi)-[\w-]+\.js$/.test(file);
     return { file, kind, entry, locale, raw, gzip };
   })
   .sort((a, b) => a.kind.localeCompare(b.kind) || b.gzip - a.gzip);

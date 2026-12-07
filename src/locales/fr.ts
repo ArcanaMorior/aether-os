@@ -983,4 +983,16 @@ export const fr: Record<string, string> = {
   "Reload": "Recharger",
   "{name} could not be opened: the app may have updated in another tab. Reload the page.": "Impossible d’ouvrir {name} : l’application s’est peut-être mise à jour dans un autre onglet. Rechargez la page.",
   "Presets": "Presets",
+
+  // Module names and taglines (they reach t() through the registry).
+  "Markdown notes over the virtual filesystem": "Notes markdown sur le système de fichiers virtuel",
+  "Explore and manage the workspace tree": "Explorer et gérer l’arborescence de l’espace de travail",
+  "Monitor": "Moniteur",
+  "Live processes, frame timing and bus telemetry": "Processus en direct, temps de trame et télémétrie du bus",
+  "Terminal": "Terminal",
+  "A real shell over the AETHER file system": "Un vrai shell sur le système de fichiers d’AETHER",
+  "Settings": "Réglages",
+  "Appearance, workspace and system information": "Apparence, espace de travail et informations système",
+  "A commented reference module for building extensions": "Un module de référence commenté pour créer des extensions",
+  "Every task in the workspace, ticked where it is read.": "Chaque tâche de l’espace de travail, cochée là où elle se lit.",
 };

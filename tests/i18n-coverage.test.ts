@@ -12,6 +12,7 @@ import {
 } from "../src/shared/i18n";
 import { loadAllPresets } from "../src/kernel/presets";
 import { QUERY_CHIPS } from "../src/shell/query-chips";
+import { APP_DEFINITIONS } from "../src/apps/registry";
 
 /**
  * The i18n gate: the whole promise of "pick a language and everything is in it".
@@ -68,6 +69,13 @@ async function indirectStrings(): Promise<Set<string>> {
     out.add(preset.firstMove);
   }
   for (const chip of QUERY_CHIPS) out.add(chip.label);
+  // Module names and taglines are passed to `t()` through a variable too — the
+  // rail showed "Modules" in English in a Hindi session because the gate only
+  // looked at literals.
+  for (const app of APP_DEFINITIONS) {
+    out.add(app.name);
+    out.add(app.tagline);
+  }
   return out;
 }
 
@@ -231,5 +239,26 @@ describe("i18n audit", () => {
   it("the fallback stays honest: an unknown string passes through", async () => {
     const { t } = await import("../src/shared/i18n");
     expect(t("A string no locale knows")).toBe("A string no locale knows");
+  });
+});
+
+describe("browser language resolution", () => {
+  it("resolves every registered language from the browser tag and its base", async () => {
+    const { matchLocale, LOCALES: registry } = await import("../src/shared/i18n");
+    for (const meta of registry) {
+      expect(matchLocale(meta.tag), meta.tag).toBe(meta.id);
+      expect(matchLocale(`${meta.tag}-XX`), `${meta.tag}-XX`).toBe(meta.id);
+      const base = meta.tag.split("-")[0] ?? meta.tag;
+      expect(matchLocale(base), base).toBe(meta.id);
+    }
+  });
+
+  it("falls back to English for a language that is not shipped", async () => {
+    const { matchLocale } = await import("../src/shared/i18n");
+    // A Dutch or Japanese browser must get English — not a locale id with no
+    // dictionary, which would label the page with a language it does not show.
+    for (const tag of ["nl-NL", "pl-PL", "tr-TR", "ja-JP", "ko-KR", "xx"]) {
+      expect(matchLocale(tag), tag).toBe("en");
+    }
   });
 });

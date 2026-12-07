@@ -32,7 +32,8 @@ export type LocaleId =
   | "pl"
   | "ru"
   | "tr"
-  | "zh-Hans";
+  | "zh-Hans"
+  | "hi";
 
 export type LocaleSetting = LocaleId | "system";
 
@@ -68,6 +69,7 @@ export const LOCALES: ReadonlyArray<LocaleMeta> = [
   { id: "de", label: "Deutsch", english: "German", tag: "de", reviewed: false },
   { id: "ru", label: "Русский", english: "Russian", tag: "ru", reviewed: false },
   { id: "zh-Hans", label: "简体中文", english: "Chinese (Simplified)", tag: "zh-Hans", reviewed: false },
+  { id: "hi", label: "हिन्दी", english: "Hindi", tag: "hi", reviewed: false },
 ];
 
 /** Native names in the selector; "Automatic" is the only translated row. */
@@ -89,6 +91,7 @@ const LOADERS: Partial<Record<LocaleId, () => Promise<Record<string, string>>>> 
   de: () => import("@/locales/de").then((module) => module.de),
   ru: () => import("@/locales/ru").then((module) => module.ru),
   "zh-Hans": () => import("@/locales/zh-Hans").then((module) => module.zhHans),
+  hi: () => import("@/locales/hi").then((module) => module.hi),
 };
 
 /** Whether a language has a chunk to fetch. The audit requires it for all. */
@@ -98,21 +101,18 @@ export function hasLoader(locale: LocaleId): boolean {
 
 const DICTIONARIES: Partial<Record<LocaleId, Record<string, string>>> = { en: {} };
 
-const BASE_TAGS = new Map<string, LocaleId>([
-  ["en", "en"],
-  ["it", "it"],
-  ["es", "es"],
-  ["fr", "fr"],
-  ["de", "de"],
-  ["nl", "nl"],
-  ["pl", "pl"],
-  ["ru", "ru"],
-  ["tr", "tr"],
-  // Traditional Chinese is not shipped yet; Simplified is the honest fallback of
-  // the two, and it is still Chinese rather than English.
-  ["zh", "zh-Hans"],
-  ["ru", "ru"],
-]);
+/**
+ * Browser language → registered locale. Derived from `LOCALES` on purpose: a
+ * hand-written map drifts, and it did — it knew languages that are not shipped
+ * (a Dutch browser was told the locale was `nl` while the dictionary was English)
+ * and forgot one that is (`hi` resolved to English).
+ */
+const BASE_TAGS = new Map<string, LocaleId>();
+for (const locale of LOCALES) {
+  const base = locale.tag.split("-")[0]?.toLowerCase();
+  if (base && !BASE_TAGS.has(base)) BASE_TAGS.set(base, locale.id);
+}
+
 
 export function isLocaleId(value: string): value is LocaleId {
   return BY_ID.has(value as LocaleId);

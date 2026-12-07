@@ -823,4 +823,16 @@ export const zhHans: Record<string, string> = {
   "Reload": "重新加载",
   "{name} could not be opened: the app may have updated in another tab. Reload the page.": "无法打开 {name}：应用可能已在另一个标签页更新。请重新加载页面。",
   "Presets": "预设",
+
+  // Module names and taglines (they reach t() through the registry).
+  "Markdown notes over the virtual filesystem": "虚拟文件系统上的 Markdown 笔记",
+  "Explore and manage the workspace tree": "浏览并管理 workspace 的树",
+  "Monitor": "监视器",
+  "Live processes, frame timing and bus telemetry": "实时进程、帧时间与总线遥测",
+  "Terminal": "终端",
+  "A real shell over the AETHER file system": "AETHER 文件系统之上的真实 shell",
+  "Settings": "设置",
+  "Appearance, workspace and system information": "外观、工作区与系统信息",
+  "A commented reference module for building extensions": "用于构建扩展的带注释参考模块",
+  "Every task in the workspace, ticked where it is read.": "workspace 中的每一个任务，在读它的地方勾选。",
 };

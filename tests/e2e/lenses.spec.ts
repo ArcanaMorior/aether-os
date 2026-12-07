@@ -10,12 +10,24 @@ test("a pinned query stays in view and follows the workspace", async ({ page }) 
   await gotoApp(page);
 
   const dock = page.locator('[data-role="instruments"]');
-  // The sample workspace ships with one live lens (the `#watch` line at the end
-  // of the Welcome note). `mine` is the one this spec pins, and it is identified
-  // by its own query so the seeded one never confuses the assertions.
   const mine = dock.locator(".inst-block").filter({ hasText: "tag:lente" });
 
-  await expect(dock).toBeVisible();
+  // The sample workspace ships with a lens that a `#watch` directive owns, and the
+  // watcher recreates it whenever the note is saved. Remove the *directive* first,
+  // not the lens: otherwise this spec races the feature it is sharing a page with.
+  await page.evaluate(() => {
+    const kernel = window.aether?.kernel;
+    if (!kernel) return;
+    const text = kernel.fs.read("/notes/Welcome.md");
+    kernel.fs.write(
+      "/notes/Welcome.md",
+      text
+        .split("\n")
+        .filter((line) => !line.includes("#watch"))
+        .join("\n"),
+    );
+  });
+  await expect(dock).toBeHidden({ timeout: 8_000 });
 
   await runIntent(page, "lens tag:lente state:open");
   await expect(page.locator(".toast-message").filter({ hasText: "Lens pinned" })).toBeVisible();
@@ -37,17 +49,9 @@ test("a pinned query stays in view and follows the workspace", async ({ page }) 
   await expect(dock).toBeVisible();
   await expect(mine.locator(".inst-query")).toHaveText("tag:lente state:open");
 
-  // Removing it removes it.
+  // And removing the last lens removes the dock with it.
   await mine.locator(".inst-remove").click();
   await expect(mine).toHaveCount(0);
-
-  // And when the dock has nothing left pinned, the dock goes. Named, not looped:
-  // clicking a list that shrinks under the click is how a test becomes a flake.
-  const seeded = dock.locator(".inst-block").filter({ hasText: "state:open" });
-  if ((await seeded.count()) > 0) {
-    await seeded.first().locator(".inst-remove").click();
-    await expect(seeded).toHaveCount(0);
-  }
   await expect(dock).toBeHidden();
   assertNoErrors();
 });

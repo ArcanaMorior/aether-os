@@ -171,6 +171,34 @@ svg {
   color: var(--ink-3);
 }
 
+/**
+ * The micro label was tuned on Latin capitals at 8–9 px. Two scripts need it
+ * adjusted, and the adjustment is per script rather than per taste:
+ *
+ * - Devanagari has matras above and below the baseline, so the same font size
+ *   needs more line box, and its letters have no case, so the wide tracking that
+ *   makes Latin capitals legible only blurs it.
+ * - Chinese has no case either; `uppercase` is a no-op and the wide tracking eats
+ *   horizontal room the characters do not have.
+ *
+ * Both are scoped by `:lang()`, which follows the locale the kernel applied to
+ * `<html>` — no extra class, no per-locale stylesheet.
+ */
+:lang(hi) .micro {
+  line-height: 1.55;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+
+:lang(hi) .mono {
+  line-height: 1.6;
+}
+
+:lang(zh-Hans) .micro {
+  letter-spacing: 0.04em;
+  text-transform: none;
+}
+
 .mono {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
