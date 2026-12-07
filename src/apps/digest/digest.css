@@ -182,3 +182,23 @@
 .digest-empty span {
   font-size: 12px;
 }
+
+/**
+ * The header was 434 px wide inside a 218 px pane: a flex row that cannot wrap, with
+ * a 160 px query field in it. Nothing was truncated — it simply ran off the screen.
+ */
+@media (max-width: 400px) {
+  .digest-head {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+
+  .digest-tools {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .digest-query {
+    width: 100%;
+  }
+}

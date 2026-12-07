@@ -8,6 +8,30 @@ everywhere, in every mirror, and it can never 404.
 
 ---
 
+## 0.3.0 — 2026-12-07
+
+**A real phone found what no viewport did.** A Huawei P20 Pro (Android 10, Chrome 158)
+was connected over USB. Its viewport is **288 × 531 CSS px**, not the 390 I had been
+testing: the phone runs with display zoom on, so the screen is 1.25× larger than its
+pixel count suggests. At that width three modules pushed controls off the screen:
+
+- **Files**: three labelled action buttons need ~250 px in a 218 px pane — "Elimina"
+  was **42 px** past the right edge, unclickable — and the date column 5 px over.
+  Below 400 px: icon-only actions, the date column dropped.
+- **Monitor**: `.monitor-live` ("CAMPIONAMENTO", 111 px) ran 10 px out of the header,
+  and the process row's seven fixed columns (14 + 90 + 70 + 64 + 76 + 28) put the
+  **kill button 19 px off screen**. The header now wraps and the row keeps four
+  columns.
+- **Digest**: the header measured **434 px inside a 218 px pane** — a non-wrapping
+  flex row with a 160 px query field in it. It wraps now.
+
+The new e2e test asserts, at 288 px and in **all eight shipped languages**, that no
+element of any of the seven modules sticks out of its pane. English was not enough:
+"SAMPLING" is 81 px and fits, "CAMPIONAMENTO" is 111 px and does not — the first
+version of the test ran in English and passed with the bug still there.
+
+Every attempt at a viewport had the same blind spot: a phone is not a width.
+
 ## 0.2.9 — 2026-12-07
 
 **WebKit, all of it.** The e2e suite had only ever run green on chromium and firefox;

@@ -1,5 +1,6 @@
-import { expect, test } from "@playwright/test";
-import { errorGuard, gotoApp, selectTail } from "./helpers";
+import { expect, test, type Page } from "@playwright/test";
+import { LOCALES } from "../../src/shared/i18n";
+import { MODULE_COUNT, errorGuard, gotoApp, selectTail } from "./helpers";
 
 test.describe("responsive shell", () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
@@ -119,6 +120,68 @@ test.describe("a phone on its side", () => {
     expect(m.overflowY).toBeLessThanOrEqual(1);
     assertNoErrors();
   });
+});
+
+/**
+ * A real phone with display zoom on: 288 × 531 CSS px. This is where the desktop
+ * assumptions fell apart one module at a time — three labelled action buttons off the
+ * right edge in Files, a seven-column process row with the kill button unreachable in
+ * Monitor, a 434 px header inside a 218 px pane in Digest.
+ *
+ * Every shipped language, not only English: "SAMPLING" is 81 px and fits, while
+ * "CAMPIONAMENTO" is 111 px and does not. The first version of this test ran in
+ * English and passed with the bug still in place.
+ */
+test.describe("a zoomed phone", () => {
+  test.use({ viewport: { width: 288, height: 531 }, isMobile: true, hasTouch: true });
+
+  const overflowOffenders = async (page: Page): Promise<string[]> =>
+    page.evaluate(() => {
+      const layer = document.querySelector(".layer");
+      if (!layer) return [];
+      const limit = layer.getBoundingClientRect().right;
+      const found: string[] = [];
+      for (const node of layer.querySelectorAll<HTMLElement>("*")) {
+        const style = getComputedStyle(node);
+        if (style.display === "none" || style.visibility === "hidden") continue;
+        // Popovers and menus are positioned on purpose; the pane does not clip them.
+        if (style.position === "absolute" || style.position === "fixed") continue;
+        const box = node.getBoundingClientRect();
+        if (box.width === 0 || box.height === 0) continue;
+        if (box.right <= limit + 1) continue;
+        // Inside a scroller of its own, sticking out is what scrolling is for.
+        let parent: HTMLElement | null = node.parentElement;
+        let scrolls = false;
+        while (parent && parent !== layer) {
+          const overflowX = getComputedStyle(parent).overflowX;
+          if (overflowX === "auto" || overflowX === "scroll") {
+            scrolls = true;
+            break;
+          }
+          parent = parent.parentElement;
+        }
+        if (scrolls) continue;
+        found.push(`${String(node.className).slice(0, 24) || node.tagName}+${Math.round(box.right - limit)}`);
+      }
+      return found.slice(0, 6);
+    });
+
+  for (const locale of LOCALES) {
+    test(`no module pushes a control off the pane (${locale.id})`, async ({ page }) => {
+      const assertNoErrors = errorGuard(page);
+      await page.addInitScript((tag: string) => {
+        localStorage.setItem("aether.locale.v1", tag);
+      }, locale.id);
+      await gotoApp(page);
+
+      for (let i = 1; i <= MODULE_COUNT; i += 1) {
+        await page.keyboard.press(`Alt+${i}`);
+        await page.waitForTimeout(350);
+        expect(await overflowOffenders(page), `${locale.id}, module ${i}`).toEqual([]);
+      }
+      assertNoErrors();
+    });
+  }
 });
 
 test.describe("platform fallbacks", () => {

@@ -491,3 +491,27 @@
   border-radius: var(--radius-1);
   background: var(--surface-1);
 }
+
+/**
+ * A 288 px viewport (measured on a real phone, display zoom on) leaves 218 px for
+ * the pane. Three labelled action buttons need ~250 px — "Delete" was 42 px off the
+ * right edge of the screen, unreachable — and the table's date column ran 5 px over.
+ * The name of the file is what matters here; the label and the date are what go.
+ */
+@media (max-width: 400px) {
+  .files-meta-actions {
+    gap: var(--space-1);
+  }
+
+  .files-meta-actions .btn span {
+    display: none;
+  }
+
+  .files-table-row {
+    grid-template-columns: 18px minmax(0, 1fr) 62px;
+  }
+
+  .files-table-date {
+    display: none;
+  }
+}

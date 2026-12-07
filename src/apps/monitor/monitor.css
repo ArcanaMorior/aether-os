@@ -340,3 +340,25 @@
   border-color: var(--accent);
   color: var(--accent);
 }
+
+/**
+ * Narrow panes. The header could not hold "Sistema live" and the sampling pill side
+ * by side (the pill ran 10 px past the pane), and the process row's seven fixed
+ * columns (14 + 90 + 70 + 64 + 76 + 28) put the kill button off screen.
+ */
+@media (max-width: 400px) {
+  .monitor-head {
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  .process-row {
+    grid-template-columns: 14px minmax(0, 1fr) auto 28px;
+  }
+
+  .process-id,
+  .process-uptime,
+  .process-gap {
+    display: none;
+  }
+}
