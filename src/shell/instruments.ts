@@ -30,7 +30,14 @@ export interface InstrumentsOptions {
 export function mountInstruments(host: HTMLElement, options: InstrumentsOptions): () => void {
   const { kernel } = options;
   let refreshTimer: ReturnType<typeof setTimeout> | undefined;
-  let collapsed = false;
+  /**
+   * On a phone the dock is a sheet across the width, so an open one covers the text
+   * from the first paint — reported from an installed PWA on Android as "everything
+   * overlapping". It starts collapsed there: a title bar with the count, opened when
+   * it is wanted. On a desktop the same panel floats in a corner and can stay open.
+   */
+  const narrow = typeof matchMedia === "function" && matchMedia("(max-width: 720px)").matches;
+  let collapsed = narrow;
 
   const lensesEl = el("div", { className: "inst-lenses", attrs: { "data-role": "lens-list" } });
   const flowsEl = el("div", { className: "inst-flows", attrs: { "data-role": "flow-list" } });
@@ -70,6 +77,10 @@ export function mountInstruments(host: HTMLElement, options: InstrumentsOptions)
       ]),
     ],
   );
+  if (collapsed) {
+    panel.dataset.collapsed = "true";
+    collapseBtn.setAttribute("aria-expanded", "false");
+  }
   host.append(panel);
 
   manageBtn.addEventListener("click", () => options.openPipeboard());

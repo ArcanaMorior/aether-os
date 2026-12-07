@@ -8,6 +8,25 @@ everywhere, in every mirror, and it can never 404.
 
 ---
 
+## 0.2.7 — 2026-12-07
+
+**The phone.** Reported from an installed PWA on Android, in one sentence: "everything
+overlapping, unusable". Measured on a 390 × 844 viewport, three things were wrong:
+
+- the pinned dock was a **320 px floating panel** in a 390 px viewport — 82 % of the
+  width, sitting on top of the stage. Below 720 px it is a sheet across the width,
+  and it starts **collapsed**: a 33 px bar opened when wanted.
+- the note title (`<input>`, `width: 100%`) had no `min-width: 0`, so it refused to
+  shrink and slid under "Anteprima".
+- the frame spent **33 % of the screen** on chrome (masthead 54 + layer head 62 +
+  module head 71 + console 72 + timeline 22). Below 560 px: 27 %, with the editor
+  going from 61 % to 67 % of the height — and the chrome that remains says something.
+- safe-area insets are respected, so an installed app no longer puts the masthead
+  under the clock or the intent bar under the home indicator.
+
+Two new e2e tests hold the numbers (chrome share, dock width/collapse, title
+overlap), because "it looks fine on my laptop" is how this shipped.
+
 ## 0.2.6 — 2026-12-07
 
 - **हिन्दी (Hindi)**: complete, 829 strings. Devanagari brought two changes the

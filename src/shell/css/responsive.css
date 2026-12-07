@@ -53,6 +53,11 @@
 }
 
 @media (max-width: 720px) {
+  /* Icons only at this width, so the rail's header label is noise. */
+  .rail-label {
+    display: none;
+  }
+
   .workspace {
     grid-template-columns: 60px minmax(0, 1fr);
   }
@@ -120,10 +125,46 @@
   }
 }
 
+/**
+ * A phone is 844 px tall. At these widths the frame was taking a third of it —
+ * masthead 54 + layer head 62 + notes head 71 + console 72 + timeline 22 = 33 % of
+ * the screen spent on chrome, leaving 61 % for the text. Reported from an installed
+ * PWA on Android with one word: unusable. Everything below buys the editor back.
+ */
 @media (max-width: 560px) {
+  .aether {
+    grid-template-rows: 46px minmax(0, 1fr) 20px 60px;
+  }
+
+  .layer-head {
+    height: 46px;
+    padding-left: var(--space-4);
+  }
+
+  .layer-kicker {
+    display: none;
+  }
+
+  .layer-title {
+    font-size: var(--text-sm);
+  }
+
+  .intent-bar {
+    height: 38px;
+  }
+
+  .intent-mark {
+    display: none;
+  }
+
   .masthead {
     gap: var(--space-3);
     padding-inline: var(--space-3);
+  }
+
+  .brand-mark {
+    font-size: 11px;
+    letter-spacing: 0.18em;
   }
 
   .masthead-tools {

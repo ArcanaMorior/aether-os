@@ -35,6 +35,30 @@
   display: none;
 }
 
+/**
+ * On a phone the dock is not a floating panel, it is a sheet.
+ *
+ * At 320 px wide inside a 390 px viewport it covered four fifths of the stage and
+ * the workspace became unusable — reported from an installed PWA on Android, which
+ * is exactly the viewport this rule is written for. Below 720 it spans the width,
+ * sits above the timeline rail (22 px) and the console (72 px), never takes more
+ * than 38vh, and keeps clear of the home indicator when installed.
+ *
+ * The rule lives here, not in `responsive.css`: this stylesheet ships with the lazy
+ * instruments chunk, so it loads *after* the shell's and any earlier rule of equal
+ * specificity would lose.
+ */
+@media (max-width: 720px) {
+  .instruments {
+    left: var(--space-2);
+    right: var(--space-2);
+    width: auto;
+    top: auto;
+    bottom: calc(22px + 72px + var(--space-2) + env(safe-area-inset-bottom, 0px));
+    max-height: 38vh;
+  }
+}
+
 .inst-head {
   display: flex;
   align-items: center;

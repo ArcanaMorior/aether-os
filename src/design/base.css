@@ -66,6 +66,11 @@ html {
 body {
   margin: 0;
   overflow: hidden;
+  /* Installed as an app, the layout viewport does not include the status bar or
+     the gesture area. Without this the masthead sits under the clock and the
+     intent bar under the home indicator. Zero in a normal tab. */
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
   background: var(--bg);
   color: var(--ink);
   font-family: var(--font-sans);

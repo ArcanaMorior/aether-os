@@ -24,6 +24,57 @@ test.describe("responsive shell", () => {
     expect(await fits()).toBeLessThanOrEqual(1);
     assertNoErrors();
   });
+
+  /**
+   * Reported from an installed PWA on Android: "everything overlapping, unusable".
+   * The dock was a 320 px floating panel inside a 390 px viewport and the frame took
+   * a third of the screen. These are the numbers that were wrong, measured.
+   */
+  test("the phone frame gives the text most of the screen", async ({ page }) => {
+    const assertNoErrors = errorGuard(page);
+    await gotoApp(page);
+    await page.waitForTimeout(400);
+
+    const layout = await page.evaluate(() => {
+      const h = (selector: string): number => {
+        const node = document.querySelector(selector);
+        return node ? node.getBoundingClientRect().height : 0;
+      };
+      const dock = document.querySelector(".instruments");
+      const dockBox = dock?.getBoundingClientRect();
+      const chrome =
+        h(".masthead") + h(".layer-head") + h(".notes-head") + h(".console") + h(".scrubber-host");
+      return {
+        chromeShare: chrome / window.innerHeight,
+        editorShare: h(".notes-textarea") / window.innerHeight,
+        dockWidthShare: dockBox ? dockBox.width / window.innerWidth : 0,
+        dockHeight: dockBox?.height ?? 0,
+        dockCollapsed: dock?.getAttribute("data-collapsed"),
+      };
+    });
+
+    // A third of the screen was chrome; a quarter is the budget on a phone.
+    expect(layout.chromeShare).toBeLessThan(0.3);
+    expect(layout.editorShare).toBeGreaterThan(0.63);
+    // The dock spans the width and starts as a bar, not as a sheet over the text.
+    expect(layout.dockWidthShare).toBeGreaterThan(0.9);
+    expect(layout.dockCollapsed).toBe("true");
+    expect(layout.dockHeight).toBeLessThan(48);
+    assertNoErrors();
+  });
+
+  test("the note title never runs under its own actions", async ({ page }) => {
+    const assertNoErrors = errorGuard(page);
+    await gotoApp(page);
+    const overlap = await page.evaluate(() => {
+      const title = document.querySelector(".notes-title")?.getBoundingClientRect();
+      const actions = document.querySelector(".notes-head .icon-btn")?.getBoundingClientRect();
+      if (!title || !actions) return -1;
+      return title.right - actions.left;
+    });
+    expect(overlap).toBeLessThanOrEqual(0);
+    assertNoErrors();
+  });
 });
 
 test.describe("platform fallbacks", () => {
