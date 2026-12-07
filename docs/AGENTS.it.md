@@ -69,3 +69,25 @@ src/
 - **100% Libero e Modificabile**: il progetto nasce per essere aperto, leggibile e facilmente estendibile dalla community o da chiunque voglia personalizzarlo (licenza **AGPL-3.0-or-later**: aperta e reciproca — chi costruisce sopra non può chiudere — e guida chiara per creare nuovi moduli/plugin).
 - **Gira su Qualsiasi Macchina**: ottimizza per bassa memoria, avvio rapido e prestazioni costanti anche su PC datati o schermi non ad altissimo refresh rate. Se mancano funzionalità avanzate del browser/ambiente, usa fallback puliti senza mai rompere l'esperienza.
 - **SDK / Plugin Facile**: aggiungere un nuovo modulo, comando, tema o app deve richiedere il minimo codice boilerplate possibile, con interfacce ben documentate e punti di estensione chiari.
+
+---
+
+## 9. Evidenza: prima guarda, poi parla
+
+Le regole qui sopra sono costate errori veri. Il 7 dicembre 2026 un telefono ha
+trovato quattro difetti che la scrivania non vedeva, e la scrivania ne ha inventati
+tre che il telefono non aveva. Quindi: **misura, poi parla**.
+
+- **Il surrogato non è la cosa.** Una viewport da 390 px in un browser desktop non è
+  un telefono. Se c'è un emulatore o un dispositivo, si verifica lì.
+- **Un verde che nessuno ha visto diventare rosso non è un verde.** Togli la
+  correzione, guardala fallire, rimettila.
+- **Un controllo che non trova niente può non stare controllando niente.** Se il
+  soggetto manca, il test deve fallire, non restituire una lista vuota.
+- **I numeri in prosa invecchiano**: si misurano (`npm run readme:counts`) o non si
+  scrivono.
+- **Le ipotesi si scrivono come ipotesi**, accanto a cosa le confermerebbe e a cosa
+  non è stato letto.
+- **Uno screenshot è prova solo se è lo schermo.**
+- **Un link è una promessa**: i link relativi dei documenti si risolvono sul
+  filesystem (`tests/docs-links.test.ts`).

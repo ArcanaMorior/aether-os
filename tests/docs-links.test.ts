@@ -14,7 +14,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
  * build cannot afford to fetch them.
  */
 describe("README links", () => {
-  for (const file of ["README.md", "CONTRIBUTING.md", "docs/RELEASING.md"]) {
+  for (const file of ["README.md", "CONTRIBUTING.md", "AGENTS.md", "docs/RELEASING.md"]) {
     it(`${file} only links to files that exist`, () => {
       const text = readFileSync(join(root, file), "utf8");
       const missing: string[] = [];

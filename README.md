@@ -7,7 +7,7 @@ intent line, and a rail of instruments that appears only when it earns the space
 on top of a typed kernel, a virtual filesystem, a timeline you can scrub, and
 modules you install with the capabilities they declare.
 
-`AGPL-3.0` · `zero runtime dependencies` · `TypeScript strict` · `427 unit · 134 e2e` · `8 languages`
+`AGPL-3.0` · `zero runtime dependencies` · `TypeScript strict` · `428 unit · 134 e2e` · `8 languages`
 
 > **This repository has a mirror on GitHub** (`github.com/ArcanaMorior/aether-os`).
 > Development, issues and releases live on Codeberg; the mirror exists so the code

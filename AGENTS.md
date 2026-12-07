@@ -113,3 +113,40 @@ src/
 - **Easy SDK / Plugins**: adding a new module, command, theme or app must require
   the least possible boilerplate code, with well documented interfaces and clear
   extension points.
+
+---
+
+## 9. Evidence: look first, then speak
+
+Every rule below cost a mistake on 7 December 2026 — a phone found four defects the
+desk could not, and the desk invented three defects the phone did not have. The
+project's claims are cheap to make and expensive to be wrong about, so the order is
+always: measure, then say.
+
+- **The proxy is not the thing.** A 390 px viewport in a desktop browser is not a
+  phone. If an emulator or a real device is available, that is where the check runs;
+  choosing the convenient approximation over the available truth is not a shortcut,
+  it is a different question. The same applies to `display-mode`, safe areas,
+  keyboards and fonts.
+- **A green nobody watched fail is not a green.** Before trusting a test, remove the
+  fix and watch it turn red. On that day the 288 px test passed with three real bugs
+  in place, because it queried a class that does not exist and found nothing.
+- **A check that finds nothing may be checking nothing.** A missing pane, absent
+  selector or empty file must fail loudly, never return an empty list that reads as
+  clean. The same rule as `why` answering "nothing depends on this": that answer has
+  to be earned.
+- **Numbers in prose rot.** Counts in the README are measured (`npm run
+  readme:counts`, wired into `publish:check`) or they are absent. The front page
+  advertised "7 languages" for days after the eighth shipped.
+- **Hypotheses are written as hypotheses**, next to what would confirm or refute
+  them, and what has not been read. The WebKit failure in the GitHub runner is one:
+  the guess is fonts, nobody has seen the log.
+- **A screenshot is evidence only if it is the screen.** Captures taken through a
+  remote protocol can crop or rescale; a device's own framebuffer (`adb exec-out
+  screencap`) shows what a person sees.
+- **A link is a promise.** Relative links in the docs are resolved against the
+  filesystem by `tests/docs-links.test.ts`: a deleted file must not stay cited.
+
+None of this is about being careful in general. It is about the two specific
+failures that keep happening here: believing a measurement that was never made, and
+believing a green that was never seen red.
