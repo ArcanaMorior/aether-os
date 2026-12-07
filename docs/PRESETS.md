@@ -85,7 +85,8 @@ disagree, the test fails before a user ever sees the card.
 | `runbook` | operations: deploy, incidents, a sev-one rule that speaks | `path:/runbooks state:open` |
 | `teaching` | courses: syllabus, lessons, exercises to grade | `path:/course/exercises state:open` |
 
-A preset is workspace content, so it exports, travels in a signed bundle and
+A preset is workspace content, so it exports, travels in a bundle with a
+SHA-256 digest and
 appears in the timeline like any other write. If you author one for a category
 that matters to you, sharing it is a bundle with a digest — there is no
 marketplace, no account, and no server, on purpose.

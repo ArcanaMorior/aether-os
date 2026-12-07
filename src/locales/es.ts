@@ -231,7 +231,7 @@ export const es: Record<string, string> = {
   "Export JSON": "Exportar JSON",
   "Export a JSON backup, or import one. Import replaces the whole virtual file system and the session; it asks for a second click and never accepts a malformed or oversized file.":
     "Exporta una copia JSON o importa una. La importación sustituye todo el sistema de archivos virtual y la sesión; pide un segundo clic y nunca acepta un archivo malformado o demasiado grande.",
-  "Export a signed bundle: origin, counts and a SHA-256 digest":
+  "Export a bundle with a SHA-256 digest: origin, counts, provenance":
     "Exporta un paquete firmado: origen, recuentos y un digest SHA-256",
   "Export failed: {error}": "Error al exportar: {error}",
   "Extension": "Extensión",

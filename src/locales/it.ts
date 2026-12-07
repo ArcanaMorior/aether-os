@@ -127,7 +127,7 @@ export const it: Record<string, string> = {
   "Wrong passphrase. Try again.": "Passphrase errata. Riprova.",
   // Sharing
   "Share this workspace…": "Condividi questo workspace…",
-  "Export a signed bundle: origin, counts and a SHA-256 digest": "Esporta un bundle firmato: origine, conteggi e digest SHA-256",
+  "Export a bundle with a SHA-256 digest: origin, counts, provenance": "Esporta un bundle con digest SHA-256: origine, conteggi, provenienza",
   "Bundle saved to disk.": "Bundle salvato sul disco.",
   "Bundle downloaded.": "Bundle scaricato.",
   "Could not write the bundle.": "Non è stato possibile scrivere il bundle.",

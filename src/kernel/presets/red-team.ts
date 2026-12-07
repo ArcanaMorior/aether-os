@@ -41,7 +41,7 @@ export const redTeam: Preset = {
         "  touching it. Two-way is opt-in, per folder, and you should not need it here.",
         "- **A branch per hypothesis.** Scrapping an idea should cost one branch,",
         "  not one apology. `whatif` replays a rule over the past before you enable it.",
-        "- **The bundle is the handoff.** Export a signed bundle when someone else",
+        "- **The bundle is the handoff.** Export a bundle when someone else",
         "  needs the workspace: digest, origin and counts are verified before anything",
         "  is replaced. Nothing is deleted, nothing is written without asking.",
         "",

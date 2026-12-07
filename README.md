@@ -65,7 +65,7 @@ Said here so nobody has to find out later:
   planned. The picker only ever offers a language whose every string is
   translated — `npm run i18n:audit` is the gate.
 - **Not for teams editing one document.** Conflicts are a line merge with
-  markers, not CRDT text; sharing is a signed artifact, not a live session.
+  markers, not CRDT text; sharing is a digest-verified artifact, not a live session.
 
 ## Sixty seconds
 
@@ -442,7 +442,7 @@ never replaced by an empty workspace.
 
 ### 9. Sharing that can be checked
 
-`Share this workspace…` exports a signed bundle: the workspace, who made it,
+`Share this workspace…` exports a bundle: the workspace, who made it,
 when, the file counts, the labels of recent changes, and a SHA-256 digest over a
 key-sorted canonical form. `Open a shared workspace…` verifies the digest before
 trusting anything, reports the origin and the counts, and only replaces your
@@ -1034,7 +1034,7 @@ npx playwright install chromium
 1. `tsc --noEmit` — strict, `noUncheckedIndexedAccess`, no unused symbols.
 2. `vitest run` — 374 unit tests across event bus, VFS, pipes and their
    operators, history, linked sessions and their three-way merge, folder-mount
-   rules, disk import, the IndexedDB store, at-rest encryption, signed bundles,
+   rules, disk import, the IndexedDB store, at-rest encryption, bundle digests,
    device identity, recipes and their live runner, rules and their runner, the
    digest scanner, event tallies, kernel,
    persistence and migrations,

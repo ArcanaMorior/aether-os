@@ -311,7 +311,7 @@ export function registerIntents(wiring: CommandWiring): void {
   kernel.intents.register({
     id: "system:share",
     title: t("Share this workspace…"),
-    detail: t("Export a signed bundle: origin, counts and a SHA-256 digest"),
+    detail: t("Export a bundle with a SHA-256 digest: origin, counts, provenance"),
     group: "System",
     glyph: "download",
     keywords: ["share", "export", "bundle", "send", "artifact", "backup", "handoff"],
