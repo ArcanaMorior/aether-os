@@ -1,5 +1,6 @@
 import type { Kernel } from "@/kernel/kernel";
 import type { IntentResult } from "@/kernel/intents";
+import { parseQuery } from "@/kernel/query";
 import { el } from "@/design/dom";
 import { icon } from "@/design/icons";
 import { formatCombo } from "@/kernel/shortcuts";
@@ -19,6 +20,19 @@ type BarRow =
   | { kind: "recent"; recent: RecentIntent };
 
 /**
+ * The five query fields, each one chip. Labels stay in plain words for the
+ * translation; the token on the right is the syntax, verbatim, because that is
+ * what the chip writes into the bar.
+ */
+const QUERY_CHIPS: ReadonlyArray<{ label: string; query: string }> = [
+  { label: "Open tasks", query: "state:open" },
+  { label: "With links", query: "has:link" },
+  { label: "Last 7 days", query: "since:7d" },
+  { label: "Under /notes", query: "path:/notes" },
+  { label: "Tagged oggi", query: "tag:oggi" },
+];
+
+/**
  * The intent bar is the OS's primary control: a persistent input that expands
  * into ranked, grouped actions. It only ever re-renders its own result list.
  */
@@ -28,6 +42,8 @@ export class CommandBar {
   private readonly kernel: Kernel;
   private readonly store: KeyValueStore | null;
   private readonly input: HTMLInputElement;
+  private readonly panelEl: HTMLElement;
+  private readonly chipsEl: HTMLElement;
   private readonly resultsEl: HTMLElement;
   private readonly statsEl: HTMLElement;
   private readonly markEl: HTMLElement;
@@ -56,6 +72,11 @@ export class CommandBar {
         spellcheck: "false",
       },
     });
+    this.chipsEl = el("div", {
+      className: "intent-chips",
+      attrs: { role: "toolbar", "aria-label": t("Ask the workspace") },
+    });
+    this.chipsEl.hidden = true;
     this.resultsEl = el("div", {
       className: "intent-results",
       attrs: {
@@ -67,6 +88,9 @@ export class CommandBar {
     this.resultsEl.hidden = true;
     this.statsEl = el("span", { className: "console-stats mono" });
 
+    this.panelEl = el("div", { className: "intent-panel" }, [this.chipsEl, this.resultsEl]);
+    this.panelEl.hidden = true;
+
     const intentShell = el("div", { className: "intent-shell" }, [
       el("div", { className: "intent-bar" }, [
         this.markEl,
@@ -74,7 +98,7 @@ export class CommandBar {
         el("span", { className: "intent-mode micro", text: t("Intent") }),
         el("kbd", { className: "kbd intent-key", text: `${modLabel()}K` }),
       ]),
-      this.resultsEl,
+      this.panelEl,
     ]);
 
     this.element = el("footer", { className: "console", attrs: { "aria-label": t("Command bar") } }, [
@@ -171,6 +195,7 @@ export class CommandBar {
     this.rows = [];
     if (resetSelection) this.selectedIndex = 0;
     this.resultsEl.replaceChildren();
+    this.syncQueryChips(query);
 
     if (isBlank && recents.length > 0) {
       this.appendGroup(
@@ -214,9 +239,68 @@ export class CommandBar {
     );
 
     this.resultsEl.hidden = false;
+    this.panelEl.hidden = false;
     this.open = true;
     this.input.setAttribute("aria-expanded", "true");
     this.syncSelection();
+  }
+
+  /**
+   * Plain words on the left, real syntax on the right. A chip writes the query
+   * into the bar instead of running it silently: the syntax is taught by being
+   * used, which is the whole distance between a power and a feature.
+   */
+  private renderQueryChips(): void {
+    if (this.chipsEl.childElementCount > 0) return;
+    this.chipsEl.append(
+      el("span", { className: "micro intent-chips-label", text: t("Ask") }),
+    );
+    for (const chip of QUERY_CHIPS) {
+      const button = el(
+        "button",
+        {
+          className: "intent-chip",
+          attrs: {
+            type: "button",
+            "data-role": "query-chip",
+            "data-query": chip.query,
+            title: t("Writes {query} into the bar", { query: chip.query }),
+          },
+        },
+        [
+          el("span", { className: "intent-chip-label", text: t(chip.label) }),
+          el("span", { className: "intent-chip-query mono", text: chip.query }),
+        ],
+      );
+      button.addEventListener("mousedown", (event) => event.preventDefault());
+      button.addEventListener("click", () => this.runChip(chip.query));
+      this.chipsEl.append(button);
+    }
+  }
+
+  /**
+   * Chips belong to the query mode, not to the blank state: they stay while the
+   * bar holds query terms, so `state:open` + `since:7d` can be composed, and they
+   * get out of the way the moment the bar holds a sentence.
+   */
+  private syncQueryChips(query: string): void {
+    const parsed = parseQuery(query);
+    const inQueryMode = parsed.terms.length > 0 || (query.trim().length === 0 && parsed.free.length === 0);
+    if (!inQueryMode) {
+      this.chipsEl.hidden = true;
+      return;
+    }
+    this.renderQueryChips();
+    this.chipsEl.hidden = false;
+  }
+
+  /** Chips compose: `state:open` then `since:7d` is one question, not two. */
+  private runChip(query: string): void {
+    const current = this.input.value.trim();
+    if (current.length === 0) this.input.value = query;
+    else if (!current.includes(query)) this.input.value = `${current} ${query}`;
+    this.input.focus();
+    this.render(true);
   }
 
   private appendGroup(
@@ -394,6 +478,8 @@ export class CommandBar {
   private close(): void {
     this.open = false;
     this.resultsEl.hidden = true;
+    this.chipsEl.hidden = true;
+    this.panelEl.hidden = true;
     this.input.setAttribute("aria-expanded", "false");
     this.input.removeAttribute("aria-activedescendant");
   }

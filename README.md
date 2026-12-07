@@ -104,6 +104,16 @@ Screenshots come from the production build. Regenerate them with
 - **Installable and offline.** A hand-written service worker precaches the shell
   and keeps hashed chunks fresh; add it to your dock or home screen and it boots
   with the network unplugged.
+- **A workspace built for what you do.** `preset` opens four workspaces — security
+  notebook, research desk, operations runbook, course — as *content*, not code:
+  files you can read, one or two pinned queries, and a rule that only reports.
+  Each card lists the paths it writes and what it assumes before anything is
+  written, and a second apply never overwrites what you wrote. See
+  [`docs/PRESETS.md`](docs/PRESETS.md).
+- **The query language teaches itself.** The blank intent bar offers chips —
+  *Open tasks*, *With links*, *Last 7 days* — that write real syntax
+  (`state:open`, `has:link`, `since:7d`) into the bar instead of running behind a
+  button. You learn the grammar by editing what the chip typed.
 - **Real files, not a sandbox.** Import text files straight from a folder and
   save a note back to disk with the File System Access API — with a file input
   and a download where the API does not exist.

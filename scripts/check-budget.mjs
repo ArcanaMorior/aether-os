@@ -31,13 +31,20 @@ const limits = {
   // target live in the hot path.
   // 49: the blob store. Bytes are workspace state (they must survive an unmount
   // and travel in a bundle), so the store lives beside the filesystem.
-  entryJs: 49,
+  // 50: the query chips. They are part of the blank intent bar — the most seen
+  // surface in the system — so they cannot be lazy without adding latency to the
+  // thing they exist to make usable. The trade is deliberate: 0.9 KB of entry for
+  // a query language that a non-technical operator can learn by clicking.
+  entryJs: 50,
   entryCss: 14,
   // moduleJs / localeJs are lazy chunks: fetched when a surface is used, and
   // never on the first paint.
   moduleJs: 14,
   // Locales grow with UI copy and are fetched only for the resolved language.
-  localeJs: 18,
+  // 19: the presets (four full cards) and the query chips. Every string here is
+  // a complete Italian sentence instead of half a sentence in English; the cost
+  // is paid only by readers of that language, and never on the first paint.
+  localeJs: 20,
   moduleCss: 10,
   // totalJs is hygiene, not latency: it counts every chunk that exists. It was
   // historically kept near the real size, which turned it into a brake on

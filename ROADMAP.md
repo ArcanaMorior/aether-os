@@ -41,6 +41,14 @@ typographic pass: prose and data voices, one scale, titles and micro labels).
 Also closed, and not on the original list: **backfill into a branch** — a rule's
 verdict applied to the past on a new branch, duplicates skipped, main untouched.
 
+Closed after that: **presets and query chips**, which were a question about
+reach rather than a feature. Four workspaces — security notebook, research desk,
+operations runbook, course — ship as *content*: files, lenses and a rule that
+only reports, applied from a picker that lists the exact paths and what the
+preset assumes before anything is written. And the blank intent bar now offers
+five chips that write real query syntax into the bar, so `state:open` is learned
+by clicking rather than by reading. See `docs/PRESETS.md` for the contract.
+
 Closed: everything the roadmap listed, except two things it now states plainly.
 
 | Item | State |

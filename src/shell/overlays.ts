@@ -1,5 +1,5 @@
 /**
- * Lazy entries for the overlays: pipeboard, time travel, keymap.
+ * Lazy entries for the overlays: pipeboard, time travel, keymap, presets.
  *
  * They are dialogs, not furniture — nothing on screen needs them until a
  * shortcut is pressed, so their code is loaded on first use instead of at boot.
@@ -25,4 +25,13 @@ export async function openKeymapLazy(options: {
 }): Promise<void> {
   const { openHelp } = await import("./help-dialog");
   openHelp(options);
+}
+
+/**
+ * The preset picker. Its content chunks are lazy on their own, so opening the
+ * dialog costs the dialog and nothing else.
+ */
+export async function openPresetsLazy(kernel: Kernel, focus?: string): Promise<void> {
+  const { openPresets } = await import("./presets");
+  openPresets(kernel, { focus });
 }

@@ -4,7 +4,7 @@ import type { ShortcutManager } from "@/kernel/shortcuts";
 import { t } from "@/shared/i18n";
 import { MODE_ALIASES, MODE_HINTS, MODE_LABELS } from "./appearance";
 import type { CommandBar } from "./command-bar";
-import { openKeymapLazy, openPipeboardLazy, openTimelineLazy } from "./overlays";
+import { openKeymapLazy, openPipeboardLazy, openPresetsLazy, openTimelineLazy } from "./overlays";
 
 import { formatBytes } from "@/shared/util";
 import { AETHER_VERSION } from "@/kernel/kernel";
@@ -181,6 +181,20 @@ export function registerIntents(wiring: CommandWiring): void {
     shortcut: "Alt+T",
     priority: 42,
     run: () => void openTimelineLazy(kernel),
+  });
+  kernel.intents.register({
+    id: "system:presets",
+    title: t("Start from a preset"),
+    detail: t("A workspace for security work, research, operations or teaching"),
+    group: "Workspace",
+    glyph: "grid",
+    keywords: ["template", "workspace", "start", "category"],
+    // `preset research` opens the picker on that card: reading is free, writing
+    // still takes a click, so no verb can apply content behind a typo.
+    prefix: "preset",
+    prefixAliases: ["presets"],
+    priority: 38,
+    run: (arg) => void openPresetsLazy(kernel, arg.trim() === "" ? undefined : arg.trim()),
   });
   kernel.intents.register({
     id: "system:install",

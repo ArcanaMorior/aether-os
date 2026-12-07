@@ -28,6 +28,7 @@ import { LensBook } from "./lenses";
 import { BlobStore } from "./blobs";
 import { ProcessManager } from "./processes";
 import { seedWorkspace } from "./seed";
+import { applyPreset as applyPresetContent, type Preset, type PresetApplyResult } from "./presets";
 import { mediaOf, VirtualFileSystem, type VfsSnapshot } from "./vfs";
 import { t } from "@/shared/i18n";
 import { logError, logWarn } from "@/shared/log";
@@ -405,6 +406,26 @@ export class Kernel {
   /** The answer a lens shows right now. */
   lensResults(lens: Lens, limit = lens.limit): ReturnType<WorkspaceIndex["search"]> {
     return this.index.search(lens.query, limit);
+  }
+
+  /**
+   * Applies a preset: content, lenses and quiet rules, in that order.
+   *
+   * Files first and rules last is deliberate. A preset that watched its own
+   * directories would fire once per file it just wrote — every notification in
+   * the workspace, before the person has read a single line of it.
+   */
+  applyPreset(preset: Preset): PresetApplyResult {
+    const result = applyPresetContent(preset, {
+      fs: this.fs,
+      lenses: this.lenses,
+      rules: this.rules,
+    });
+    if (result.created.length > 0) {
+      this.index.rebuild();
+      this.scheduleSave();
+    }
+    return result;
   }
 
   /** Called by the rule runner: the workspace-wide record of a decision. */
