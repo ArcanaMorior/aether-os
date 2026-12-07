@@ -7,7 +7,7 @@ intent line, and a rail of instruments that appears only when it earns the space
 on top of a typed kernel, a virtual filesystem, a timeline you can scrub, and
 modules you install with the capabilities they declare.
 
-`AGPL-3.0` · `zero runtime dependencies` · `TypeScript strict` · `424 unit · 134 e2e` · `8 languages`
+`AGPL-3.0` · `zero runtime dependencies` · `TypeScript strict` · `427 unit · 134 e2e` · `8 languages`
 
 > **This repository has a mirror on GitHub** (`github.com/ArcanaMorior/aether-os`).
 > Development, issues and releases live on Codeberg; the mirror exists so the code
@@ -1162,6 +1162,12 @@ Failures keep a trace, screenshot and error context under `test-results/`.
 
 ---
 
+## Releasing
+
+A tag means three things: the changelog explains it, the gate was green, and the demo
+runs that version. `node scripts/release.mjs <version> --dry-run` checks all three
+without changing anything; the full rules are in [docs/RELEASING.md](docs/RELEASING.md).
+
 ## Deploy
 
 `npm run build` writes a static site to `dist/`. There is no server and no
@@ -1182,10 +1188,10 @@ This is not tidiness, it is the fix for the black screen: the host serves
 `index.html` with `max-age=60, stale-while-revalidate=3600`, so for up to an hour a
 visitor can load a page that references a bundle a newer deploy removed.
 
-**GitHub Pages** — push the repository to GitHub, then set
-**Settings → Pages → Source: GitHub Actions**. The included
-[`pages.yml`](.github/workflows/pages.yml) builds with the repository subpath
-and publishes on every push to `main`.
+**GitHub Pages** — not used here. The GitHub repository is a
+[mirror](README.md#a-mirror-and-why): the demo lives on Codeberg Pages, and one
+demo is enough to keep honest. If you want a second one, add a workflow that runs
+`npm run build` with `AETHER_BASE=/<repo>/` and publishes `dist/`.
 
 **Netlify / Cloudflare Pages** — build command `npm run build`, publish
 directory `dist`, Node 22. Both work without extra configuration because the

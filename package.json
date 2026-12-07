@@ -29,6 +29,7 @@
     "i18n:audit": "vitest run tests/i18n-coverage.test.ts --reporter=verbose",
     "publish:check": "node scripts/publish-check.mjs",
     "readme:counts": "node scripts/readme-counts.mjs",
+    "release": "node scripts/release.mjs",
     "hooks:install": "git config core.hooksPath .githooks && echo \"hooks enabled (.githooks)\"",
     "deploy:pages": "node scripts/deploy-pages.mjs"
   },

@@ -171,6 +171,11 @@ then the audit shows `draft`, honestly.
 
 ## Licence
 
+Cutting a release is described in [docs/RELEASING.md](docs/RELEASING.md): a tag
+means the changelog explains it, the gate was green, and the demo runs it. Tooling
+and documentation changes ride along with the next release instead of taking a
+version number of their own.
+
 By contributing you agree that your work is released under the
 **AGPL-3.0-or-later** licence in [`LICENSE`](LICENSE). If that is a problem for
 your employer, open an issue **before** writing code rather than after.

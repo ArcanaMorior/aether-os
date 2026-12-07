@@ -8,6 +8,52 @@ everywhere, in every mirror, and it can never 404.
 
 ---
 
+## Unreleased
+
+Tooling, in the spirit of the rule it introduces: **it rides along**, no version
+number of its own.
+
+- **`docs/RELEASING.md`** — a tag means three things: the changelog explains it, the
+  gate was green, the demo runs it. Tooling, tests and documentation ride along with
+  the next release; published tags are never moved or deleted.
+- **`scripts/release.mjs`** — refuses a dirty tree, a version that does not move
+  forward, and a missing changelog entry; runs the gate; tags; pushes to both remotes
+  and checks they agree; deploys the demo and verifies it answers. `--dry-run` runs
+  every check and changes nothing.
+- **`scripts/readme-counts.mjs`** — measures "N unit · M e2e" by asking the runners,
+  wired into `publish:check`.
+- **`tests/docs-links.test.ts`** — the README pointed at `.github/workflows/pages.yml`
+  for a day after that file was deleted. Relative links in the docs are now checked
+  against the filesystem.
+
+The first thing the new release script did was refuse two of tonight's own releases:
+`v0.3.2` and `v0.3.3` had been tagged with no changelog entry. Both are written up
+above. The tool was right.
+
+## 0.3.3 — 2026-12-07
+
+**The front page forgot a language.** The README said "7 languages" and listed seven
+while हिन्दी had been shipped for days — the app had it, the page that most people
+meet did not. Nothing was broken; the claim had simply never been measured.
+
+- README: eight languages with their native names, 825 strings each (829 entries
+  with plural forms), counters refreshed.
+- Three tests now compare the README with `LOCALES`: the count, every native label,
+  and the string total taken from the same list the audit uses. A language cannot
+  disappear from the front page again without the build saying so.
+
+## 0.3.2 — 2026-12-07
+
+**Noise from the mirror's own CI.** `.github/workflows` predates the move to
+Codeberg and kept running on GitHub.
+
+- `pages.yml` removed: it failed on `configure-pages` because GitHub Pages was never
+  configured, and the demo is `codeberg.page`. A second one was never wanted.
+- WebKit e2e runs without blocking. It is the only failing job in an otherwise green
+  run, and the same suite is green on WebKit locally, so the difference is the
+  runner's fonts — a hypothesis, written down as one. Green would hide the question;
+  red would teach everyone to ignore red Xs.
+
 ## 0.3.1 — 2026-12-07
 
 **Text that fits in a box and still cannot be read.** The 288 px check compared
