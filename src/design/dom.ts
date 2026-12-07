@@ -11,7 +11,7 @@ const SVG_TAGS: ReadonlySet<string> = new Set([
   "svg", "g", "path", "circle", "rect", "line", "polyline", "polygon", "ellipse",
 ]);
 const SVG_ATTRS: ReadonlySet<string> = new Set([
-  "d", "fill", "stroke", "stroke-width", "stroke-linecap", "stroke-linejoin",
+  "class", "d", "fill", "stroke", "stroke-width", "stroke-linecap", "stroke-linejoin",
   "fill-rule", "clip-rule", "viewBox", "width", "height", "x", "y", "rx", "ry",
   "cx", "cy", "r", "points", "transform", "opacity", "aria-hidden", "focusable",
   "xmlns",
@@ -70,6 +70,14 @@ export function setIcon(node: Element, markup: string): void {
   const svg = parsed.documentElement;
   if (!svg || svg.nodeName.toLowerCase() !== "svg") {
     clear(node);
+    return;
+  }
+  // An SVG parsed as XML without `xmlns` is in no namespace: it keeps its
+  // attributes and its class, gets a zero box and paints nothing — invisible,
+  // present, and impossible to spot in a screenshot-less review. Anything in that
+  // state goes through the namespace-aware path instead of vanishing.
+  if (svg.namespaceURI !== SVG_NS) {
+    setMarkup(node, markup);
     return;
   }
   node.replaceChildren(document.importNode(svg, true));

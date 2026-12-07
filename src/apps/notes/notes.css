@@ -84,6 +84,11 @@
 .note-item-meta {
   grid-area: meta;
   align-self: center;
+  /* The delete button sits in this corner: the date steps aside instead of
+     ending up underneath a control the pointer is trying to hit. A margin, not
+     padding — padding lives inside the box and the box is what the button
+     overlaps. */
+  margin-right: 26px;
   color: var(--ink-3);
   font-size: 9px;
   letter-spacing: 0.02em;
@@ -108,7 +113,8 @@
   padding: 0;
   border-radius: var(--radius-xs);
   color: var(--ink-3);
-  opacity: 0;
+  /* Quiet, not gone. It was `0`: correct on paper, invisible in practice. */
+  opacity: 0.55;
   transition:
     opacity var(--dur-1) var(--ease),
     color var(--dur-1) var(--ease),

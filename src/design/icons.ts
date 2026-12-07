@@ -91,5 +91,8 @@ const PATHS: Record<IconName, string> = {
 /** Static, trusted SVG markup. Never pass user content through this. */
 export function icon(name: IconName | string, size = 18): string {
   const path = PATHS[name as IconName] ?? PATHS.dot;
-  return `<svg class="icon" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${path}</svg>`;
+  // `xmlns` is not decoration: this markup is also parsed as `image/svg+xml`, and
+  // an SVG parsed without the declaration lands in no namespace at all — an
+  // element that has attributes, a class, a size of zero and paints nothing.
+  return `<svg xmlns="http://www.w3.org/2000/svg" class="icon" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${path}</svg>`;
 }
