@@ -7,7 +7,7 @@ intent line, and a rail of instruments that appears only when it earns the space
 on top of a typed kernel, a virtual filesystem, a timeline you can scrub, and
 modules you install with the capabilities they declare.
 
-`AGPL-3.0` · `zero runtime dependencies` · `TypeScript strict` · `414 unit · 116 e2e` · `7 languages`
+`AGPL-3.0` · `zero runtime dependencies` · `TypeScript strict` · `419 unit · 120 e2e` · `7 languages`
 
 ### ▶ [Open it — nothing to install](https://arcana_morior.codeberg.page/aether-os/)
 
@@ -239,7 +239,7 @@ Screenshots come from the production build. Regenerate them with
 | Script | What it does |
 | --- | --- |
 | `npm run dev` | Vite dev server with HMR |
-| `npm test` | 374 unit tests (kernel, VFS, pipes and operators, history, links, merge, mount, disk, store, crypto, bundles, identity, counters, SDK, themes, markdown, fuzzy, WCAG contrast) |
+| `npm test` | 419 unit tests (kernel, VFS, pipes and operators, history, links, merge, mount, disk, store, crypto, bundles, identity, counters, SDK, themes, markdown, fuzzy, WCAG contrast) |
 | `npm run typecheck` | `tsc --noEmit` over `src` and `tests` |
 | `npm run build` | Typecheck + production bundle in `dist/` |
 | `npm run budget` | Gzip budget gate over `dist/assets` |
@@ -545,7 +545,7 @@ another rule: that is how one automation chains into the next, and the chain
 limit (3) plus the action budget are what keep a two-rule ping-pong from becoming
 a machine that eats itself.
 
-### 15. Every write has an owner
+### 15. Who changed it: the cause of every write
 
 `why` (or `why /notes/Tetto.md`) lists the recent writes with their cause. The
 kernel carries a cause with every mutation — `user`, `rule:<name>`,
@@ -647,7 +647,7 @@ enable button is one click away.
 `shared/history.changes()` is the whole trick: the same diff-based snapshots that
 make time travel cheap also make the past auditable.
 
-### 19. The time axis
+### 20. The time axis
 
 The timeline is not a dialog you open; a dialog is a place you go, and going
 somewhere costs a context switch. It is an 18px rail between the stage and the
@@ -662,7 +662,7 @@ intent console:
 - The rail reports the live distance: `3 node(s) differ` is the diff between
   where you are and where you are looking.
 
-### 20. Recipes, not macros
+### 21. Recipes, not macros
 
 A link is a wire; a recipe is a **tool**. Connect two ports, give the chain its
 operators, press save: the composition lands in `/system/recipes.json`, which
@@ -670,7 +670,7 @@ means it travels with the workspace, exports in a bundle, and appears in the
 timeline like any other state. `recipe <name>` from the intent bar wires and
 applies it — no app to open, no settings to re-find.
 
-### 21. Installable, offline, intent-aware
+### 22. Installable, offline, intent-aware
 
 `public/sw.js` is a hand-written worker with no build plugin: the shell is
 precached at install, hashed chunks are cached stale-while-revalidate, and a
@@ -1032,7 +1032,7 @@ npx playwright install chromium
 `verify` runs:
 
 1. `tsc --noEmit` — strict, `noUncheckedIndexedAccess`, no unused symbols.
-2. `vitest run` — 374 unit tests across event bus, VFS, pipes and their
+2. `vitest run` — 419 unit tests across event bus, VFS, pipes and their
    operators, history, linked sessions and their three-way merge, folder-mount
    rules, disk import, the IndexedDB store, at-rest encryption, bundle digests,
    device identity, recipes and their live runner, rules and their runner, the
@@ -1042,12 +1042,14 @@ npx playwright install chromium
    fuzzy matching, SDK contracts, theme packs, WCAG contrast and stress sizes
    (1 MB note, 1,000 files, 50 states).
 3. `vite build` — production chunks.
-4. `node scripts/check-budget.mjs` — two questions, two numbers: the **hot path**
-   (`entryJs`, what must parse before anything is on screen: 45 KB gzip) and
-   **hygiene** (`totalJs`, every chunk that exists: 250 KB). Lazy chunks are not
-   latency, and treating them as such was a brake on capability with no
-   user-visible gain — a desktop OS ships gigabytes and feels instant because its
-   hot path is small.
+4. `node scripts/check-budget.mjs` — three questions, three numbers: the **hot
+   path** (`entryJs`: what must parse before anything is on screen, 52 KB gzip),
+   **code hygiene** (`totalJs`: every code chunk that exists, 250 KB) and the
+   **dictionaries** (`totalLocaleJs`: 200 KB, with each language chunk capped at
+   24 KB). Counting languages inside the code budget conflated two questions and
+   answered neither; lazy chunks are not latency, and treating them as such was a
+   brake on capability with no user-visible gain — a desktop OS ships gigabytes and
+   feels instant because its hot path is small.
 
 `npm run perf` is the performance contract, and it fails the build like any other
 gate:
