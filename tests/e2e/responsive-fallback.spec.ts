@@ -77,6 +77,50 @@ test.describe("responsive shell", () => {
   });
 });
 
+/**
+ * A phone on its side: 866 × 308 CSS px. Wide enough to skip every width query, and
+ * the first version left 31 px for the text. It also had a structural cause worth
+ * pinning: hiding the timeline with `display: none` removed a grid item, so every
+ * later child moved up a row and the intent bar landed in the 0 px timeline row.
+ */
+test.describe("a phone on its side", () => {
+  test.use({ viewport: { width: 866, height: 308 }, isMobile: true, hasTouch: true });
+
+  test("the intent bar keeps its row and stays reachable", async ({ page }) => {
+    const assertNoErrors = errorGuard(page);
+    await gotoApp(page);
+    await page.waitForTimeout(400);
+
+    const m = await page.evaluate(() => {
+      const box = (selector: string): DOMRect | null =>
+        document.querySelector(selector)?.getBoundingClientRect() ?? null;
+      const consoleBox = box(".console");
+      const barBox = box(".intent-bar");
+      const dockBox = box(".instruments");
+      return {
+        viewportHeight: window.innerHeight,
+        consoleHeight: consoleBox?.height ?? 0,
+        consoleBottom: consoleBox?.bottom ?? 0,
+        barBottom: barBox?.bottom ?? 0,
+        barHeight: barBox?.height ?? 0,
+        dockWidthShare: dockBox ? dockBox.width / window.innerWidth : 0,
+        overflowY: document.documentElement.scrollHeight - document.documentElement.clientHeight,
+      };
+    });
+
+    // The console owns the last row; it is not a stray 1 px sliver.
+    expect(m.consoleHeight).toBeGreaterThan(44);
+    expect(Math.abs(m.consoleBottom - m.viewportHeight)).toBeLessThanOrEqual(1);
+    // The bar sits inside it, with a thumb-sized height.
+    expect(m.barHeight).toBeGreaterThanOrEqual(34);
+    expect(m.barBottom).toBeLessThanOrEqual(m.viewportHeight + 1);
+    // And the dock is a corner pill, not a band across the module.
+    expect(m.dockWidthShare).toBeLessThan(0.5);
+    expect(m.overflowY).toBeLessThanOrEqual(1);
+    assertNoErrors();
+  });
+});
+
 test.describe("platform fallbacks", () => {
   test("dialogs and clipboard still work without showModal or async clipboard", async ({
     page,

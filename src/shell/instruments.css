@@ -48,14 +48,33 @@
  * instruments chunk, so it loads *after* the shell's and any earlier rule of equal
  * specificity would lose.
  */
-@media (max-width: 720px) {
+@media (max-width: 720px), (max-height: 520px) {
   .instruments {
     left: var(--space-2);
     right: var(--space-2);
     width: auto;
     top: auto;
-    bottom: calc(22px + 72px + var(--space-2) + env(safe-area-inset-bottom, 0px));
+    bottom: calc(
+      var(--frame-timeline, 22px) + var(--frame-console, 76px) + var(--space-2) +
+        env(safe-area-inset-bottom, 0px)
+    );
     max-height: 38vh;
+  }
+}
+
+/**
+ * A phone on its side has 308 px of height: a full-width bar would slice through
+ * the module. It becomes a pill in the bottom-right corner, without the label.
+ */
+@media (max-height: 520px) {
+  .instruments {
+    left: auto;
+    right: var(--space-2);
+    max-width: 46%;
+  }
+
+  .instruments .inst-head > .micro {
+    display: none;
   }
 }
 

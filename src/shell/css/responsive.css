@@ -30,7 +30,9 @@
 
 @media (max-width: 960px) {
   .aether {
-    grid-template-rows: 54px minmax(0, 1fr) 22px 72px;
+    --frame-masthead: 54px;
+    --frame-timeline: 22px;
+    --frame-console: 72px;
   }
 
   .masthead {
@@ -133,7 +135,9 @@
  */
 @media (max-width: 560px) {
   .aether {
-    grid-template-rows: 46px minmax(0, 1fr) 20px 60px;
+    --frame-masthead: 46px;
+    --frame-timeline: 20px;
+    --frame-console: 60px;
   }
 
   .layer-head {
@@ -212,5 +216,50 @@
   .boot-bar::after {
     animation: none;
     transform: scaleX(0.4);
+  }
+}
+
+/**
+ * A phone on its side is ~866 × 308 CSS px: wide enough to skip every width query
+ * and far too short for the desktop frame — 54 + 68 + 70 + 72 left 31 px for the
+ * text. Height is the constraint there, so this block is keyed on height instead.
+ * The timeline track is dropped: on 308 px it is a scrollbar for a scrollbar.
+ */
+@media (max-height: 520px) {
+  .aether {
+    --frame-masthead: 36px;
+    --frame-timeline: 0px;
+    --frame-console: 48px;
+  }
+
+  .rail-label,
+  .layer-kicker {
+    display: none;
+  }
+
+  .layer-head {
+    height: 36px;
+    padding-left: var(--space-4);
+  }
+
+  .layer-title {
+    font-size: var(--text-sm);
+  }
+
+  .brand-mark {
+    font-size: 10px;
+    letter-spacing: 0.14em;
+  }
+
+  .scrubber-host {
+    display: none;
+  }
+
+  .intent-bar {
+    height: 36px;
+  }
+
+  .intent-mark {
+    display: none;
   }
 }

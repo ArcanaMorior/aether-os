@@ -598,3 +598,18 @@
     display: none;
   }
 }
+
+@media (max-height: 520px) {
+  .notes-head {
+    padding: var(--space-1) var(--space-3);
+    min-height: 38px;
+  }
+
+  .notes-title {
+    font-size: var(--text-sm);
+  }
+
+  .notes-path {
+    display: none;
+  }
+}

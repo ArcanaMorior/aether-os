@@ -2,7 +2,14 @@
 <html lang="en" data-theme="dark" data-accent="signal">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- viewport-fit=cover: the frame honours the safe areas when installed.
+         interactive-widget=resizes-content: with the keyboard open the *layout*
+         viewport shrinks, so the intent bar you are typing into stays above the
+         keyboard instead of hiding behind it (Chrome on Android; others ignore it). -->
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content"
+    />
     <meta name="theme-color" content="#0a0a0b" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/favicon.png" type="image/png" />

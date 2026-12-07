@@ -1,14 +1,38 @@
 /* Shell: masthead, module rail, stage, context rail, intent bar. */
 
+/**
+ * The rows are named, not positional. Auto-placement assigns them in child order,
+ * so hiding one child with `display: none` (the timeline on a short screen) made
+ * every later child move up a row: the intent bar fell into the 0 px timeline row
+ * and the console measured 1 px. Referenced by name, a hidden child cannot shift
+ * the frame.
+ */
 .aether {
   display: grid;
-  grid-template-rows: 58px minmax(0, 1fr) 22px 76px;
+  grid-template-rows: var(--frame-masthead, 58px) minmax(0, 1fr) var(--frame-timeline, 22px)
+    var(--frame-console, 76px);
   width: 100%;
   max-width: 100vw;
   min-width: 0;
   height: 100%;
   overflow: hidden;
   animation: aether-fade var(--dur-3) var(--ease);
+}
+
+.masthead {
+  grid-row: 1;
+}
+
+.workspace {
+  grid-row: 2;
+}
+
+.scrubber-host {
+  grid-row: 3;
+}
+
+.console {
+  grid-row: 4;
 }
 
 /* ——— Workspace frame ——————————————————————————————————— */

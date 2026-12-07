@@ -35,8 +35,10 @@ export function mountInstruments(host: HTMLElement, options: InstrumentsOptions)
    * from the first paint — reported from an installed PWA on Android as "everything
    * overlapping". It starts collapsed there: a title bar with the count, opened when
    * it is wanted. On a desktop the same panel floats in a corner and can stay open.
+   * Short viewports count as phones here: a phone on its side is 866 px wide but only
+   * 308 px tall, where a 173 px panel is more than half the screen.
    */
-  const narrow = typeof matchMedia === "function" && matchMedia("(max-width: 720px)").matches;
+  const narrow = typeof matchMedia === "function" && matchMedia("(max-width: 720px), (max-height: 520px)").matches;
   let collapsed = narrow;
 
   const lensesEl = el("div", { className: "inst-lenses", attrs: { "data-role": "lens-list" } });

@@ -8,6 +8,32 @@ everywhere, in every mirror, and it can never 404.
 
 ---
 
+## 0.2.8 — 2026-12-07
+
+**Verified on the thing itself.** An Android 15 emulator (1080 × 2400, dpr 2.625,
+Chrome 124) was already installed here; the previous round was "verified" at a
+viewport size, which is not the same measurement. What the real device found:
+
+- **Landscape was unusable**: 866 × 308 CSS px is wide enough to skip every width
+  query, and the desktop frame left **31 px** for the text. Height is the constraint
+  on a phone on its side, so a `max-height: 520px` block now compacts the frame
+  (36 / 36 / 43 / 48) and hides the timeline track.
+- **A structural cause underneath**: grid rows were assigned by child order, so
+  `display: none` on the timeline removed a grid item and every later child moved up
+  a row — the intent bar fell into the 0 px timeline row and the console measured
+  **1 px**. Rows are now referenced explicitly (`grid-row`), and the two bottom
+  strips are CSS variables (`--frame-masthead`, `--frame-timeline`, `--frame-console`)
+  so the pinned dock anchors to the real frame instead of hard-coded 22 + 72.
+- **The keyboard had nowhere to go**: no `interactive-widget`, so the intent bar you
+  type into could sit behind the keyboard. The viewport meta now says
+  `viewport-fit=cover, interactive-widget=resizes-content`, and the frame was verified
+  to follow a shrinking viewport (786 → 500 → 380 px, bar bottom stays at the edge,
+  no overflow).
+- **Installability measured, not assumed**: `Page.getInstallabilityErrors` returns
+  `[]` and the manifest loads without errors on the device.
+- Five e2e tests now hold the phone numbers: chrome share < 30 %, dock width > 90 %
+  and collapsed under 48 px, title never under its actions, and the landscape row.
+
 ## 0.2.7 — 2026-12-07
 
 **The phone.** Reported from an installed PWA on Android, in one sentence: "everything
