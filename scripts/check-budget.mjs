@@ -35,7 +35,10 @@ const limits = {
   // surface in the system — so they cannot be lazy without adding latency to the
   // thing they exist to make usable. The trade is deliberate: 0.9 KB of entry for
   // a query language that a non-technical operator can learn by clicking.
-  entryJs: 50,
+  // 51: the language registry and the plural rules. `t()` is called from every
+  // module synchronously, so the table of languages and `Intl.PluralRules` cannot
+  // be lazy; the dictionaries themselves remain one lazy chunk per language.
+  entryJs: 51,
   entryCss: 14,
   // moduleJs / localeJs are lazy chunks: fetched when a surface is used, and
   // never on the first paint.
@@ -62,8 +65,10 @@ const rows = files
     const gzip = gzipSync(readFileSync(path)).length;
     const kind = file.endsWith(".css") ? "css" : "js";
     const entry = file.startsWith("index-");
-    // Locale dictionaries are lazy chunks with their own ceiling.
-    const locale = /^(it|en)-[\w-]+\.js$/.test(file);
+    // Locale dictionaries are lazy chunks with their own ceiling. Adding a
+    // language means adding its tag here too — `tests/i18n-coverage.test.ts`
+    // is what proves the language itself is complete.
+    const locale = /^(en|it|es|fr|de|pt-BR|nl|pl|ru|tr|zh-Hans)-[\w-]+\.js$/.test(file);
     return { file, kind, entry, locale, raw, gzip };
   })
   .sort((a, b) => a.kind.localeCompare(b.kind) || b.gzip - a.gzip);

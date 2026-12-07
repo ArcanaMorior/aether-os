@@ -41,6 +41,12 @@ typographic pass: prose and data voices, one scale, titles and micro labels).
 Also closed, and not on the original list: **backfill into a branch** — a rule's
 verdict applied to the past on a new branch, duplicates skipped, main untouched.
 
+Closed after that: **languages as a contract** — a registry with native names,
+BCP-47 tags and direction, plurals from `Intl.PluralRules`, and a gate that fails
+the build when a registered language is one string short. English, Italian and
+Spanish ship complete; the remaining wave list is in `docs/I18N.md`, and nothing
+is offered in the picker until its table reads `missing: 0`.
+
 Closed after that: **the six senses** — receipts in the console, recall from the
 timeline (a deleted sentence, with its date, back as a copy), resume of the desk
 and the caret, `#watch` directives that pin a lens from a line in a note, the

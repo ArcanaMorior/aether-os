@@ -120,6 +120,12 @@ Screenshots come from the production build. Regenerate them with
   before you delete it, `#watch state:open` in any note pins a live lens that
   leaves when the line does, and the desk plus the caret come back where you left
   them. See [`docs/SENSES.md`](docs/SENSES.md).
+- **Bilingual is not "English plus flags".** A language in the picker is
+  *complete*: every string the interface asks for has an entry, placeholders are
+  identical to the source and plurals use the categories the language actually has
+  (`Intl.PluralRules`, so Polish gets four and Japanese one). `npm run i18n:audit`
+  prints the table and fails the build otherwise. See
+  [`docs/I18N.md`](docs/I18N.md).
 - **The machine is present, without performing.** After an action the console
   says what the kernel just did (*3 writes · 1 rule fired*) — a count of events,
   never a mood. And the empty intent bar occasionally offers one line:

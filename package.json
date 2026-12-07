@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "AETHER OS \u2014 a spatial, intent-driven workspace. Zero runtime dependencies.",
+  "description": "AETHER OS — a spatial, intent-driven workspace. Zero runtime dependencies.",
   "engines": {
     "node": ">=22.12"
   },
@@ -25,7 +25,8 @@
     "verify:all": "npm run verify && npm run test:e2e",
     "test:e2e:chromium": "playwright test --project=chromium",
     "test:e2e:firefox": "playwright test --project=firefox",
-    "test:e2e:webkit": "playwright test --project=webkit"
+    "test:e2e:webkit": "playwright test --project=webkit",
+    "i18n:audit": "vitest run tests/i18n-coverage.test.ts --reporter=verbose"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

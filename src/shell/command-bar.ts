@@ -1,4 +1,5 @@
 import type { Kernel } from "@/kernel/kernel";
+import { QUERY_CHIPS } from "./query-chips";
 import type { IntentResult } from "@/kernel/intents";
 import { parseQuery } from "@/kernel/query";
 import { el } from "@/design/dom";
@@ -29,19 +30,6 @@ type BarRow =
   | { kind: "recent"; recent: RecentIntent }
   /** A prediction from the habit table, with the text it would replay. */
   | { kind: "forecast"; result: IntentResult; input: string };
-
-/**
- * The five query fields, each one chip. Labels stay in plain words for the
- * translation; the token on the right is the syntax, verbatim, because that is
- * what the chip writes into the bar.
- */
-const QUERY_CHIPS: ReadonlyArray<{ label: string; query: string }> = [
-  { label: "Open tasks", query: "state:open" },
-  { label: "With links", query: "has:link" },
-  { label: "Last 7 days", query: "since:7d" },
-  { label: "Under /notes", query: "path:/notes" },
-  { label: "Tagged oggi", query: "tag:oggi" },
-];
 
 /**
  * The intent bar is the OS's primary control: a persistent input that expands
