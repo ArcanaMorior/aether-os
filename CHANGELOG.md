@@ -8,6 +8,15 @@ everywhere, in every mirror, and it can never 404.
 
 ---
 
+## 0.2.3 — 2026-12-07
+
+- **Português (Brasil)**, complete: 810 strings, 0 missing, placeholders and plural
+  categories verified. Draft, like the others, pending native review.
+- The i18n audit now resolves a chunk whose tag is not a valid identifier
+  (`pt-BR` exports `ptBR`) instead of silently registering an empty dictionary —
+  a failure mode that would have shown up as "808 strings missing" and wasted an
+  afternoon. The same rule covers `zh-Hans`.
+
 ## 0.2.2 — 2026-12-07
 
 Two more languages, and a gate that runs before the commit exists.

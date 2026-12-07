@@ -134,7 +134,10 @@ beforeAll(async () => {
   for (const meta of LOCALES) {
     if (meta.id === "en") continue;
     const modules = (await import(`../src/locales/${meta.id}.ts`)) as Record<string, Record<string, string>>;
-    registerTranslations(meta.id, modules[meta.id] ?? {});
+    // `pt-BR` is not a valid identifier: the chunk exports `ptBR`. The same rule
+    // covers `zh-Hans` → `zhHans`, so a new tag cannot silently load nothing.
+    const exported = meta.id.replace(/-([A-Za-z])/g, (_match, letter: string) => letter.toUpperCase());
+    registerTranslations(meta.id, modules[meta.id] ?? modules[exported] ?? {});
   }
   for (const key of literalStrings()) LITERALS.add(key);
   for (const key of await indirectStrings()) EXTRA.add(key);

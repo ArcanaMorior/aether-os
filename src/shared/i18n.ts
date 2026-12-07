@@ -66,6 +66,7 @@ export const LOCALES: ReadonlyArray<LocaleMeta> = [
   { id: "es", label: "Español", english: "Spanish", tag: "es", reviewed: false },
   { id: "fr", label: "Français", english: "French", tag: "fr", reviewed: false },
   { id: "de", label: "Deutsch", english: "German", tag: "de", reviewed: false },
+  { id: "pt-BR", label: "Português (Brasil)", english: "Portuguese (Brazil)", tag: "pt-BR", reviewed: false },
 ];
 
 /** Native names in the selector; "Automatic" is the only translated row. */
@@ -85,6 +86,7 @@ const LOADERS: Partial<Record<LocaleId, () => Promise<Record<string, string>>>> 
   es: () => import("@/locales/es").then((module) => module.es),
   fr: () => import("@/locales/fr").then((module) => module.fr),
   de: () => import("@/locales/de").then((module) => module.de),
+  "pt-BR": () => import("@/locales/pt-BR").then((module) => module.ptBR),
 };
 
 /** Whether a language has a chunk to fetch. The audit requires it for all. */
