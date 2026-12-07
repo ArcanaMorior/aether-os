@@ -38,5 +38,13 @@
     "vite": "^8.4.1",
     "vitest": "^5.1.2"
   },
-  "license": "AGPL-3.0-or-later"
+  "license": "AGPL-3.0-or-later",
+  "repository": {
+    "type": "git",
+    "url": "https://codeberg.org/Arcana_Morior/aether-os"
+  },
+  "homepage": "https://arcana_morior.codeberg.page/aether-os/",
+  "bugs": {
+    "url": "https://codeberg.org/Arcana_Morior/aether-os/issues"
+  }
 }
