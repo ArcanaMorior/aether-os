@@ -13,6 +13,19 @@ modules you install with the capabilities they declare.
 
 <sub>Production build, nothing staged. [The demo (1.4 MB)](docs/screenshots/demo.gif) shows time travel, pipes and the split stage moving.</sub>
 
+<details open>
+<summary><b>Contents</b></summary>
+
+| Understand | Use | Build | Take part |
+| --- | --- | --- | --- |
+| [What it actually is](#what-it-actually-is) | [Sixty seconds](#sixty-seconds) | [Build a module in a few minutes](#build-a-module-in-a-few-minutes) | [Where to look](#where-to-look) |
+| [What it is not](#what-it-is-not) | [The first minute](#the-first-minute) | [Modules: the platform](#modules-the-platform) | [Contributing](#contributing) |
+| [Why it is different](#why-it-is-different) | [Files beyond text](#files-beyond-text) | [Verification](#verification) | [License](#license) |
+| [The workspace](#the-workspace) | [Languages](#languages) | [Deploy](#deploy) | [Known limits](#known-limits) |
+| [The core interactions](#the-core-interactions) | [Themes and tokens](#themes-and-tokens) | [Performance and compatibility](#performance-and-compatibility) | [See it](#see-it) |
+| [Architecture](#architecture) | [Quick start](#quick-start) | | |
+</details>
+
 ## What it actually is
 
 An operating-system exercise that happens to run in a tab, built until the
