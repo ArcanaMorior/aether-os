@@ -58,9 +58,14 @@ const after = readdirSync(join(WORKTREE, "assets"));
 const kept = after.filter((file) => before.has(file) && !existsSync(join(root, "dist", "assets", file)));
 
 console.log("4/5 commit");
-let changed = true;
-try {
-  gitIn("add", "-A");
+// Ask git what is staged instead of reading a failure: "nothing to commit" goes
+// to stdout, and a message-less error was the least useful thing this script did.
+gitIn("add", "-A");
+const staged = gitIn("status", "--porcelain");
+let changed = staged.length > 0;
+if (!changed) {
+  console.log("    nothing new to publish: the build is identical");
+} else {
   gitIn(
     "-c",
     "user.name=AETHER OS contributors",
@@ -70,15 +75,6 @@ try {
     "-qm",
     `build: demo (${new Date().toISOString().slice(0, 16).replace("T", " ")}) — ${kept.length} previous asset(s) kept so cached pages still boot`,
   );
-} catch (error) {
-  changed = false;
-  const detail = String(error?.stderr ?? error?.message ?? error).trim().split("\n")[0];
-  console.log(
-    /nothing to commit|niente da eseguire il commit/i.test(detail)
-      ? "    nothing new to publish: the build is identical"
-      : `    commit failed: ${detail}`,
-  );
-  if (!/nothing to commit|niente da eseguire il commit/i.test(detail)) process.exitCode = 1;
 }
 
 const bytes = after.reduce((sum, file) => sum + statSync(join(WORKTREE, "assets", file)).size, 0);
@@ -100,6 +96,9 @@ if (PUSH && changed) {
   }
 }
 
+// Read the hash before the worktree disappears: asking git in a removed
+// directory is an error, and it used to be thrown *after* a successful push.
+const published = changed ? gitIn("rev-parse", "--short", "HEAD") : null;
 git("worktree", "remove", "--force", WORKTREE);
 rmSync(WORKTREE, { recursive: true, force: true });
-if (changed) console.log(`\ndone — ${gitIn("rev-parse", "--short", "HEAD")}`);
+if (published) console.log(`\ndone — ${published}`);
