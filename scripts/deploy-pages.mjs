@@ -35,7 +35,10 @@ const run = (command, args, options = {}) =>
   }).trim();
 
 const git = (...args) => run("git", args, root);
-const gitIn = (...args) => run("git", args, WORKTREE);
+// The worktree, not the main checkout: passing a string where execFileSync
+// expects options silently ran every command in the project repository — it
+// committed a "demo build" straight onto `main`. Options, never a path.
+const gitIn = (...args) => run("git", args, { cwd: WORKTREE });
 
 console.log("1/5 build with the project base path");
 run("npm", ["run", "build"], { env: { ...process.env, AETHER_BASE: "/aether-os/" } });
