@@ -957,12 +957,14 @@ Adding a language:
 - **Background discipline.** Monitor stops its rAF loop when hidden; Terminal
   stops its clock; terminal output is capped at 360 lines; history at 50 states;
   pipe previews are bounded.
-- **Budget gate.** `npm run budget` fails CI if gzip sizes exceed the contract:
-  entry JS 34 KB, entry CSS 12 KB, module JS 12 KB, module CSS 10 KB, totals
-  90 KB JS / 40 KB CSS.
+- **Budget gate.** `npm run budget` fails CI when a gzip size crosses the contract:
+  entry JS 52 KB, entry CSS 14 KB, each module 14 KB JS / 10 KB CSS, code total
+  250 KB, dictionaries 200 KB (and each language chunk 24 KB), CSS total 60 KB.
+  Every number lives in `scripts/check-budget.mjs` with the reason it was raised.
 
-Current production output (gzip): shell **≈ 33 KB JS + 7 KB CSS**, modules
-**2–5 KB JS + 0.6–1.5 KB CSS**, total **≈ 65 KB JS + 14 KB CSS**.
+Current production output (gzip), as printed by that gate: shell **50.9 KB JS +
+7.9 KB CSS**, all code chunks together **134.6 KB JS + 23.5 KB CSS**, dictionaries
+**117.2 KB** across six languages — of which a visitor downloads exactly one.
 
 Fallbacks:
 
