@@ -262,3 +262,38 @@ describe("browser language resolution", () => {
     }
   });
 });
+
+/**
+ * The README is where most people meet the project, and it is not built from the
+ * code — so it drifts. It said "7 languages" and listed seven, months after हिन्दी
+ * shipped: the app had it, the front page did not, and a reader had no way to know
+ * which one to believe. These claims are all derivable, so they are checked.
+ *
+ * Unit and e2e counts are deliberately *not* checked: they change with every
+ * commit, and a test that fails on an honest change gets deleted, not fixed.
+ */
+describe("README claims match the code", () => {
+  const readme = readFileSync(join(here, "..", "README.md"), "utf8");
+
+  it("announces the number of languages that are actually shipped", () => {
+    expect(readme).toContain(`\`${LOCALES.length} languages\``);
+  });
+
+  it("names every shipped language in the completeness sentence", () => {
+    const words = ["Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
+    expect(readme).toContain(`**${words[LOCALES.length]} languages are complete**`);
+    // The native label is the name a speaker recognises.
+    const sentence = readme.slice(readme.indexOf("languages are complete"), readme.indexOf("languages are complete") + 700);
+    for (const locale of LOCALES) {
+      expect(sentence, `${locale.id} missing from the README language list`).toContain(locale.label);
+    }
+  });
+
+  it("quotes the real number of strings per language", () => {
+    // The same set the audit checks coverage against: every literal the interface
+    // asks for, plus the ones only reached at runtime.
+    const count = new Set([...LITERALS, ...EXTRA]).size;
+    expect(count).toBeGreaterThan(500);
+    expect(readme).toContain(`each ${count} strings`);
+  });
+});

@@ -7,7 +7,7 @@ intent line, and a rail of instruments that appears only when it earns the space
 on top of a typed kernel, a virtual filesystem, a timeline you can scrub, and
 modules you install with the capabilities they declare.
 
-`AGPL-3.0` · `zero runtime dependencies` · `TypeScript strict` · `419 unit · 120 e2e` · `7 languages`
+`AGPL-3.0` · `zero runtime dependencies` · `TypeScript strict` · `421 unit · 134 e2e` · `8 languages`
 
 > **This repository has a mirror on GitHub** (`github.com/ArcanaMorior/aether-os`).
 > Development, issues and releases live on Codeberg; the mirror exists so the code
@@ -67,10 +67,11 @@ Said here so nobody has to find out later:
   write stays in your browser profile until you export it.
 - **0.x.** Interfaces and file formats can still move; the stored envelope
   migrates on read, and a payload from a newer version is never overwritten.
-- **Seven languages are complete** — English, Italiano, Español, Français,
-  Deutsch, Русский, 简体中文 — each 810 strings, and the picker only ever offers a
-  language whose every string is translated (`npm run i18n:audit`). Six of them
-  are drafts awaiting a native reader.
+- **Eight languages are complete** — English, Italiano, Español, Français,
+  Deutsch, Русский, 简体中文, हिन्दी — each 825 strings (829 entries once plural
+  forms are counted), and the picker only ever offers a language whose every
+  string is translated (`npm run i18n:audit`).
+  Seven of them are drafts awaiting a native reader.
 - **Not for teams editing one document.** Conflicts are a line merge with
   markers, not CRDT text; sharing is a digest-verified artifact, not a live session.
 
@@ -1009,8 +1010,8 @@ Adding a language:
   Every number lives in `scripts/check-budget.mjs` with the reason it was raised.
 
 Current production output (gzip), as printed by that gate: shell **50.9 KB JS +
-7.9 KB CSS**, all code chunks together **134.6 KB JS + 23.5 KB CSS**, dictionaries
-**117.2 KB** across six languages — of which a visitor downloads exactly one.
+7.9 KB CSS**, all code chunks together **135.0 KB JS + 23.5 KB CSS**, dictionaries
+**139.6 KB** across eight languages — of which a visitor downloads exactly one.
 
 Fallbacks:
 
