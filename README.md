@@ -89,6 +89,7 @@ Then try these four, in this order:
 | know what the system notices by itself | [`docs/SENSES.md`](docs/SENSES.md) |
 | add a language | [`docs/I18N.md`](docs/I18N.md) |
 | check the security model | [`SECURITY.md`](SECURITY.md) |
+| see what changed, and when | [`CHANGELOG.md`](CHANGELOG.md) |
 | see what is missing, and what it costs | [`ROADMAP.md`](ROADMAP.md) |
 | run the tests | [`docs/TESTING.md`](docs/TESTING.md) |
 

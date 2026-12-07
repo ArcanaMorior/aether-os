@@ -1,0 +1,39 @@
+# Changelog
+
+Every release, with what changed and why. Dates are when the tag was made.
+
+This file exists because the forge cannot be trusted to show release notes: some
+instances disable Releases entirely. A changelog in the repository is visible
+everywhere, in every mirror, and it can never 404.
+
+---
+
+## 0.2.0 — 2026-12-07
+
+The senses, the presets, and a workspace for everyone.
+
+- **Presets**: four workspaces as *content*, not code — security notebook,
+  research desk, operations runbook, course. Each card lists the exact paths it
+  writes and what it assumes before anything is written, and a second apply never
+  overwrites yours. See [`docs/PRESETS.md`](docs/PRESETS.md).
+- **Six senses**: receipts in the console, recall of a deleted sentence with the
+  date it existed, the desk and the caret coming back, a `Continue` line for what
+  this hour usually means, impact before a delete, and `#watch` directives that
+  turn a line in a note into a live lens. See [`docs/SENSES.md`](docs/SENSES.md).
+- **Query chips**: the blank intent bar writes real syntax (`state:open`,
+  `has:link`, `since:7d`) that you learn by editing it.
+- **Languages as a contract**: English, Italiano and Español are complete — the
+  picker only ever offers a language whose every string is translated, enforced by
+  [`tests/i18n-coverage.test.ts`](tests/i18n-coverage.test.ts) (`npm run i18n:audit`).
+- **License**: AGPL-3.0-or-later. Used by everyone, closed by nobody.
+- **Fixed**: the note delete control was invisible — an SVG parsed without `xmlns`
+  lands in no namespace, keeps its attributes, gets a zero box and paints nothing;
+  the console also truncated data to keep a decorative label.
+- 414 unit tests, 116 end-to-end on Chromium and Firefox, zero runtime
+  dependencies, 50 KB of gzipped entry.
+
+## 0.1.0 — 2026-12-06
+
+The first coherent whole: kernel, virtual filesystem, six modules, live pipes,
+time travel, adaptive modes, contextual halo, command bar with recents, theme
+packs, JSON export/import, versioned persistence and a documented extension SDK.
