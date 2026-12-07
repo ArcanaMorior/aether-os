@@ -105,6 +105,34 @@ instead of a blank label. When you add a string:
 Localise intent verbs with `prefixAliases` / `titleAliases` and add the
 translated keywords, so `apri files` and `modalità tavolo` keep working.
 
+## A language: the best first contribution
+
+There are two jobs here, and neither requires understanding the kernel.
+
+**Fix a draft.** Spanish is complete but was written in one pass and marked
+`reviewed: false`. Read `src/locales/es.ts`, fix the wording, and run
+`npm run i18n:audit`. If nothing breaks, open a pull request — a handful of
+corrections is a perfectly good first contribution.
+
+**Add a language.** Five steps, listed in full in [`docs/I18N.md`](docs/I18N.md):
+
+1. copy `src/locales/it.ts` to `src/locales/<tag>.ts` and translate the values —
+   the keys are English source strings and never change;
+2. add a row to `LOCALES` in `src/shared/i18n.ts` with the endonym, the English
+   name, the BCP-47 tag and `reviewed: false`;
+3. add the loader line in the same file;
+4. add the tag to the regex in `scripts/check-budget.mjs`;
+5. `npm run i18n:audit` until `missing: 0`.
+
+The gate prints a table and fails on five things: a missing string, a placeholder
+that differs from the source (`{count}`, `{path}`), a plural category the language
+does not have, an empty translation, and a language with no loader. That is why
+**no half-translated language is ever offered in the picker**: the registry is the
+promise.
+
+Set `reviewed: true` only after a native speaker has read the whole table. Until
+then the audit shows `draft`, honestly.
+
 ## Code rules
 
 - Zero runtime dependencies. `devDependencies` must be tooling only.
