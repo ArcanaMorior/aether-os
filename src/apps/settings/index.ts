@@ -3,6 +3,7 @@ import type { Accent, Density, ThemeMode, WorkspaceMode } from "@/shared/types";
 import { applyThemePack, getSavedThemePack, saveThemePack, THEME_PACKS } from "@/design/theme";
 import { clear, el, setIconLabel } from "@/design/dom";
 import { icon } from "@/design/icons";
+import { canInstall, isStandalone, promptInstall } from "@/design/pwa";
 import { AETHER_VERSION } from "@/kernel/kernel";
 import { formatBytes, formatDuration } from "@/shared/util";
 import "./settings.css";
@@ -353,6 +354,48 @@ function mount(ctx: AppContext): () => void {
     el("div", { className: "settings-actions" }, [resetBtn]),
   );
 
+  /**
+   * Install, where a person looks for it. The intent bar has had an `install`
+   * command since the first service worker, but a verb you have to know is not
+   * discoverable — and every string here was already translated, so this appears
+   * in all seven languages without touching a dictionary.
+   */
+  const installed = isStandalone();
+  const installBtn = el("button", {
+    className: "btn btn--sm",
+    text: installed ? t("AETHER is installed.") : t("Install AETHER as an app"),
+    attrs: { type: "button", disabled: installed },
+  });
+  installBtn.addEventListener("click", () => {
+    if (isStandalone()) {
+      ctx.notify(t("AETHER is already installed."), "info");
+      return;
+    }
+    if (!canInstall()) {
+      ctx.notify(t("Use your browser's Install menu to add AETHER to this device."), "info");
+      return;
+    }
+    void promptInstall().then((result) => {
+      if (result === "accepted") ctx.notify(t("AETHER is installed."), "success");
+      if (result === "dismissed") ctx.notify(t("Install dismissed."), "info");
+    });
+  });
+  const installCard = el("section", { className: "settings-card" }, [
+    el("div", { className: "settings-card-head" }, [
+      el("span", { className: "micro", text: t("Install") }),
+    ]),
+    el("div", { className: "settings-field" }, [
+      el("div", { className: "settings-label" }, [
+        el("span", { text: t("Install AETHER as an app") }),
+        el("span", {
+          className: "settings-field-hint",
+          text: t("Add it to your dock or home screen and keep it offline"),
+        }),
+      ]),
+      installBtn,
+    ]),
+  ]);
+
   const root = el("div", { className: "app settings-app" }, [
     el("div", { className: "settings-scroll" }, [
       el("header", { className: "settings-head" }, [
@@ -453,6 +496,7 @@ function mount(ctx: AppContext): () => void {
           languageGroup,
         ]),
       ]),
+      installCard,
       el("section", { className: "settings-card" }, [
         el("div", { className: "settings-card-head" }, [
           el("span", { className: "micro", text: t("About") }),
