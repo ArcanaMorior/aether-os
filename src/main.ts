@@ -65,6 +65,17 @@ async function start(): Promise<void> {
     kernel.launch("notes", { path: "/notes/Welcome.md" });
   }
 
+  // The senses: receipts, recall, resume and the impact question. Lazy, because
+  // a first paint owes nothing to a subscription. `attachPresence` restores the
+  // desk before it starts tracking it, and says so there in one comment: it is
+  // the difference between "where I was" and "where it started".
+  void import("@/shell/presence").then(({ attachPresence }) =>
+    attachPresence(kernel, { say: shell.receipt, setSenses: shell.senses }),
+  );
+  // A `#watch` line is a rule about files, so it is kernel business, attached
+  // like the rule runner: after boot, never on the first paint.
+  void import("@/kernel/watch").then(({ attachWatches }) => attachWatches(kernel));
+
   runIntentFromUrl(kernel);
 
   // Two ways in, once. The tour is a note, not a wizard.

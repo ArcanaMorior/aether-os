@@ -3,7 +3,7 @@ import type { Settings, Widget } from "@/shared/types";
 import { clear, el, setText } from "@/design/dom";
 import { ShortcutManager } from "@/kernel/shortcuts";
 import { t } from "@/shared/i18n";
-import { CommandBar } from "./command-bar";
+import { CommandBar, type BarSenses } from "./command-bar";
 import { ToastStack } from "./toasts";
 import { Halo } from "./halo";
 import { Appearance } from "./appearance";
@@ -14,7 +14,7 @@ import {
   registerIntents,
   type CommandWiring,
 } from "./commands";
-import { startClock, startSessionStats, updateSessionStats } from "./session";
+import { ConsoleLine, startClock, startSessionStats, updateSessionStats } from "./session";
 import { Stage } from "./stage";
 import { openPipeboardLazy, openTimelineLazy } from "./overlays";
 import "./shell.css";
@@ -30,6 +30,8 @@ import "./shell.css";
 export class Shell {
   private readonly kernel: Kernel;
   private readonly commandBar: CommandBar;
+  /** The console line: counters at rest, receipts right after an action. */
+  private readonly consoleLine: ConsoleLine;
   private readonly toasts: ToastStack;
   private readonly halo: Halo;
   private readonly shortcuts = new ShortcutManager();
@@ -53,6 +55,7 @@ export class Shell {
   constructor(kernel: Kernel, mount: HTMLElement) {
     this.kernel = kernel;
     this.commandBar = new CommandBar(kernel);
+    this.consoleLine = new ConsoleLine((text) => this.commandBar.setStats(text));
     this.toasts = new ToastStack(kernel);
     this.halo = new Halo(kernel);
 
@@ -146,15 +149,20 @@ export class Shell {
     registerIntents(this.wiring);
     this.applySettings(kernel.settings);
     startClock(this.chrome, this.timers);
-    startSessionStats(
-      kernel,
-      this.chrome,
-      (text) => this.commandBar.setStats(text),
-      this.timers,
-    );
+    startSessionStats(kernel, this.chrome, this.consoleLine, this.timers);
     this.syncRail();
     this.renderEmpty();
     this.renderLink(this.kernel.link.peers);
+  }
+
+  /** What the senses need to write a receipt: the console line, nothing else. */
+  get receipt(): (text: string, holdMs?: number) => void {
+    return (text, holdMs) => this.consoleLine.say(text, holdMs);
+  }
+
+  /** What the senses need to give the bar its two hooks. */
+  get senses(): (senses: BarSenses) => void {
+    return (senses) => this.commandBar.setSenses(senses);
   }
 
   dispose(): void {
@@ -315,7 +323,7 @@ export class Shell {
   }
 
   private refreshSessionStats(): void {
-    updateSessionStats(this.kernel, this.chrome, (text) => this.commandBar.setStats(text));
+    updateSessionStats(this.kernel, this.chrome, this.consoleLine);
   }
 
   private syncRail(): void {

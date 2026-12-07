@@ -2,6 +2,7 @@ import type { AppContext, AppModule } from "@/kernel/apps";
 import type { HaloAction } from "@/shared/types";
 import type { VfsNode } from "@/kernel/vfs";
 import { basename, dirname, mediaOf, normalizePath } from "@/kernel/vfs";
+import { impactOf } from "@/kernel/impact";
 import { clear, el, setIconLabel, setText } from "@/design/dom";
 import { icon } from "@/design/icons";
 import { copyText } from "@/design/platform";
@@ -1146,6 +1147,24 @@ function mount(ctx: AppContext): () => void {
         deleteArmed = true;
         deleteBtn.dataset.variant = "danger";
         setIconLabel(deleteBtn, icon("alert", 13), t("Confirm delete"));
+        // The arrow of `why`: what would stop working if this went away.
+        const impact = impactOf(selectedPath, {
+          index: kernel.index,
+          rules: kernel.rules,
+          lenses: kernel.lenses,
+          recipes: kernel.recipes,
+        });
+        if (impact.total > 0) {
+          ctx.notify(
+            t("{count} things depend on this: {list}", {
+              count: impact.total,
+              list: [...impact.inbound, ...impact.rules, ...impact.lenses, ...impact.recipes]
+                .slice(0, 3)
+                .join(", "),
+            }),
+            "warn",
+          );
+        }
         if (deleteTimer !== undefined) clearTimeout(deleteTimer);
         deleteTimer = setTimeout(() => {
           resetDeleteArm();

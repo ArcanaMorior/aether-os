@@ -13,11 +13,22 @@ import {
   rememberIntent,
   type RecentIntent,
 } from "./recents";
+
 import { t } from "@/shared/i18n";
+
+/** What the senses offer the bar: a guess, and a record of what actually ran. */
+export interface BarSenses {
+  /** What this hour usually means, or null when there is nothing confident. */
+  forecast: () => { id: string; input: string } | null;
+  /** Called after an intent runs, with the text that would replay it. */
+  observe: (entry: { id: string; input: string; title: string }) => void;
+}
 
 type BarRow =
   | { kind: "result"; result: IntentResult }
-  | { kind: "recent"; recent: RecentIntent };
+  | { kind: "recent"; recent: RecentIntent }
+  /** A prediction from the habit table, with the text it would replay. */
+  | { kind: "forecast"; result: IntentResult; input: string };
 
 /**
  * The five query fields, each one chip. Labels stay in plain words for the
@@ -47,6 +58,8 @@ export class CommandBar {
   private readonly resultsEl: HTMLElement;
   private readonly statsEl: HTMLElement;
   private readonly markEl: HTMLElement;
+  /** Set once by the senses chunk; null until then, and that is fine. */
+  private senses: BarSenses | null = null;
   private rows: BarRow[] = [];
   private selectedIndex = 0;
   private open = false;
@@ -133,6 +146,10 @@ export class CommandBar {
     this.detachPointer = () => document.removeEventListener("pointerdown", handler, true);
   }
 
+  setSenses(senses: BarSenses): void {
+    this.senses = senses;
+  }
+
   setStats(text: string): void {
     if (this.statsEl.textContent !== text) this.statsEl.textContent = text;
   }
@@ -196,6 +213,17 @@ export class CommandBar {
     if (resetSelection) this.selectedIndex = 0;
     this.resultsEl.replaceChildren();
     this.syncQueryChips(query);
+
+    if (isBlank) {
+      const habit = this.senses?.forecast() ?? null;
+      if (habit) {
+        const [match] = this.kernel.intents.search(habit.input, 1);
+        // Only predict what can actually run: a stored id is not a promise.
+        if (match) {
+          this.appendGroup("Continue", [{ kind: "forecast", result: match, input: habit.input }]);
+        }
+      }
+    }
 
     if (isBlank && recents.length > 0) {
       this.appendGroup(
@@ -360,7 +388,7 @@ export class CommandBar {
   }
 
   private renderRow(row: BarRow, index: number): HTMLElement {
-    const command = row.kind === "result" ? row.result.command : null;
+    const command = row.kind === "recent" ? null : row.result.command;
     const recent = row.kind === "recent" ? row.recent : null;
     const element = el("div", {
       className: "intent-result",
@@ -381,7 +409,8 @@ export class CommandBar {
       el("span", { className: "intent-result-title" }),
     ];
     let detail: string | undefined;
-    if (command) detail = command.detail;
+    if (row.kind === "forecast") detail = t("You do this around now · {input}", { input: row.input });
+    else if (command) detail = command.detail;
     else if (recent) detail = t("Recall · {input}", { input: recent.input });
     if (detail) {
       bodyChildren.push(
@@ -391,7 +420,7 @@ export class CommandBar {
     const body = el("span", { className: "intent-result-body" }, bodyChildren);
     const titleEl = body.querySelector<HTMLElement>(".intent-result-title");
     if (titleEl) {
-      if (command && row.kind === "result") {
+      if (command && row.kind !== "recent") {
         titleEl.replaceChildren(...highlightNodes(command.title, row.result.indices));
         if (row.result.arg) {
           titleEl.append(el("span", { className: "intent-arg mono", text: row.result.arg }));
@@ -455,6 +484,9 @@ export class CommandBar {
       input: replay,
       title: result.command.title,
     });
+    // Recents answer "what did I run"; the senses answer "what does this hour
+    // mean", and they are not in the entry: see shell/presence/habits.ts.
+    this.senses?.observe({ id: result.command.id, input: replay, title: result.command.title });
     this.input.value = "";
     this.input.blur();
     this.close();

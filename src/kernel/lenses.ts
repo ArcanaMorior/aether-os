@@ -14,6 +14,13 @@ export const LENSES_PATH = "/system/lenses.json";
 
 export type LensKind = "list" | "count";
 
+/**
+ * Where a lens came from. `watch` means a line in a note owns it: it appears
+ * when the directive is written and leaves when the directive goes. A lens
+ * nobody asked for should never outlive the sentence that asked.
+ */
+export type LensOrigin = "watch";
+
 export interface Lens {
   id: string;
   name: string;
@@ -21,6 +28,7 @@ export interface Lens {
   kind: LensKind;
   limit: number;
   createdAt: number;
+  origin?: LensOrigin;
 }
 
 export interface LensInput {
@@ -28,6 +36,7 @@ export interface LensInput {
   query: string;
   kind?: LensKind;
   limit?: number;
+  origin?: LensOrigin;
 }
 
 const MAX_LENSES = 12;
@@ -72,6 +81,7 @@ export class LensBook {
       kind: input.kind === "count" ? "count" : "list",
       limit: Math.min(50, Math.max(1, input.limit ?? 8)),
       createdAt: existing?.createdAt ?? Date.now(),
+      ...(input.origin ?? existing?.origin ? { origin: input.origin ?? existing?.origin } : {}),
     };
     this.lenses.set(lens.id, lens);
     this.persist();
@@ -109,6 +119,7 @@ export class LensBook {
               kind: item.kind === "count" ? "count" : "list",
               limit: isNumber(item.limit) ? item.limit : 8,
               createdAt: isNumber(item.createdAt) ? item.createdAt : 0,
+              ...(item.origin === "watch" ? { origin: "watch" as const } : {}),
             });
           }
         }

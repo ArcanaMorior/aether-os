@@ -114,6 +114,18 @@ Screenshots come from the production build. Regenerate them with
   *Open tasks*, *With links*, *Last 7 days* — that write real syntax
   (`state:open`, `has:link`, `since:7d`) into the bar instead of running behind a
   button. You learn the grammar by editing what the chip typed.
+- **It remembers better than you do.** A fragment you deleted is still findable —
+  the bar says *In the past*, with the day it existed, and *Bring it back* writes
+  a copy (never an overwrite). `impact /notes/x.md` says what depends on a path
+  before you delete it, `#watch state:open` in any note pins a live lens that
+  leaves when the line does, and the desk plus the caret come back where you left
+  them. See [`docs/SENSES.md`](docs/SENSES.md).
+- **The machine is present, without performing.** After an action the console
+  says what the kernel just did (*3 writes · 1 rule fired*) — a count of events,
+  never a mood. And the empty intent bar occasionally offers one line:
+  *Continue · Open files*, because that is what this hour usually means. It stays
+  quiet for ten minutes after you last did it, and it is silent until it has
+  happened twice.
 - **Real files, not a sandbox.** Import text files straight from a folder and
   save a note back to disk with the File System Access API — with a file input
   and a download where the API does not exist.

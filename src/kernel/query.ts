@@ -281,6 +281,35 @@ export class WorkspaceIndex {
       .slice(0, limit);
   }
 
+  /**
+   * Which documents point at this path. The reverse edge of the link graph, and
+   * the reason a delete can say what it is about to break *before* it breaks it.
+   *
+   * Markdown links are written as absolute paths, as relative paths and as bare
+   * names, so the comparison is on the resolved target and on the basename —
+   * generous on purpose, like every warning that exists to prevent a loss.
+   */
+  referencesTo(path: string, limit = 5): string[] {
+    const name = path.split("/").pop() ?? path;
+    const out: string[] = [];
+    for (const doc of this.docs.values()) {
+      if (doc.path === path) continue;
+      if (!doc.text.includes("](")) continue;
+      let hit = false;
+      for (const match of doc.text.matchAll(/\]\(\s*([^)\s]+)/g)) {
+        const target = match[1] ?? "";
+        if (target === path || target === name || target.endsWith(`/${name}`)) {
+          hit = true;
+          break;
+        }
+      }
+      if (!hit) continue;
+      out.push(doc.path);
+      if (out.length >= limit) break;
+    }
+    return out;
+  }
+
   private listPaths(): string[] {
     const out: string[] = [];
     const walk = (dir: string): void => {

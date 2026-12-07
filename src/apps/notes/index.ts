@@ -14,6 +14,8 @@ import {
   sanitizeFileName,
 } from "@/shared/util";
 import { basename, dirname, normalizePath } from "@/kernel/vfs";
+import { readCaret, rememberCaret } from "@/shared/caret";
+import { impactOf } from "@/kernel/impact";
 import "./notes.css";
 import { t } from "@/shared/i18n";
 
@@ -179,6 +181,12 @@ function mount(ctx: AppContext): () => void {
       lastSynced = content();
       dirty = false;
       savedAt = Date.now();
+      // The editor is the only place that knows where the caret is; a save is
+      // the natural moment to admit it, so a resume can put you back there.
+      rememberCaret(
+        selectedPath,
+        windowed ? view.start + textarea.selectionStart : textarea.selectionStart,
+      );
       updateSavedLabel();
       renderList();
       updateStats();
@@ -461,7 +469,22 @@ function mount(ctx: AppContext): () => void {
     const button = deleteButtons.get(normalized);
     const title = button?.dataset.title ?? fileTitle(basename(normalized));
     if (button) paintDelete(button, title, true);
-    ctx.notify(t("Click again to delete “{title}”.", { title }), "warn");
+    // Consequences before: arming is the moment to say what the delete breaks.
+    const impact = impactOf(normalized, {
+      index: kernel.index,
+      rules: kernel.rules,
+      lenses: kernel.lenses,
+      recipes: kernel.recipes,
+    });
+    ctx.notify(
+      impact.total > 0
+        ? t("{count} things depend on “{title}”. Click again to delete.", {
+            count: impact.total,
+            title,
+          })
+        : t("Click again to delete “{title}”.", { title }),
+      "warn",
+    );
     armTimer = setTimeout(disarmDelete, 3200);
   };
 
@@ -549,6 +572,13 @@ function mount(ctx: AppContext): () => void {
     setMarkup(previewEl, renderMarkdown(text));
   };
 
+  /** Params are the open note; only touch them when they actually change. */
+  const publishPath = (path: string): void => {
+    const record = kernel.processes.get(ctx.appId);
+    if (record?.params.path === path) return;
+    kernel.processes.updateParams(ctx.appId, { path });
+  };
+
   const openNote = (path: string): void => {
     const normalized = normalizePath(path);
     if (normalized !== selectedPath) disarmDelete();
@@ -561,6 +591,17 @@ function mount(ctx: AppContext): () => void {
       savedAt = kernel.fs.stat(normalized)?.updatedAt ?? 0;
       updateSavedLabel();
       textarea.scrollTop = 0;
+      // The open note is process state, not a private variable: the desk (per
+      // window) and the session (per workspace) both restore from here, and a
+      // second window should be able to open a path into this one.
+      publishPath(normalized);
+      // Resume: the caret goes back where it was, if this window left one here.
+      if (!windowed) {
+        const remembered = readCaret(normalized);
+        if (remembered !== null && remembered <= content.length) {
+          textarea.setSelectionRange(remembered, remembered);
+        }
+      }
       renderList();
       updateStats();
     } catch (error) {
@@ -1011,7 +1052,9 @@ function mount(ctx: AppContext): () => void {
       createNote(params.title ?? "");
       return;
     }
-    if (params.path) openNote(params.path);
+    // Guarded: openNote publishes the path back into the params, and a listener
+    // that reopens what is already open is a loop.
+    if (params.path && params.path !== selectedPath) openNote(params.path);
   });
 
   if (ctx.params.new === "1") createNote(ctx.params.title ?? "");

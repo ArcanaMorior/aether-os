@@ -41,6 +41,14 @@ typographic pass: prose and data voices, one scale, titles and micro labels).
 Also closed, and not on the original list: **backfill into a branch** — a rule's
 verdict applied to the past on a new branch, duplicates skipped, main untouched.
 
+Closed after that: **the six senses** — receipts in the console, recall from the
+timeline (a deleted sentence, with its date, back as a copy), resume of the desk
+and the caret, `#watch` directives that pin a lens from a line in a note, the
+impact of a delete before it happens, and a `Continue` line for what this hour
+usually means. All of them read state the kernel already kept, and none of them
+writes without a click; the rules and the off-switches are in
+`docs/SENSES.md`.
+
 Closed after that: **presets and query chips**, which were a question about
 reach rather than a feature. Four workspaces — security notebook, research desk,
 operations runbook, course — ship as *content*: files, lenses and a rule that
