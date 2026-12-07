@@ -473,6 +473,9 @@
 
 .files-image {
   display: block;
+  /* A box before the bytes arrive, so "is it visible?" has an answer even on the
+     engine that does not guess the intrinsic ratio in advance. */
+  min-height: 48px;
   max-width: 100%;
   max-height: 100%;
   margin: var(--space-4) auto;

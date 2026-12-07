@@ -40,6 +40,31 @@ import {
 import "./files.css";
 import { t } from "@/shared/i18n";
 
+/**
+ * A preview image, with a visible falling-out. A file that cannot be decoded shows
+ * a zero-width box on WebKit — no placeholder, no alt text — so the pane looked
+ * empty with no explanation. The name is the one thing that is certainly true.
+ */
+function previewImage(src: string, name: string): HTMLElement {
+  const img = el("img", {
+    className: "files-image",
+    /* Not `loading="lazy"`: this is the one image the pane exists to show. */
+    attrs: { src, alt: name, decoding: "async" },
+  });
+  img.addEventListener(
+    "error",
+    () => {
+      const note = el("div", { className: "empty files-empty" }, [
+        el("strong", { className: "truncate", text: name }),
+        el("span", { className: "micro", text: t("Stored blob") }),
+      ]);
+      img.replaceWith(note);
+    },
+    { once: true },
+  );
+  return img;
+}
+
 function mount(ctx: AppContext): () => void {
   const { kernel } = ctx;
   const fs = kernel.fs;
@@ -984,12 +1009,7 @@ function mount(ctx: AppContext): () => void {
     previewUrl = URL.createObjectURL(blob);
     const lower = name.toLowerCase();
     if (/\.(png|jpe?g|gif|webp|avif|svg|bmp|ico)$/.test(lower)) {
-      previewEl.append(
-        el("img", {
-          className: "files-image",
-          attrs: { src: previewUrl, alt: name, loading: "lazy" },
-        }),
-      );
+      previewEl.append(previewImage(previewUrl, name));
       return;
     }
     if (/\.pdf$/.test(lower)) {
@@ -1027,7 +1047,7 @@ function mount(ctx: AppContext): () => void {
       ]),
     );
     if (/\.(png|jpe?g|gif|webp|avif|svg|bmp|ico)$/i.test(path)) {
-      previewEl.append(el("img", { className: "files-image", attrs: { src: url, alt: name, loading: "lazy" } }));
+      previewEl.append(previewImage(url, name));
     } else if (/\.pdf$/i.test(path)) {
       previewEl.append(el("iframe", { className: "files-pdf", attrs: { src: url, title: name } }));
     } else {

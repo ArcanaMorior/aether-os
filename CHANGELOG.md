@@ -8,6 +8,26 @@ everywhere, in every mirror, and it can never 404.
 
 ---
 
+## 0.2.9 — 2026-12-07
+
+**WebKit, all of it.** The e2e suite had only ever run green on chromium and firefox;
+on WebKit two tests were red and fifteen more failed on a console message. Now it is
+126/126 on all three engines — which is as close to "it runs on an iPhone" as an
+engine can get without a device.
+
+- The fifteen were one line of noise: WebKit reports the unknown viewport key
+  `interactive-widget` as a console *error*. The key is Chromium-only and harmless
+  elsewhere, so the test guard now ignores that exact message — narrowly, by pattern.
+- The two were real: the mounted-folder test faked a PNG with the string `"binary"`
+  typed as `application/pdf`. Chromium paints a broken-image box, so "the preview is
+  visible" passed; WebKit gives a failed image **zero width and no alt text**, so the
+  pane looked empty. The fake filesystem now carries real bytes with the right type.
+- From that: a preview image that cannot be decoded now shows the file name and
+  "Stored blob" instead of nothing at all. Empty space with no explanation is the
+  worst possible answer for a file you can see in the tree.
+- The single preview image no longer uses `loading="lazy"` — it is the one image the
+  pane exists to show — and has a minimum box so nothing jumps when it lands.
+
 ## 0.2.8 — 2026-12-07
 
 **Verified on the thing itself.** An Android 15 emulator (1080 × 2400, dpr 2.625,

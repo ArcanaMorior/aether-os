@@ -4,9 +4,17 @@ import { expect, type Page } from "@playwright/test";
  * Collects console errors and uncaught exceptions for one page.
  * `ignore` drops known, expected noise (a probe against a closed port).
  */
+/**
+ * WebKit reports an unknown viewport key as a console *error*:
+ *   Viewport argument key "interactive-widget" not recognized and ignored.
+ * The key is Chromium-only — it is what keeps the intent bar above the keyboard on
+ * Android — and harmless where it is unknown, so this is a note, not a defect.
+ */
+const IGNORED_NOISE = [/Viewport argument key "interactive-widget" not recognized/];
+
 export function errorGuard(page: Page, options: { ignore?: RegExp[] } = {}): () => void {
   const errors: string[] = [];
-  const ignore = options.ignore ?? [];
+  const ignore = [...IGNORED_NOISE, ...(options.ignore ?? [])];
   const keep = (text: string): boolean => !ignore.some((pattern) => pattern.test(text));
   page.on("console", (message) => {
     if (message.type() === "error" && keep(message.text())) errors.push(`console: ${message.text()}`);

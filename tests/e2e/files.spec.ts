@@ -175,18 +175,22 @@ test("a mounted folder shows its images and PDFs, read-only", async ({ page }) =
   const assertNoErrors = errorGuard(page, { ignore: [/Failed to load resource/] });
   await page.addInitScript(() => {
     const w = window as unknown as Record<string, unknown>;
-    // One byte of "png" is enough: the test is about listing and previewing,
-    // not about decoding.
-    const png = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+    /* A real 1 × 1 PNG, not a truncated header: WebKit gives an image it cannot
+       decode a zero-sized box, so "the preview is visible" was only provable on the
+       engine that paints a broken-image placeholder. The bytes are small; being
+       decodable is the point. */
+    const png = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0, 0, 144, 119, 83, 222, 0, 0, 0, 12, 73, 68, 65, 84, 120, 156, 99, 96, 96, 96, 0, 0, 0, 4, 0, 1, 246, 23, 56, 85, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130]);
     const disk: Record<string, Uint8Array> = { "photo.png": png, "manual.pdf": new Uint8Array([37, 80, 68, 70]) };
     const texts: Record<string, string> = { "notes.md": "# text side\n" };
     w.__disk = { disk, texts };
     const fileHandle = (name: string, base: string, binary: boolean) => {
       const path = base ? `${base}/${name}` : name;
-      // A Blob is a valid File part; the bytes only matter for the *listing*,
-      // so the binary payload can be a placeholder.
-      const payload = binary
-        ? new Blob([disk[path] ? "binary" : ""], { type: "application/pdf" })
+      // The bytes matter for the preview, not only for the listing: a placeholder
+      // string is not an image, and an image that fails to decode has no area on
+      // WebKit (Chromium paints a broken-image box, so the placeholder "passed").
+      const bytes = binary ? disk[path] : undefined;
+      const payload = bytes
+        ? new Blob([new Uint8Array(bytes)], { type: name.endsWith(".pdf") ? "application/pdf" : "image/png" })
         : new Blob([texts[path] ?? ""], { type: "text/plain" });
       return {
         name,
