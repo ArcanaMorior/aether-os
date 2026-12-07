@@ -26,7 +26,7 @@ repository. No account, no sign-up, no download — and it installs as an **app*
 | Understand | Use | Build | Take part |
 | --- | --- | --- | --- |
 | [What it actually is](#what-it-actually-is) | [Sixty seconds](#sixty-seconds) | [Build a module in a few minutes](#build-a-module-in-a-few-minutes) | [Where to look](#where-to-look) |
-| [What it is not](#what-it-is-not) | [The first minute](#the-first-minute) | [Modules: the platform](#modules-the-platform) | [Contributing](#contributing) |
+| [Who it is for](#who-it-is-for) | [The first minute](#the-first-minute) | [Modules: the platform](#modules-the-platform) | [Contributing](#contributing) |
 | [Why it is different](#why-it-is-different) | [Files beyond text](#files-beyond-text) | [Verification](#verification) | [License](#license) |
 | [The workspace](#the-workspace) | [Languages](#languages) | [Deploy](#deploy) | [Known limits](#known-limits) |
 | [The core interactions](#the-core-interactions) | [Themes and tokens](#themes-and-tokens) | [Performance and compatibility](#performance-and-compatibility) | [See it](#see-it) |
@@ -63,11 +63,34 @@ Said here so nobody has to find out later:
   write stays in your browser profile until you export it.
 - **0.x.** Interfaces and file formats can still move; the stored envelope
   migrates on read, and a payload from a newer version is never overwritten.
-- **Three languages are complete** (English, Italiano, Español) of the fifteen
-  planned. The picker only ever offers a language whose every string is
-  translated — `npm run i18n:audit` is the gate.
+- **Seven languages are complete** — English, Italiano, Español, Français,
+  Deutsch, Русский, 简体中文 — each 810 strings, and the picker only ever offers a
+  language whose every string is translated (`npm run i18n:audit`). Six of them
+  are drafts awaiting a native reader.
 - **Not for teams editing one document.** Conflicts are a line merge with
   markers, not CRDT text; sharing is a digest-verified artifact, not a live session.
+
+## Who it is for
+
+Not everyone, on purpose. If your work looks like one of these four, the first
+minute should feel designed for you — and each row is a **preset you can open
+today** (`preset` in the intent bar), so the claim and the product are the same
+thing rather than a wish.
+
+| If your work is… | What pays off first | Preset |
+| --- | --- | --- |
+| **Security research** — findings, hypotheses, evidence that must survive a handoff | `why` shows which write caused which; a branch per hypothesis; a digest-verified bundle to hand over | Security notebook |
+| **Research and long-form writing** — sources, open questions, drafts you cut | a pinned lens keeps *what is unfinished* on screen while you write; time travel keeps the version you deleted | Research and long-form writing |
+| **Operations** — deploy checklists, incidents written while they happen | `!kubectl get` through the bridge and its allowlist; a rule that speaks when a `#sev1` note opens | Runbook and incidents |
+| **Teaching** — a syllabus, exercises, grading | `whatif` replays a rule over the past, so a class sees the decision before it acts | Course and teaching |
+
+Two more kinds of person it fits without any preset: someone who already thinks in
+commands (a terminal, VS Code, Emacs) and someone who wants their notes to stay
+plain files they can read in ten years.
+
+**Who it is not for**: the mouse-first desktop user, a team co-writing one
+document, and anyone who wants an account and a marketplace. The longer version is
+in [What it is not](#what-it-is-not).
 
 ## Sixty seconds
 
