@@ -188,6 +188,11 @@
 .process-name {
   color: var(--ink);
   font-weight: 500;
+  /* The name is what you read in the list; a module id cut mid-letter is not. */
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .process-id,

@@ -169,6 +169,44 @@ test.describe("a zoomed phone", () => {
       return found.slice(0, 6);
     });
 
+  /**
+   * A box can fit while the text inside it does not. "Impostazioni di sistema" at
+   * 36 px needs ~250 px in a 180 px card, so the card clipped it mid-word — and the
+   * overflow check above saw nothing wrong, because the element's box was inside the
+   * pane. Deliberate truncation (ellipsis) and scroll containers are excluded;
+   * everything else is text nobody can read. Found only inside the installed app,
+   * where nothing else competes for attention.
+   */
+  const clippedText = async (page: Page): Promise<string[]> =>
+    page.evaluate(() => {
+      const layer = document.querySelector('.stage-layer[data-state="active"]');
+      if (!layer) return ["<no active stage layer>"];
+      const found: string[] = [];
+      for (const node of layer.querySelectorAll<HTMLElement>("*")) {
+        if (/^(INPUT|TEXTAREA|SELECT)$/.test(node.tagName)) continue;
+        const style = getComputedStyle(node);
+        if (style.display === "none" || style.visibility === "hidden") continue;
+        if (style.textOverflow === "ellipsis") continue;
+        // `clientWidth` is 0 for inline elements, so every <span> would look clipped.
+        // Only boxes that lay text out themselves can hide it.
+        if (style.display.startsWith("inline") || style.display === "contents") continue;
+        if (node.clientWidth === 0) continue;
+        if (style.overflowX === "auto" || style.overflowX === "scroll") continue;
+        // The element that holds the text, not its ancestors.
+        const own = [...node.childNodes].some(
+          (child) => child.nodeType === 3 && (child.textContent ?? "").trim(),
+        );
+        if (!own) continue;
+        const hidden = node.scrollWidth - node.clientWidth;
+        if (hidden > 2) {
+          // The text itself, so a failure says which string is unreadable.
+          const text = (node.textContent ?? "").trim().slice(0, 18);
+          found.push(`${String(node.className).slice(0, 20)}+${hidden} «${text}»`);
+        }
+      }
+      return found.slice(0, 6);
+    });
+
   for (const locale of LOCALES) {
     test(`no module pushes a control off the pane (${locale.id})`, async ({ page }) => {
       const assertNoErrors = errorGuard(page);
@@ -181,6 +219,7 @@ test.describe("a zoomed phone", () => {
         await page.keyboard.press(`Alt+${i}`);
         await page.waitForTimeout(350);
         expect(await overflowOffenders(page), `${locale.id}, module ${i}`).toEqual([]);
+        expect(await clippedText(page), `${locale.id}, module ${i}, clipped text`).toEqual([]);
       }
       assertNoErrors();
     });

@@ -260,3 +260,14 @@
 .lab-status[data-state="ok"] {
   color: var(--accent);
 }
+
+/**
+ * Same trap as the Settings heading: --text-2xl (36 px) for a display title that
+ * does not fit 288 px. In French "Construisez sur AETHER" was clipped by 18 px.
+ */
+@media (max-width: 400px) {
+  .lab-title {
+    font-size: var(--text-lg);
+    overflow-wrap: break-word;
+  }
+}

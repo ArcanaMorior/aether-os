@@ -8,6 +8,37 @@ everywhere, in every mirror, and it can never 404.
 
 ---
 
+## 0.3.1 — 2026-12-07
+
+**Text that fits in a box and still cannot be read.** The 288 px check compared
+element boxes with the pane, and "Impostazioni di sistema" passed it: the heading's
+box was 219 px wide, inside the pane — but the word at 36 px needed ~250 px, so the
+card clipped it mid-letter. Found in the installed app, where a single clipped title
+is the whole screen.
+
+The check now also measures `scrollWidth` against `clientWidth` for block boxes that
+hold their own text, skipping deliberate ellipsis and scroll containers. It found six
+more, in the places long translated strings actually live:
+
+- **Settings**: the heading (36 px → 20 px below 400 px), the theme pack cards (two
+  columns of ~90 px turned every name into a fragment), the install button whose
+  label is a sentence ("Installer AETHER comme une app"), and the three `.mono`
+  paragraphs that must wrap rather than truncate.
+- **Lab**: the display title, same 36 px problem, 18 px clipped in French.
+- **Monitor**: process names cut mid-letter; they ellipsise now.
+- **Notes**: the "saved" timestamp was `flex: none`, so in Hindi — wider glyphs, and
+  Firefox's fallback font wider still — it pushed 23 px out of the header.
+
+Two mistakes in the check itself, both found by running it: `clientWidth` is 0 for
+inline elements, so every `<span>` looked clipped (WebKit and Firefox caught it), and
+a missing pane used to return an empty list instead of a failure.
+
+**The mirror is live.** The repository is on GitHub as well
+(`github.com/ArcanaMorior/aether-os`), pushed by `scripts/push-both.sh`, which reports
+two separate verdicts — a single push to two URLs exits non-zero when one host is down
+*after* the other succeeded. It is a mirror, not a second home: issues, PRs and wiki
+are off there, and the README says where development happens.
+
 ## 0.3.0 — 2026-12-07
 
 **A real phone found what no viewport did.** A Huawei P20 Pro (Android 10, Chrome 158)

@@ -234,10 +234,16 @@
 }
 
 .notes-saved {
-  flex: none;
+  /* `flex: none` kept the timestamp at its natural width, so in Hindi (wider glyphs,
+     and Firefox's fallback font wider still) it pushed 23 px out of the header. */
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
   color: var(--ink-3);
+  text-overflow: ellipsis;
   text-transform: uppercase;
   letter-spacing: 0.1em;
+  white-space: nowrap;
 }
 
 .notes-body {

@@ -236,11 +236,16 @@
 }
 
 .theme-pack-label {
+  overflow: hidden;
   color: var(--ink);
   font-size: var(--text-2xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .theme-pack-description {
+  /* A long word in a 90 px column overflowed horizontally instead of wrapping. */
+  overflow-wrap: anywhere;
   display: -webkit-box;
   overflow: hidden;
   color: var(--ink-3);
@@ -388,5 +393,43 @@
   .settings-stats,
   .settings-about-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/**
+ * A phone with display zoom is 288 px wide, which leaves ~180 px of text in the
+ * card. "Impostazioni di sistema" — one long word — at --text-2xl (36 px) needs
+ * ~250 px, so the card clipped it mid-word: the defect was only visible inside the
+ * installed app, where there is no browser toolbar to distract from it.
+ */
+@media (max-width: 400px) {
+  .settings-heading {
+    font-size: var(--text-lg);
+    overflow-wrap: break-word;
+  }
+
+  .settings-lede {
+    font-size: var(--text-xs);
+  }
+
+  /* Two columns of ~90 px turned every theme name into a fragment. */
+  .theme-pack-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* "Installer AETHER comme une app" is a sentence in a button. A button that
+     clips its own label is a button whose purpose is unclear. */
+  .settings-field .btn {
+    height: auto;
+    padding-block: var(--space-2);
+    text-align: center;
+    white-space: normal;
+  }
+
+  /* "notes · files · monitor · terminal · settings · lab" is a sentence, not a
+     truncated value: it has to wrap. */
+  .settings-card p.mono {
+    overflow-wrap: anywhere;
+    white-space: normal;
   }
 }
