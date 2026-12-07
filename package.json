@@ -26,7 +26,8 @@
     "test:e2e:chromium": "playwright test --project=chromium",
     "test:e2e:firefox": "playwright test --project=firefox",
     "test:e2e:webkit": "playwright test --project=webkit",
-    "i18n:audit": "vitest run tests/i18n-coverage.test.ts --reporter=verbose"
+    "i18n:audit": "vitest run tests/i18n-coverage.test.ts --reporter=verbose",
+    "publish:check": "node scripts/publish-check.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
