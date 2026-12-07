@@ -112,7 +112,23 @@ for (const file of tracked) {
   }
 }
 
-// 7. The working tree, because a pushed branch is what people see.
+// 7. The numbers on the front page. "421 unit · 134 e2e" is a credibility claim, and
+// a claim nobody measures rots — the README said "7 languages" for months after
+// हिन्दी shipped. This runs both runners, so it costs a few seconds and is a release
+// check rather than a per-commit one.
+try {
+  execFileSync(process.execPath, [join(root, "scripts/readme-counts.mjs")], {
+    cwd: root,
+    stdio: "pipe",
+    encoding: "utf8",
+  });
+  notes.push("README test counts match the runners");
+} catch (error) {
+  const detail = String(error.stderr ?? error.message).trim().split("\n")[0];
+  failures.push(`README test counts: ${detail}`);
+}
+
+// 8. The working tree, because a pushed branch is what people see.
 const dirty = git("status", "--porcelain");
 if (dirty) warnings.push(`uncommitted changes (${dirty.split("\n").length} paths) — the push sends commits, not the working tree`);
 
@@ -124,7 +140,10 @@ console.log("pre-publication check\n");
 console.log(`  branch      ${branch || "(detached)"}`);
 console.log(`  commits     ${git("rev-list", "--count", "HEAD")}`);
 console.log(`  tags        ${tags.join(", ") || "(none)"}`);
-console.log(`  remote      ${remote ? remote.split("\n")[0] : "(none yet — add the Codeberg URL)"}`);
+const remotes = remote
+  ? remote.split("\n").map((line) => line.split(/\s+/)[0]).filter((name, index, all) => all.indexOf(name) === index)
+  : [];
+console.log(`  remotes     ${remotes.length > 0 ? remotes.join(", ") : "(none yet — add the Codeberg URL)"}`);
 console.log(`  identities  ${identities.length} distinct`);
 console.log();
 
