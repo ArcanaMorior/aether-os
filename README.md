@@ -9,6 +9,11 @@ modules you install with the capabilities they declare.
 
 `AGPL-3.0` · `zero runtime dependencies` · `TypeScript strict` · `414 unit · 116 e2e` · `English · Italiano · Español`
 
+### ▶ [Open it — nothing to install](https://arcana_morior.codeberg.page/aether-os/)
+
+That link is the real thing: the production build, running the same code as this
+repository. No account, no sign-up, no download.
+
 ![AETHER OS: the stage, the intent bar ranking modules, the instruments rail](docs/screenshots/02-intent-bar.png)
 
 <sub>Production build, nothing staged. [The demo (1.4 MB)](docs/screenshots/demo.gif) shows time travel, pipes and the split stage moving.</sub>
@@ -64,8 +69,13 @@ Said here so nobody has to find out later:
 
 ## Sixty seconds
 
+**To look at it:** open [the live build](https://arcana_morior.codeberg.page/aether-os/)
+— nothing to install.
+
+**To run it yourself** (Node 22.12+):
+
 ```bash
-npm install        # Node 22.12+
+npm install
 npm run dev        # http://localhost:5173
 npm run verify     # typecheck + unit + build + gzip budget — one command, all gates
 ```
