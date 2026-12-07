@@ -8,6 +8,21 @@ everywhere, in every mirror, and it can never 404.
 
 ---
 
+## 0.2.4 — 2026-12-07
+
+Seven languages, and a budget gate that stops conflating two questions.
+
+- **Русский** and **简体中文**, complete: 810 strings each, zero missing, placeholders
+  verified. Russian ships real plural forms (`1 файл`, `2 файла`, `5 файлов`) — the
+  base key is the *many* form and `|one`/`|few` are explicit.
+- **Português (Brasil) removed** before release. It was complete; a seventh
+  dictionary is a seventh thing to keep true, and Cyrillic and Chinese exercise the
+  plural engine and line-breaking in ways a second Romance language never would.
+- **The gzip budget now separates code from dictionaries**: `JS (code) 134.6/250`
+  and `JS (locales) 116.1/200`. Counting them together answered neither "is the
+  program small?" nor "how many languages ship?", and only one dictionary is ever
+  fetched at runtime.
+
 ## 0.2.3 — 2026-12-07
 
 - **Português (Brasil)**, complete: 810 strings, 0 missing, placeholders and plural

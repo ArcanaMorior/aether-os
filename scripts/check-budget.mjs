@@ -47,13 +47,21 @@ const limits = {
   // 19: the presets (four full cards) and the query chips. Every string here is
   // a complete Italian sentence instead of half a sentence in English; the cost
   // is paid only by readers of that language, and never on the first paint.
-  localeJs: 20,
+  // 24: Cyrillic and CJK. A Russian dictionary is roughly twice the bytes of the
+  // same copy in Latin script because every character is two bytes in UTF-8, and
+  // Chinese needs three. The ceiling follows the encoding, not the amount of copy.
+  localeJs: 24,
   moduleCss: 10,
   // totalJs is hygiene, not latency: it counts every chunk that exists. It was
   // historically kept near the real size, which turned it into a brake on
   // capability for no user-visible gain. A desktop OS ships gigabytes and feels
   // instant because its hot path is small; the same is true here.
   totalJs: 250,
+  // Dictionaries are content, not code, and exactly one is ever fetched. Counting
+  // them in the code total conflated two questions — "is the program small?" and
+  // "how many languages ship?" — and answered neither. They keep their own
+  // ceiling, and every chunk is still individually capped by `localeJs`.
+  totalLocaleJs: 200,
   totalCss: 60,
 };
 
@@ -95,18 +103,23 @@ for (const row of rows) {
 
 const totals = rows.reduce(
   (acc, row) => {
-    acc[row.kind] += row.gzip;
+    if (row.kind === "js" && row.locale) acc.locale += row.gzip;
+    else acc[row.kind] += row.gzip;
     return acc;
   },
-  { js: 0, css: 0 },
+  { js: 0, css: 0, locale: 0 },
 );
 
-for (const [kind, total] of Object.entries(totals)) {
-  const limit = kind === "js" ? limits.totalJs : limits.totalCss;
+const report = [
+  ["JS (code)", totals.js, limits.totalJs],
+  ["JS (locales)", totals.locale, limits.totalLocaleJs],
+  ["CSS", totals.css, limits.totalCss],
+];
+for (const [label, total, limit] of report) {
   const totalKb = total / KB;
   const ok = totalKb <= limit;
   if (!ok) failed = true;
-  console.log(`${ok ? "PASS" : "FAIL"}  total ${kind.toUpperCase()} ${totalKb.toFixed(1)} KB gz · limit ${limit} KB`);
+  console.log(`${ok ? "PASS" : "FAIL"}  total ${label} ${totalKb.toFixed(1)} KB gz · limit ${limit} KB`);
 }
 
 console.log(failed ? "\nBudget exceeded." : "\nBudget OK.");

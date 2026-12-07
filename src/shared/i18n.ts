@@ -66,7 +66,8 @@ export const LOCALES: ReadonlyArray<LocaleMeta> = [
   { id: "es", label: "Español", english: "Spanish", tag: "es", reviewed: false },
   { id: "fr", label: "Français", english: "French", tag: "fr", reviewed: false },
   { id: "de", label: "Deutsch", english: "German", tag: "de", reviewed: false },
-  { id: "pt-BR", label: "Português (Brasil)", english: "Portuguese (Brazil)", tag: "pt-BR", reviewed: false },
+  { id: "ru", label: "Русский", english: "Russian", tag: "ru", reviewed: false },
+  { id: "zh-Hans", label: "简体中文", english: "Chinese (Simplified)", tag: "zh-Hans", reviewed: false },
 ];
 
 /** Native names in the selector; "Automatic" is the only translated row. */
@@ -86,7 +87,8 @@ const LOADERS: Partial<Record<LocaleId, () => Promise<Record<string, string>>>> 
   es: () => import("@/locales/es").then((module) => module.es),
   fr: () => import("@/locales/fr").then((module) => module.fr),
   de: () => import("@/locales/de").then((module) => module.de),
-  "pt-BR": () => import("@/locales/pt-BR").then((module) => module.ptBR),
+  ru: () => import("@/locales/ru").then((module) => module.ru),
+  "zh-Hans": () => import("@/locales/zh-Hans").then((module) => module.zhHans),
 };
 
 /** Whether a language has a chunk to fetch. The audit requires it for all. */
@@ -102,7 +104,6 @@ const BASE_TAGS = new Map<string, LocaleId>([
   ["es", "es"],
   ["fr", "fr"],
   ["de", "de"],
-  ["pt", "pt-BR"],
   ["nl", "nl"],
   ["pl", "pl"],
   ["ru", "ru"],
@@ -110,6 +111,7 @@ const BASE_TAGS = new Map<string, LocaleId>([
   // Traditional Chinese is not shipped yet; Simplified is the honest fallback of
   // the two, and it is still Chinese rather than English.
   ["zh", "zh-Hans"],
+  ["ru", "ru"],
 ]);
 
 export function isLocaleId(value: string): value is LocaleId {

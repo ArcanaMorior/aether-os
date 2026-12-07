@@ -7,7 +7,7 @@ intent line, and a rail of instruments that appears only when it earns the space
 on top of a typed kernel, a virtual filesystem, a timeline you can scrub, and
 modules you install with the capabilities they declare.
 
-`AGPL-3.0` · `zero runtime dependencies` · `TypeScript strict` · `414 unit · 116 e2e` · `5 languages`
+`AGPL-3.0` · `zero runtime dependencies` · `TypeScript strict` · `414 unit · 116 e2e` · `7 languages`
 
 ### ▶ [Open it — nothing to install](https://arcana_morior.codeberg.page/aether-os/)
 
