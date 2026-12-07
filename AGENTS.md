@@ -60,6 +60,6 @@ src/
 
 
 ## 8. Filosofia Open, Compatibilità Universale & Estensibilità
-- **100% Libero e Modificabile**: il progetto nasce per essere aperto, leggibile e facilmente estendibile dalla community o da chiunque voglia personalizzarlo (con licenza aperta consigliata come MIT e guida chiara per creare nuovi moduli/plugin).
+- **100% Libero e Modificabile**: il progetto nasce per essere aperto, leggibile e facilmente estendibile dalla community o da chiunque voglia personalizzarlo (licenza **AGPL-3.0-or-later**: aperta e reciproca — chi costruisce sopra non può chiudere — e guida chiara per creare nuovi moduli/plugin).
 - **Gira su Qualsiasi Macchina**: ottimizza per bassa memoria, avvio rapido e prestazioni costanti anche su PC datati o schermi non ad altissimo refresh rate. Se mancano funzionalità avanzate del browser/ambiente, usa fallback puliti senza mai rompere l'esperienza.
 - **SDK / Plugin Facile**: aggiungere un nuovo modulo, comando, tema o app deve richiedere il minimo codice boilerplate possibile, con interfacce ben documentate e punti di estensione chiari.

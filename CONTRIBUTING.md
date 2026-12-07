@@ -143,8 +143,9 @@ translated keywords, so `apri files` and `modalità tavolo` keep working.
 
 ## Licence
 
-By contributing you agree that your work is released under the MIT licence in
-[`LICENSE`](LICENSE).
+By contributing you agree that your work is released under the
+**AGPL-3.0-or-later** licence in [`LICENSE`](LICENSE). If that is a problem for
+your employer, open an issue **before** writing code rather than after.
 
 ### Lint conventions for this repository
 

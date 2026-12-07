@@ -7,7 +7,7 @@ intent line, and a rail of instruments that appears only when it earns the space
 on top of a typed kernel, a virtual filesystem, a timeline you can scrub, and
 modules you install with the capabilities they declare.
 
-`MIT` · `zero runtime dependencies` · `TypeScript strict` · `414 unit · 116 e2e` · `English · Italiano · Español`
+`AGPL-3.0` · `zero runtime dependencies` · `TypeScript strict` · `414 unit · 116 e2e` · `English · Italiano · Español`
 
 ![AETHER OS: the stage, the intent bar ranking modules, the instruments rail](docs/screenshots/02-intent-bar.png)
 
@@ -1121,8 +1121,16 @@ rules and the verification gates. Security reports go through
 
 ## License
 
-MIT. See [`LICENSE`](LICENSE). You can fork, rename, ship and sell derivative
-works; keep the copyright notice.
+**AGPL-3.0-or-later.** Copyright (C) 2026 AETHER OS contributors.
+
+You can use it, study it, change it, self-host it and build on it — privately,
+commercially, free of charge. What you cannot do is take it, change it and keep
+your version closed: if you distribute a fork, or run it as a network service for
+other people, you have to publish your source under the same licence.
+
+That is the whole trade, chosen on purpose: **used by everyone, closed by
+nobody.** The full text is in [`LICENSE`](LICENSE); it is the Affero GPL, so a
+company with a blanket policy against AGPL will refuse it on sight.
 
 ---
 
