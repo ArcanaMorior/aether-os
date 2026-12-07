@@ -37,11 +37,17 @@ test("a pinned query stays in view and follows the workspace", async ({ page }) 
   await expect(dock).toBeVisible();
   await expect(mine.locator(".inst-query")).toHaveText("tag:lente state:open");
 
-  // Removing it removes it — and when the dock has nothing left pinned, it goes.
+  // Removing it removes it.
   await mine.locator(".inst-remove").click();
   await expect(mine).toHaveCount(0);
-  const others = dock.locator(".inst-block");
-  while ((await others.count()) > 0) await others.first().locator(".inst-remove").click();
+
+  // And when the dock has nothing left pinned, the dock goes. Named, not looped:
+  // clicking a list that shrinks under the click is how a test becomes a flake.
+  const seeded = dock.locator(".inst-block").filter({ hasText: "state:open" });
+  if ((await seeded.count()) > 0) {
+    await seeded.first().locator(".inst-remove").click();
+    await expect(seeded).toHaveCount(0);
+  }
   await expect(dock).toBeHidden();
   assertNoErrors();
 });

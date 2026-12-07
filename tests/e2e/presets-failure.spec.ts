@@ -10,7 +10,7 @@ import { errorGuard, gotoApp } from "./helpers";
 // The failure is the subject of these tests, so the console noise it produces is
 // expected: `errorGuard` is here to catch *unexpected* errors.
 const EXPECTED = [
-  /could not be opened/i,
+  /could not open/i,   // Firefox serialises the error object as "JSHandle@object"
   /could not be loaded/i,
   /Failed to fetch dynamically imported module/i,
   // Playwright aborts the route: the browser logs the aborted request itself.
