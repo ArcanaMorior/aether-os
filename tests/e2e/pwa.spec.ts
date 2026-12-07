@@ -7,11 +7,14 @@ import { expect, test } from "@playwright/test";
 
 /**
  * The manifest is ours, so every icon must stay inside our own static tree.
- * The allowlist is what makes fetching a path from the parsed document safe.
+ * Paths are **relative** on purpose: the app is served from the domain root in
+ * development and from `/<repo>/` on a project site, and a static manifest cannot
+ * know the base. Relative URLs resolve against the manifest's own URL, so the
+ * same file installs correctly in both.
  */
 import { MODULE_COUNT, gotoApp, reloadApp } from "./helpers";
 
-const ALLOWED_ASSET = /^\/icons\/[\w.-]+\.(png|svg)$/;
+const ALLOWED_ASSET = /^icons\/[\w.-]+\.(png|svg)$/;
 
 function staticAssetPath(candidate: string): string {
   if (!ALLOWED_ASSET.test(candidate)) throw new Error(`unexpected asset path: ${candidate}`);
@@ -31,9 +34,14 @@ test("serves a manifest a browser can install", async ({ request }) => {
 
   expect(manifest.name).toContain("AETHER");
   expect(manifest.display).toBe("standalone");
-  expect(manifest.start_url).toBe("/");
+  // Relative, and no leading slash: that is what makes it work under /<repo>/.
+  expect(manifest.start_url).toBe(".");
+  expect((manifest as { scope?: string }).scope).toBe(".");
   expect(manifest.icons.some((icon) => icon.sizes === "512x512")).toBe(true);
   expect(manifest.icons.some((icon) => icon.purpose === "maskable")).toBe(true);
+  for (const shortcut of manifest.shortcuts ?? []) {
+    expect(shortcut.url.startsWith(".")).toBe(true);
+  }
   for (const icon of manifest.icons) {
     const iconResponse = await request.get(staticAssetPath(icon.src));
     expect(iconResponse.status(), icon.src).toBe(200);
