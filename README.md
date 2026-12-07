@@ -12,7 +12,9 @@ modules you install with the capabilities they declare.
 ### ▶ [Open it — nothing to install](https://arcana_morior.codeberg.page/aether-os/)
 
 That link is the real thing: the production build, running the same code as this
-repository. No account, no sign-up, no download.
+repository. No account, no sign-up, no download — and it installs as an **app**
+(icon, own window, works offline): use the browser's *Install* command, or run
+`install` in the intent bar.
 
 ![AETHER OS: the stage, the intent bar ranking modules, the instruments rail](docs/screenshots/02-intent-bar.png)
 
@@ -679,8 +681,25 @@ ships real icons (192, 512, maskable, apple-touch), standalone display and two
 shortcuts — `/?intent=new%20note` and `/?intent=open%20files` — which run that
 intent once the kernel is up.
 
-Run `Install AETHER as an app` from the intent bar. Tests block service workers
-by default and opt in only for the offline spec, so no test inherits a cache.
+### Installing it
+
+**From inside the app**: `Ctrl/Cmd+K` → `install` → Enter. On Chromium the browser's
+own install prompt opens; on browsers without `beforeinstallprompt` (Safari, Firefox
+desktop) the command says where the menu is instead of pretending it can.
+
+| Where | How |
+| --- | --- |
+| **Chrome / Edge / Brave (desktop)** | install icon in the address bar, or **⋮ → Apps → Install this site as an app** |
+| **Android (Chrome, Firefox, Edge)** | **⋮ → Add to Home screen / Install** |
+| **iPhone / iPad (Safari)** | **Share → Add to Home Screen** (iOS installs PWAs only from Safari) |
+| **Firefox desktop** | no PWA install; it opens as a tab and still works offline after the first load |
+
+What you get is the same code with a real window and no browser chrome: the service
+worker precaches the shell, so it boots without a network. The workspace is per
+browser profile — installing does not move your notes.
+
+Tests block service workers by default and opt in only for the offline spec, so no
+test inherits a cache.
 
 ---
 
