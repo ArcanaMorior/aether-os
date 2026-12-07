@@ -50,6 +50,85 @@
         browser.
       </p>
     </noscript>
+    <script>
+      /*
+       * Boot guardian. Inlined on purpose: it must survive the failure it reports.
+       *
+       * The page can arrive with a `index.html` that references a bundle which is
+       * no longer on the server — the deploy replaces the whole branch, and the
+       * CDN keeps `index.html` for 60 seconds. When that happens the module never
+       * runs and the tab stays black with no explanation, which reads as "the
+       * site is broken". This says what happened and offers the way out.
+       *
+       * It is not styling: no tokens, no fonts, no chunks. If this code cannot
+       * run, nothing can.
+       */
+      (function () {
+        var MESSAGES = {
+          en: ["AETHER did not start", "The app was probably updated while this tab was open. Reload to pick up the current version.", "Reload"],
+          it: ["AETHER non è partito", "Probabilmente l’app è stata aggiornata mentre questa scheda era aperta. Ricarica per prendere la versione corrente.", "Ricarica"],
+          es: ["AETHER no arrancó", "Probablemente la app se actualizó con esta pestaña abierta. Recarga para tomar la versión actual.", "Recargar"],
+          fr: ["AETHER n’a pas démarré", "L’application a probablement été mise à jour pendant que cet onglet était ouvert. Rechargez pour prendre la version actuelle.", "Recharger"],
+          de: ["AETHER ist nicht gestartet", "Die App wurde wahrscheinlich aktualisiert, während dieser Tab offen war. Lade neu, um die aktuelle Version zu holen.", "Neu laden"],
+          ru: ["AETHER не запустился", "Возможно, приложение обновилось, пока эта вкладка была открыта. Перезагрузи, чтобы получить текущую версию.", "Перезагрузить"],
+          "zh-Hans": ["AETHER 没有启动", "应用可能在这个标签页打开期间更新了。请重新加载以取得当前版本。", "重新加载"]
+        };
+        function strings() {
+          var wanted = (navigator.language || "en").toLowerCase();
+          if (MESSAGES[wanted]) return MESSAGES[wanted];
+          var base = wanted.split("-")[0];
+          if (base === "zh") return MESSAGES["zh-Hans"];
+          return MESSAGES[base] || MESSAGES.en;
+        }
+        function show(reason) {
+          if (document.getElementById("aether-boot-report")) return;
+          var s = strings();
+          var panel = document.createElement("div");
+          panel.id = "aether-boot-report";
+          panel.setAttribute("role", "alert");
+          panel.style.cssText =
+            "position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;" +
+            "padding:24px;background:#0a0a0b;color:#e8e5df;font:14px/1.6 system-ui,-apple-system,Segoe UI,sans-serif";
+          var box = document.createElement("div");
+          box.style.cssText = "max-width:52ch;border:1px solid #2b2b2f;border-radius:8px;padding:24px;background:#141416";
+          var h = document.createElement("h1");
+          h.textContent = s[0];
+          h.style.cssText = "margin:0 0 8px;font-size:18px;font-weight:600;letter-spacing:-0.01em";
+          var p = document.createElement("p");
+          p.textContent = s[1];
+          p.style.cssText = "margin:0 0 16px;color:#a8a5a0";
+          var button = document.createElement("button");
+          button.type = "button";
+          button.textContent = s[2];
+          button.style.cssText =
+            "appearance:none;border:1px solid #3a3a3f;border-radius:6px;padding:8px 14px;background:#1d1d20;" +
+            "color:inherit;font:inherit;cursor:pointer";
+          button.onclick = function () { location.reload(); };
+          var detail = document.createElement("p");
+          detail.textContent = reason || "";
+          detail.style.cssText = "margin:12px 0 0;color:#6f6d69;font:11px/1.5 ui-monospace,monospace;word-break:break-all";
+          box.appendChild(h);
+          box.appendChild(p);
+          box.appendChild(button);
+          if (reason) box.appendChild(detail);
+          panel.appendChild(box);
+          document.body.appendChild(panel);
+        }
+        // A module that fails to load fires `error` on its own element.
+        window.addEventListener(
+          "error",
+          function (event) {
+            var target = event && event.target;
+            if (target && target.tagName === "SCRIPT") show("script failed: " + (target.src || "inline"));
+          },
+          true
+        );
+        // And if nothing has booted after a generous wait, say so.
+        setTimeout(function () {
+          if (!window.aether) show("no kernel after 12 s");
+        }, 12000);
+      })();
+    </script>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
