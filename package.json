@@ -27,7 +27,8 @@
     "test:e2e:firefox": "playwright test --project=firefox",
     "test:e2e:webkit": "playwright test --project=webkit",
     "i18n:audit": "vitest run tests/i18n-coverage.test.ts --reporter=verbose",
-    "publish:check": "node scripts/publish-check.mjs"
+    "publish:check": "node scripts/publish-check.mjs",
+    "hooks:install": "git config core.hooksPath .githooks && echo \"hooks enabled (.githooks)\""
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

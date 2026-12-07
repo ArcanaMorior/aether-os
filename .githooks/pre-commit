@@ -1,0 +1,27 @@
+#!/bin/sh
+# The gates, before the commit exists.
+#
+# This file is versioned on purpose: a quality gate that depends on each
+# contributor remembering to run it is not a gate, it is a hope. Enable it once
+# per clone with `npm run hooks:install` (that is `git config core.hooksPath`).
+#
+# It runs the fast half of `npm run verify`: typecheck and the unit suite (which
+# includes the i18n audit and the budget-independent checks). The build and the
+# gzip budget need a production build and stay in `npm run verify`, which CI runs.
+#
+# Escape hatch: `git commit --no-verify` when you know what you are doing.
+
+set -e
+
+if [ ! -d node_modules ]; then
+  echo "pre-commit: node_modules is missing — run 'npm install' first." >&2
+  exit 1
+fi
+
+echo "pre-commit: typecheck"
+npx tsc --noEmit
+
+echo "pre-commit: unit tests"
+npx vitest run --silent
+
+echo "pre-commit: ok"

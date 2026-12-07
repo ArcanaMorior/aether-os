@@ -8,6 +8,19 @@ everywhere, in every mirror, and it can never 404.
 
 ---
 
+## 0.2.2 — 2026-12-07
+
+Two more languages, and a gate that runs before the commit exists.
+
+- **Français and Deutsch**, complete: 810 strings each, zero missing, placeholders
+  and plural categories verified. Both are drafts (`reviewed: false`) — German is
+  the first to watch, because its labels are the longest of the five and the audit
+  does not measure width.
+- **`npm run hooks:install`**: a versioned `pre-commit` hook that runs the
+  typecheck and the unit suite. A gate that depends on remembering is not a gate.
+- The picker now offers five languages: English, Italiano, Español, Français,
+  Deutsch.
+
 ## 0.2.1 — 2026-12-07
 
 The first minute, and a handoff that can be attributed.
