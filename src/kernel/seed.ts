@@ -66,6 +66,18 @@ export function seedWorkspace(fs: VirtualFileSystem): void {
       "> Everything you save survives a reload. Everything is local.",
       "",
       "— AETHER OS, 0.1",
+      "",
+      "## The line that makes a panel appear",
+      "",
+      "The last line of this note is a directive, not prose. It asks the workspace",
+      "to keep that query in view: look at the top right of the window — a panel is",
+      "already there, listing every open task in the workspace.",
+      "",
+      "Add another open task a few lines above and watch the number go up by",
+      "itself. Then delete the line below: the panel goes with it. That is the whole",
+      "idea — a note is not a document you read, it is a thing the system obeys.",
+      "",
+      "#watch state:open",
     ].join("\n"),
   );
 

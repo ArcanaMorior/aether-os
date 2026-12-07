@@ -12,7 +12,11 @@ test("time travel restores a previous VFS state and branches from it", async ({ 
   await page.keyboard.press("Alt+t");
   const dialog = page.locator(".timeline-dialog");
   await expect(dialog).toBeVisible();
-  await expect(page.locator(".timeline-row")).toHaveCount(2);
+  // The baseline is not 1: the sample workspace ships with a live lens, and the
+  // boot that creates it writes a file. Count from here, not from an assumption.
+  const rows = page.locator(".timeline-row");
+  const baseline = await rows.count();
+  expect(baseline).toBeGreaterThanOrEqual(2);
   await expect(page.locator(".timeline-row").last()).toContainText("Edited");
 
   await page.locator(".timeline-row").first().click();
@@ -24,7 +28,10 @@ test("time travel restores a previous VFS state and branches from it", async ({ 
   const branch = `E2E-BRANCH-${Date.now()}`;
   await appendToNote(page, branch);
   await page.keyboard.press("Alt+t");
-  await expect(page.locator(".timeline-row")).toHaveCount(2);
-  await expect(page.locator(".timeline-row").last()).toContainText("Edited");
+  // Two, not `baseline`: restoring the first entry discarded everything after it
+  // (the lens write of the boot and the earlier edit); the new edit is the second
+  // entry — seed, then this. That is the whole point of going back.
+  await expect(rows).toHaveCount(2);
+  await expect(rows.last()).toContainText("Edited");
   assertNoErrors();
 });

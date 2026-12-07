@@ -8,6 +8,25 @@ everywhere, in every mirror, and it can never 404.
 
 ---
 
+## 0.2.1 — 2026-12-07
+
+The first minute, and a handoff that can be attributed.
+
+- **The sample workspace now starts with a live instrument.** The last line of the
+  welcome note is a `#watch state:open` directive, so a panel appears by itself on
+  first boot and counts the open tasks as you write them — the feature stops being
+  something you have to know about.
+- **Bundles are signed** (ES256, one key per profile, fingerprint shown on export
+  and on import). Unsigned bundles still open and say so. The digest proves the
+  bytes were not changed; the signature is what says who produced them.
+- **Fixed**: the pinned dock was painted under the context column and read as two
+  texts colliding; a `position: fixed` host trapped its z-index at level 0.
+- **Fixed**: the console truncated data ("…3.6 K…") to keep a decorative label.
+- **Fixed**: six places in the interface and the docs called the bundle "signed"
+  when it only carried a digest.
+- **README**: a link to the live build is now the first thing after the title —
+  a visitor could not find the demo at all.
+
 ## 0.2.0 — 2026-12-07
 
 The senses, the presets, and a workspace for everyone.

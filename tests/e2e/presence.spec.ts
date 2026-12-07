@@ -22,14 +22,17 @@ test("a #watch line becomes an instrument, and leaves when the line goes", async
 
   const dock = page.locator('[data-role="instruments"]');
   await expect(dock).toBeVisible();
-  await expect(dock.locator(".inst-query")).toContainText("state:open tag:oggi", { timeout: 6_000 });
+  const mine = dock.locator(".inst-query").filter({ hasText: "state:open tag:oggi" });
+  await expect(mine).toHaveCount(1, { timeout: 6_000 });
 
   // Deleting the directive removes the instrument it created: a lens nobody
   // asked for must not outlive the sentence that asked.
   await page.evaluate(() => {
     window.aether?.kernel.fs.write("/notes/Desk.md", "# Desk\n\nNothing pinned any more.\n");
   });
-  await expect(dock).toBeHidden({ timeout: 6_000 });
+  // The sample workspace has its own lens, so the dock stays: this asserts that
+  // *this* instrument left, which is the behaviour the sense promises.
+  await expect(mine).toHaveCount(0, { timeout: 6_000 });
   assertNoErrors();
 });
 

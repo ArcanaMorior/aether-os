@@ -89,16 +89,18 @@ describe("watch: a line in a note becomes an instrument", () => {
     kernel.boot();
     const detach = attachWatches(kernel);
 
-    kernel.fs.write("/notes/Desk.md", "# Desk\n\n#watch state:open\n", { createParents: true });
+    kernel.fs.write("/notes/Desk.md", "# Desk\n\n#watch state:done\n", { createParents: true });
     // The watcher debounces by design; give the timer its window.
     return new Promise<void>((resolve) => {
       setTimeout(() => {
-        const lens = kernel.lenses.list().find((item) => item.origin === "watch");
-        expect(lens?.query).toBe("state:open");
+        const lens = kernel.lenses.list().find((item) => item.origin === "watch" && item.query === "state:done");
+        expect(lens?.query).toBe("state:done");
 
         kernel.fs.write("/notes/Desk.md", "# Desk\n\nNo directive any more.\n");
         setTimeout(() => {
-          expect(kernel.lenses.list().some((item) => item.origin === "watch")).toBe(false);
+          expect(
+            kernel.lenses.list().some((item) => item.origin === "watch" && item.query === "state:done"),
+          ).toBe(false);
           detach();
           resolve();
         }, 220);
@@ -118,9 +120,9 @@ describe("watch: a line in a note becomes an instrument", () => {
   it("never reads the kernel's own books", () => {
     const kernel = new Kernel();
     kernel.boot();
-    kernel.fs.write("/system/notes.md", "# watch state:open\n", { createParents: true });
+    kernel.fs.write("/system/notes.md", "# watch state:done\n", { createParents: true });
     const detach = attachWatches(kernel);
-    expect(kernel.lenses.list()).toHaveLength(0);
+    expect(kernel.lenses.list().some((lens) => lens.query === "state:done")).toBe(false);
     detach();
   });
 });

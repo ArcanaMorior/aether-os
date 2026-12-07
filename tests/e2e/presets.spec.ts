@@ -57,7 +57,8 @@ test("applying a preset writes files, pins a lens and opens the entry note", asy
   const dock = page.locator('[data-role="instruments"]');
   await expect(dock).toBeVisible();
   await expect(dock.locator(".inst-name").filter({ hasText: "Triage" })).toBeVisible();
-  await expect(dock.locator(".inst-query").first()).toHaveText("tag:finding state:open");
+  const triage = dock.locator(".inst-query").filter({ hasText: "tag:finding state:open" });
+  await expect(triage).toHaveCount(1);
 
   // The rule that speaks when a finding is opened exists, disabled never — and
   // it is listed with the rest of the workspace rules.
@@ -72,9 +73,9 @@ test("applying a preset writes files, pins a lens and opens the entry note", asy
   expect(await page.evaluate(() => window.aether?.kernel.fs.exists("/ops/findings/F-001.md"))).toBe(
     true,
   );
-  await expect(page.locator('[data-role="instruments"] .inst-query').first()).toHaveText(
-    "tag:finding state:open",
-  );
+  await expect(
+    page.locator('[data-role="instruments"] .inst-query').filter({ hasText: "tag:finding state:open" }),
+  ).toHaveCount(1);
   assertNoErrors();
 });
 

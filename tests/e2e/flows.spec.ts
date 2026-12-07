@@ -27,7 +27,10 @@ test("a live flow runs with its target module closed and survives a reload", asy
   await openModule(page, 1, "notes");
   const dock = page.locator('[data-role="instruments"]');
   await expect(dock).toBeVisible();
-  await expect(dock.locator(".inst-name").first()).toHaveText("Open todos");
+  // The sample workspace ships with a lens, so the first row is not the flow:
+  // identify it by its own name.
+  const flow = dock.locator(".inst-block").filter({ hasText: "Open todos" });
+  await expect(flow.locator(".inst-name")).toHaveText("Open todos");
 
   // Typing in the note publishes; the dock updates without any other module.
   const textarea = page.locator(".notes-textarea");
@@ -62,11 +65,12 @@ test("switching a flow off from the dock stops it", async ({ page }) => {
 
   await openModule(page, 1, "notes");
   const dock = page.locator('[data-role="instruments"]');
-  await expect(dock.locator(".inst-block")).toHaveCount(1);
+  const flowBlock = dock.locator(".inst-block").filter({ hasText: "Shout" });
+  await expect(flowBlock).toHaveCount(1);
 
-  await dock.locator(".inst-remove").click();
+  await flowBlock.locator(".inst-remove").click();
   await expect(page.locator(".toast-message").filter({ hasText: "Flow stopped" })).toBeVisible();
-  await expect(dock).toBeHidden();
+  await expect(flowBlock).toHaveCount(0);
   const live = await page.evaluate(() => window.aether?.kernel.recipes.liveRecipes().length ?? -1);
   expect(live).toBe(0);
   assertNoErrors();
