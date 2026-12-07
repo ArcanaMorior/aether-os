@@ -24,11 +24,23 @@ pixel count suggests. At that width three modules pushed controls off the screen
   columns.
 - **Digest**: the header measured **434 px inside a 218 px pane** — a non-wrapping
   flex row with a 160 px query field in it. It wraps now.
+- **Terminal**: in Russian, "Оболочка" plus the clock did not fit the 42 px header and
+  the clock was pushed 33 px out of the pane. It truncates; the `vfs://local` badge
+  gives way first below 400 px.
 
 The new e2e test asserts, at 288 px and in **all eight shipped languages**, that no
 element of any of the seven modules sticks out of its pane. English was not enough:
 "SAMPLING" is 81 px and fits, "CAMPIONAMENTO" is 111 px and does not — the first
 version of the test ran in English and passed with the bug still there.
+
+And the second version asked for `.layer`, a class that does not exist: it found no
+pane, reported every module clean, and passed with three bugs in place. The selector
+is `.stage-layer[data-state="active"]`, and a missing pane is now a failure. Reverting
+the fixes makes all eight locales red; that is the only reason to believe the green.
+
+Every screenshot taken through the browser's own protocol on the device was cropped
+and mis-scaled — it showed the Digest running off the screen after it had been fixed.
+The pixel truth came from `adb exec-out screencap`, which is what a person sees.
 
 Every attempt at a viewport had the same blind spot: a phone is not a width.
 

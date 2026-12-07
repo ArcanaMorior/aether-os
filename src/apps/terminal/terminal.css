@@ -28,6 +28,12 @@
 .terminal-clock {
   color: var(--ink-3);
   font-size: var(--text-2xs);
+  /* The head is a nowrap flex row; in Russian "Оболочка" plus the clock did not fit
+     in 218 px and the clock was pushed 33 px out of the pane. */
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .terminal-scroll {
@@ -136,5 +142,17 @@
   .terminal-scroll,
   .terminal-prompt {
     padding-inline: var(--space-4);
+  }
+}
+
+@media (max-width: 400px) {
+  .terminal-head {
+    gap: var(--space-2);
+    padding: 0 var(--space-3);
+  }
+
+  /* The prompt already says where you are: the badge goes first when space is short. */
+  .terminal-chip {
+    display: none;
   }
 }

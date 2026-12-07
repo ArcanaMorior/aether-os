@@ -137,8 +137,11 @@ test.describe("a zoomed phone", () => {
 
   const overflowOffenders = async (page: Page): Promise<string[]> =>
     page.evaluate(() => {
-      const layer = document.querySelector(".layer");
-      if (!layer) return [];
+      // The active pane, by the class the stage actually uses. An earlier version
+      // asked for ".layer", which does not exist: the loop found nothing and called
+      // every module clean. A missing pane is a failure, not an empty list.
+      const layer = document.querySelector('.stage-layer[data-state="active"]');
+      if (!layer) return ["<no active stage layer>"];
       const limit = layer.getBoundingClientRect().right;
       const found: string[] = [];
       for (const node of layer.querySelectorAll<HTMLElement>("*")) {
